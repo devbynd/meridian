@@ -55,4 +55,6 @@ model DailyMetric {
   metricName String
   value      Float
   createdAt  DateTime @default(now())
+
+  @@unique([assetId, date, metricName])
 }

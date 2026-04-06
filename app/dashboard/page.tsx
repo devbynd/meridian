@@ -16,20 +16,25 @@ export default function DashboardPage() {
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeNav, setActiveNav] = useState("Overview");
+  const [syncing, setSyncing] = useState(false);
+const [syncMessage, setSyncMessage] = useState("");
+const [chartData, setChartData] = useState<any[]>([]);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
 
-  useEffect(() => {
+ useEffect(() => {
     if (status === "authenticated") {
-      fetch("/api/meta/page")
-        .then((res) => res.json())
-        .then((data) => {
-          setPageData(data.page);
-          setPosts(data.posts);
-          setLoading(false);
-        });
+      Promise.all([
+        fetch("/api/meta/page").then((res) => res.json()),
+        fetch("/api/meta/metrics").then((res) => res.json()),
+      ]).then(([pageRes, metricsRes]) => {
+        setPageData(pageRes.page);
+        setPosts(pageRes.posts);
+        setChartData(metricsRes.metrics || []);
+        setLoading(false);
+      });
     }
   }, [status]);
 
@@ -57,6 +62,20 @@ export default function DashboardPage() {
   const navItems = ["Overview", "Performance", "Audience", "Connections", "Sync Logs"];
   const managementItems = ["All Clients", "Settings"];
 
+  const handleSync = async () => {
+  setSyncing(true);
+  setSyncMessage("");
+  try {
+    const res = await fetch("/api/meta/sync", { method: "POST" });
+    const data = await res.json();
+    setSyncMessage(data.message || "Sync complete!");
+  } catch {
+    setSyncMessage("Sync failed. Please try again.");
+  } finally {
+    setSyncing(false);
+  }
+};
+
   return (
     <div className="flex min-h-screen bg-gray-50">
      <Sidebar />
@@ -80,12 +99,15 @@ export default function DashboardPage() {
             <button className="px-4 py-1.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-600">
               Instagram
             </button>
+
             
-            <a href="/api/meta/connect"
-              className="px-4 py-1.5 rounded-full bg-red-500 text-white text-xs font-semibold"
-          >
-              Sync Now
-            </a>
+           <button
+  onClick={handleSync}
+  disabled={syncing}
+  className="px-4 py-1.5 rounded-full bg-red-500 text-white text-xs font-semibold disabled:opacity-50"
+>
+  {syncing ? "Syncing..." : "Sync Now"}
+</button>
           </div>
         </div>
 
@@ -96,7 +118,11 @@ export default function DashboardPage() {
             Connected to Meta Graph API — Data pulled successfully
           </p>
         </div>
-
+{syncMessage && (
+  <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-2.5 mb-6">
+    <p className="text-xs text-blue-700">{syncMessage}</p>
+  </div>
+)}
         {/* Metric Cards */}
         {pageData && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
@@ -122,21 +148,29 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Chart */}
+    {/* Chart */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
           <h3 className="text-sm font-black text-gray-900 mb-1">Daily Performance</h3>
-          <p className="text-xs text-gray-400 mb-4">Impressions & Reach — March 2026 (sample data)</p>
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={mockChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-              <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="impressions" stroke="#ef4444" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="reach" stroke="#6B2D8B" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
+          <p className="text-xs text-gray-400 mb-4">
+            {chartData.length > 0 ? "Fan count & followers from database" : "No data yet — click Sync Now to populate"}
+          </p>
+          {chartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="fan_count" stroke="#ef4444" strokeWidth={2} dot={false} name="Fan Count" />
+                <Line type="monotone" dataKey="followers_count" stroke="#6B2D8B" strokeWidth={2} dot={false} name="Followers" />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+              <p className="text-xs text-gray-400">Click "Sync Now" to load chart data</p>
+            </div>
+          )}
         </div>
 
         {/* Recent Posts */}

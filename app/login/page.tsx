@@ -30,45 +30,77 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
-        <h1 className="text-2xl font-bold text-center text-gray-800 mb-6">
-          BYND Dashboard
-        </h1>
-        {error && (
-          <p className="text-red-500 text-sm text-center mb-4">{error}</p>
-        )}
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Email
-          </label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="you@bynddigital.co"
-          />
+    <div className="min-h-screen flex" style={{ backgroundColor: "#f5f5f5" }}>
+      {/* Left Panel */}
+      <div className="hidden md:flex w-1/2 flex-col justify-between p-12" style={{ backgroundColor: "#1a0a2e" }}>
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded bg-red-500 flex items-center justify-center">
+            <span className="text-white text-sm font-black">BY</span>
+          </div>
+          <span className="font-black text-white text-lg">BYND.Digital</span>
         </div>
-        <div className="mb-6">
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Password
-          </label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="••••••••"
-          />
+        <div>
+          <h1 className="text-4xl font-black text-white leading-tight mb-4">
+            Beyond data.<br />
+            <span style={{ color: "#EF4444" }}>Beyond limits.</span>
+          </h1>
+          <p className="text-sm opacity-60 text-white">
+            Internal analytics platform for BYND Digital. Track Facebook and Instagram performance across all clients in one place.
+          </p>
         </div>
-        <button
-          onClick={handleLogin}
-          disabled={loading}
-          className="w-full bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition disabled:opacity-50"
-        >
-          {loading ? "Logging in..." : "Log In"}
-        </button>
+        <p className="text-xs opacity-30 text-white">© 2026 BYND Digital. All rights reserved.</p>
+      </div>
+
+      {/* Right Panel */}
+      <div className="w-full md:w-1/2 flex items-center justify-center p-8">
+        <div className="w-full max-w-sm">
+          <div className="mb-8">
+            <h2 className="text-2xl font-black text-gray-900 mb-1">Welcome back</h2>
+            <p className="text-sm text-gray-400">Sign in to your BYND account</p>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-100 rounded-lg px-4 py-3 mb-4">
+              <p className="text-red-600 text-sm">{error}</p>
+            </div>
+          )}
+
+          <div className="mb-4">
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
+              Email
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              placeholder="you@bynddigital.co"
+            />
+          </div>
+
+          <div className="mb-6">
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
+              Password
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleLogin()}
+              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              placeholder="••••••••"
+            />
+          </div>
+
+          <button
+            onClick={handleLogin}
+            disabled={loading}
+            className="w-full py-2.5 rounded-lg font-semibold text-sm transition disabled:opacity-50"
+            style={{ backgroundColor: "#1a0a2e", color: "white" }}
+          >
+            {loading ? "Signing in..." : "Sign In"}
+          </button>
+        </div>
       </div>
     </div>
   );
