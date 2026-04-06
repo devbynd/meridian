@@ -1,0 +1,887 @@
+<!-- Image Map -->
+<img src="https://seranganlombok.com/wp-content/uploads/2026/04/Serangan-Indah-Masterplan-2026-240326-Web.webp"
+  usemap="#image-map" width="100%" alt="Serangan Indah Map" />
+<style>
+  map {
+    position: relative;
+  }
+
+  area {
+    cursor: pointer;
+  }
+
+  .map-wrapper {
+    position: relative;
+  }
+
+  /* Lightbox */
+  .lightbox {
+    display: none;
+    position: fixed;
+    z-index: 2000;
+    background: #fff;
+    color: #000;
+    padding: 2rem;
+    min-width: 300px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12),
+      0 12px 40px rgba(0, 0, 0, 0.10);
+    transition: opacity 0.3s ease, transform 0.25s ease;
+    font-family: "Inter", sans-serif;
+    pointer-events: auto;
+    opacity: 0;
+  }
+
+  .lightbox.active {
+    display: block;
+    opacity: 1;
+    transform: scale(1.02);
+  }
+
+  /* Title */
+ 
+.lightbox-title {
+    font-size: 20px !important;
+    
+    font-weight: 700;
+    text-align: center;
+    margin-top: 0;
+    color: #111;
+    border-bottom: 2px solid #111;
+    padding-bottom: 1.5rem;
+    letter-spacing: 0.5px;
+  }
+
+  .lightbox-details {
+    font-size: 13px !important;
+  }
+  .details-list {
+    margin-top: 2rem;
+    display: flex;
+
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .detail-item {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    
+    font-size: 12px !important;
+    line-height: 1.7;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 0.8rem;
+  }
+
+  .detail-item strong {
+    display: block;
+    font-weight: 700;
+    color: #000;
+    margin-bottom: 0.3rem;
+  }
+
+
+
+  /* ≤1200px */
+  @media (max-width: 1200px) {
+    .lightbox {
+      width: 460px;
+      padding: 1.5rem 2.5rem 2.5rem;
+    }
+
+    .lightbox h2 {
+      font-size: 2.2rem;
+      margin: 0;
+    }
+
+    .detail-item {
+      font-size: 1.5rem;
+    }
+  }
+
+  /* ≤1024px */
+  @media (max-width: 1024px) {
+    .lightbox {
+      width: 300px;
+      padding: 20px;
+    }
+
+    .lightbox h2 {
+      font-size: 20px;
+
+    }
+
+    .detail-item {
+      font-size: 18px;
+    }
+
+    .details-list {
+      gap: 0.5rem;
+    }
+  }
+
+  /* ≤768px */
+  @media (max-width: 768px) {
+    .lightbox {
+      width: 80%;
+      padding: 1.5rem 2rem;
+    }
+
+    .lightbox h2 {
+      font-size: 1.8rem;
+    }
+
+    .detail-item {
+      font-size: 1.3rem;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+  }
+
+  /* ≤576px */
+  @media (max-width: 576px) {
+    .lightbox {
+      width: 90%;
+      padding: 1.2rem 1.5rem 2rem;
+    }
+
+    .lightbox h2 {
+      font-size: 1.6rem;
+    }
+
+    .detail-item {
+      font-size: 1.2rem;
+    }
+  }
+
+  /* ≤476px */
+  @media (max-width: 476px) {
+    .lightbox {
+      width: 92%;
+      padding: 1rem 1.2rem 1.8rem;
+      border-radius: 12px;
+    }
+
+    .lightbox h2 {
+      font-size: 1.4rem;
+    }
+
+    .detail-item {
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+  }
+</style>
+
+<div class="map-wrapper">
+  <map name="image-map">
+    <!-- Available -->
+   
+       
+ <area href="javascript:void(0);" data-location="7.68" target="" alt="7.68" title="7.68" href="" coords="597,622,649,593,676,641,593,685,597,623" shape="poly">
+    <area href="javascript:void(0);" data-location="7.66" target="" alt="7.66" title="7.66" href="" coords="593,683,591,718,647,739,659,715,634,662" shape="poly">
+    <area href="javascript:void(0);" data-location="7.67" target="" alt="7.67" title="7.67" href="" coords="634,663,674,639,695,675,683,699,661,714,661,716" shape="poly">
+    <area href="javascript:void(0);" data-location="7.69" target="" alt="7.69" title="7.69" href="" coords="649,591,688,574,722,630,698,679" shape="poly">
+    <area href="javascript:void(0);" data-location="7.70" target="" alt="7.70" title="7.70" href="" coords="720,629,691,573,729,553,759,604" shape="poly">
+    <area href="javascript:void(0);" data-location="7.72" target="" alt="7.72" title="7.72" href="" coords="730,551,768,530,800,554,780,593,757,603" shape="poly">
+    <area href="javascript:void(0);" data-location="8.74" target="" alt="8.74" title="8.74" href="" coords="654,757,669,723,688,713,702,694,732,738,663," shape="poly">
+    <area href="javascript:void(0);" data-location="8.75" target="" alt="8.75" title="8.75" href="" coords="707,690,727,646,764,719,729,739" shape="poly">
+    <area href="javascript:void(0);" data-location="8.77" target="" alt="8.77" title="8.77" href="" coords="727,648,730,631,761,621,788,671,751,695" shape="poly">
+    <area href="javascript:void(0);" data-location="8.79" target="" alt="8.79" title="8.79" href="" coords="795,594,815,560,842,547,873,599,851,611,863,632,827,654" shape="poly">
+    <area href="javascript:void(0);" data-location="8.76" target="" alt="8.76" title="8.76" href="" coords="751,694,859,634,878,670,854,714,834,729,776,711,766" shape="poly">
+    <area href="javascript:void(0);" data-location="6.44" target="" alt="6.44" title="6.44" href="" coords="683,776,656,787,635,831,652,860,710,829" shape="poly">
+    <area href="javascript:void(0);" data-location="5.37" target="" alt="5.37" title="5.37" href="" coords="724,1053,744,980,791,993,776,1066" shape="poly">
+    <area href="javascript:void(0);" data-location="5.38" target="" alt="5.38" title="5.38" href="" coords="742,981,759,906,810,923,805,931,800,960,791,996" shape="poly">
+    <area href="javascript:void(0);" data-location="4.26" target="" alt="4.26" title="4.26" href="" coords="1268,321,1313,302,1313,406,1257,402,1269,375,1273,351" shape="poly">
+    <area href="javascript:void(0);" data-location="2.20" target="" alt="2.20" title="2.20" href="" coords="1347,291,1317,301,1312,405,1364,405,1361,345" shape="poly">
+    <area href="javascript:void(0);" data-location="2.14" target="" alt="2.14" title="2.14" href="" coords="1334,523,1290,574,1334,620,1374,567,1339,537" shape="poly">
+    <area href="javascript:void(0);" data-location="1.7" target="" alt="1.7" title="1.7" href="" coords="1429,531,1447,611,1484,602,1498,582,1495,556,1474,519" shape="poly">
+<area href="javascript:void(0);" data-location="6.51" alt="6.51" title="6.51" href="" coords="905,741,929,785,952,754,971,746,949,698" shape="poly"> 
+<area href="javascript:void(0);" data-location="6.50" target="" alt="6.50" title="6.50" href="" coords="878,696,891,664,924,650,947,700,903,744" shape="poly"> 
+<area href="javascript:void(0);" data-location="6.48" target="" alt="6.48" title="6.48" href="" coords="876,696,864,720,842,732,830,737,856,781,907,750" shape="poly">
+<area href="javascript:void(0);" data-location="8.80" target="" alt="8.80" title="8.80" href="" coords="854,614,910,585,934,633,883,656,878,667" shape="poly"> 
+<area href="javascript:void(0);" data-location="8.83" target="" alt="8.83" title="8.83" href="" coords="841,545,900,518,930,574,871,604" shape="poly"> 
+<area href="javascript:void(0);" data-location="8.82" target="" alt="8.82" title="8.82" href="" coords="910,585,964,560,988,606,930,629" shape="poly">
+<area href="javascript:void(0);" data-location="8.74" target="" alt="8.74" title="8.74" href="" coords="654,757,669,723,688,713,702,694,732,738,663,772" shape="poly">
+
+  <area href="javascript:void(0);" data-location="6.53" target="" alt="6.53" title="6.53" href="" coords="947,700,993,674,1020,722,974,747" shape="poly">
+    <area href="javascript:void(0);" data-location="10.3" target="" alt="10.3" title="10.3" href="" coords="654,862,732,822,754,854,680,898" shape="poly">
+
+    <!-- Sold -->
+<!-- <area href="javascript:void(0);" data-location="1.12" target="" alt="1.2" title="Sold"  coords="864,384,842,398,848,433,885,427,894,410" shape="poly"> -->
+<area href="javascript:void(0);" data-sold="true" target="" alt="7.71" title="Sold" coords="627,538,630,606,719,555,695,506,669,515,671,515" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="7.73" title="Sold" coords="695,504,724,558,771,531,729,487,737,470,742,455,730,477" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="9.93" title="Sold" coords="737,471,741,456,764,437,781,393,793,388,830,456,757,490" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="9.97" title="Sold" coords="795,388,817,364,842,364,880,427,829,452" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="9.98 &amp; 9.99" title="Sold" coords="839,361,922,349,964,393,886,435" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="9.92" title="Sold" coords="756,500,812,544,854,522,825,461" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="9.96" title="Sold" coords="825,457,880,430,917,491,859,527" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="9.100" title="Sold" coords="886,436,964,395,996,450,988,456,915,494" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.85" title="Sold" coords="898,517,957,488,988,546,930,575" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.87" title="Sold" coords="995,465,1025,522,979,543,952,488" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.89" title="Sold" coords="998,466,1035,436,1068,500,1027,522" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.90" title="Sold" coords="1037,435,1071,410,1107,479,1066,501" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.91" title="Sold" coords="1073,410,1112,391,1112,389,1113,389,1134,428,1132,466,1107,481" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.88" title="Sold" coords="1132,465,1140,545,1107,555,1076,494" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.86" title="Sold" coords="1076,495,1108,560,1056,562,1042,568,１０２２,529" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.84" title="Sold" coords="1018,528,1042,570,986,601,964,558,964,558" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="8.78" title="Sold" coords="795,594,786,605,761,616,790,674,827,654" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.45" title="Sold" coords="681,775,729,753,757,809,712,831" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.46" title="Sold" coords="727,751,780,724,805,783,757,809" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.47" title="Sold" coords="781,725,829,733,857,781,818,804,818,804" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="10.5" title="Sold" coords="676,901,710,879,737,923,683,957" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="10.4" title="Sold" coords="712,877,752,857,768,879,751,903,
+
+<area href="javascript:void(0);" data-sold="true" target="" alt="5.39b" title="Sold" coords="805,855,846,870,864,867,869,898,822,908" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="5.40a" title="5.40a" coords="964,826,937,798,963,767,971,762,998,803" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="5.40b" title="5.40b" coords="973,764,1008,745,1032,791,1000,808" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="5.41" title="5.41" coords="1008,744,1078,707,1102,753,1034,790" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="5.42" title="5.42" coords="1079,704,1102,690,1156,673,1164,727,1127,739,1102,753" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.59" title="6.59" coords="1078,634,1091,624,1147,598,1159,661,1100,685" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.55 &amp; 6.57" title="6.55 &amp; 6.57" coords="993,677,1018,722,1096,683,1076,633" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.52" title="6.52" coords="922,647,947,698,995,677,966,622" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.54" title="6.54" coords="968,624,1015,600,1044,651,995,676" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.56" title="6.56" coords="1015,599,1066,572,1093,626,1044,650" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="6.58" title="6.58" coords="1068,572,1146,562,1151,599,1091,626" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.31" title="3.31" coords="1078,96,1061,130,1073,180,1134,170,1124,109" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.33" title="3.33" coords="1074,180,1118,172,1122,202,1176,238,1169,267,1090,250" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="4.35" title="4.35" coords="1093,249,1100,290,1132,340,1174,321,1181,270" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="4.34" title="4.34" coords="1181,267,1227,276,1256,337,1240,347,1201,330,1171,333,1171,332" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="4.36" title="4.36" coords="1105,378,1134,422,1140,415,1161,390,1234,361,1244,347,1201,330,1169,330,1135,347" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="4.32" title="4.32" coords="1159,395,1234,492,1232,434,1240,402,1254,378,1239,355" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="4.28" title="4.28" coords="1251,401,1315,403,1308,469,1318,494,1247,489" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="2.18" title="2.18" coords="1359,405,1313,403,1308,466,1318,491,1374,472,1359,447" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="4.30" title="4.30" coords="1264,490,1247,524,1264,607,1291,573,1334,524,1323,493" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="2.16" title="2.16" coords="1323,491,1373,472,1401,518,1407,533,1378,567,1337,538" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.12" title="1.12" coords="1290,573,1335,621,1327,633,1271,655,1264,607" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.10" title="1.10" coords="1269,670,1305,673,1340,665,1357,719,1283,741" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.8" title="1.8" coords="1340,665,1374,646,1412,641,1432,687,1357,717" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.6" title="1.6" coords="1412,638,1495,614,1507,592,1520,592,1522,639,1432,689" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.9" title="1.9" coords="1422,530,1446,613,1337,652,1334,633" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.5" title="1.5" coords="1496,559,1568,539,1545,490,1508,500,1476,519" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.3" title="1.3" coords="1547,492,1615,474,1634,518,1568,540" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.1" title="1.1" coords="1613,472,1683,459,1701,511,1635,518" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.4" title="1.4" coords="1578,559,1642,536,1637,627,1578,636" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="1.2" title="1.2" coords="1642,534,1698,529,1705,605,1693,624,1635,626" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="2.11" title="2.11" coords="1474,518,1425,526,1388,469,1456,453" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="2.13" title="2.13" coords="1437,393,1374,404,1373,441,1388,470,1457,451" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="2.15" title="2.15" coords="1369,337,1417,320,1439,391,1373,403" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="2.17" title="2.17" coords="1376,315,1486,292,1495,344,1456,363,1434,361,1415,319,1374,334" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="2.19" title="2.19" coords="1473,225,1483,288,1376,313,1374,303,1405,291,1396,252" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.21" title="3.21" coords="1403,289,1396,253,1366,212,1318,244,1357,280,1359,299,1373,306" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.23" title="3.23" coords="1318,248,1368,211,1315,143,1283,211,1286,221" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.25" title="3.25" coords="1313,141,1307,129,1256,122,1225,190,1281,217" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.27" title="3.27" coords="1254,121,1227,93,1198,99,1178,171,1224,189" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.29" title="3.29" coords="1196,101,1178,170,1147,167,1132,170,1124,109" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.22" title="3.22" coords="1346,288,1269,320,1244,276,1274,227" shape="poly">
+<area href="javascript:void(0);" data-sold="true" target="" alt="3.24" title="3.24" coords="1274,226,1244,272,1217,248,1188,228,1151,204,1149,189,1157,180,1176,182" shape="poly">
+  </map>
+
+
+  <!-- LightBox -->
+  <div id="lightbox" class="lightbox">
+    <h2 id="location-title" class="lightbox-title"></h2>
+    <div class="details-list" id="details-list" class="lightbox-details"></div>
+  </div>
+
+</div>
+
+<!-- Image Map Resizer -->
+<script src="https://unpkg.com/image-map-resizer@1.0.10/js/imageMapResizer.min.js"></script>
+
+
+
+<!-- JSON -->
+<script id="lot-data" type="application/json">
+
+{
+  "1.1": {
+    "title": "Lot 1.1 Details",
+    "data": [
+      {
+        "number": "1.1",
+        "type": "Standard",
+        "size": "894",
+        "totalPrice": "49,657",
+        "pricePerSqm": "56"
+      }
+    ]
+    },
+
+    "1.5": {
+    "title": "Lot 1.5 Details",
+    "data": [
+      {
+        "number": "1.5",
+        "type": "Standard",
+        "size": "902",
+        "totalPrice": "50,102",
+        "pricePerSqm": "56"
+      }
+    ]
+    },
+   "1.7": {
+    "title": "Lot 1.7 Details",
+    "data": [
+      {
+        "number": "1.7",
+        "type": "Standard",
+        "size": "1,124",
+        "totalPrice": "62,488",
+        "pricePerSqm": "56"
+      }
+    ]
+    },
+
+    "1.12": {
+    "title": "Lot 1.12 Details",
+    "data": [
+      {
+        "number": "1.12",
+        "type": "Standard",
+        "size": "1,024",
+        "totalPrice": "20,000",
+        "pricePerSqm": "19.53"
+      }
+    ]
+    },
+
+     "2.14": {
+    "title": "Lot 2.14 Details",
+    "data": [
+      {
+        "number": "2.14",
+        "type": "Standard",
+        "size": "1,029",
+        "totalPrice": "57,156",
+        "pricePerSqm": "56"
+      }
+    ]
+    },
+
+         "2.20": {
+    "title": "Lot 2.20 Details",
+    "data": [
+      {
+        "number": "2.20",
+        "type": "Standard",
+        "size": "1,149",
+        "totalPrice": "68,940",
+        "pricePerSqm": "60"
+      }
+    ]
+    },
+ 
+ 
+     "3.24": {
+    "title": "Lot 3.24 Details",
+    "data": [
+      {
+        "number": "3.24",
+        "type": "Standard",
+        "size": "1,158",
+        "totalPrice": "64,321",
+        "pricePerSqm": "56"
+      }
+    ]
+  },
+
+       "3.22": {
+    "title": "Lot 3.22 Details",
+    "data": [
+      {
+        "number": "3.22",
+        "type": "Standard",
+        "size": "1,185",
+        "totalPrice": "71,100",
+        "pricePerSqm": "60"
+      }
+    ]
+  },
+
+
+   "3.29": {
+    "title": "Lot 3.29 Details",
+    "data": [
+      {
+        "number": "3.29",
+        "type": "Standard",
+        "size": "1,031",
+        "totalPrice": "57,267",
+        "pricePerSqm": "56"
+      }
+    ]
+  },
+
+   "4.26": {
+    "title": "Lot 4.26 Details",
+    "data": [
+      {
+        "number": "4.26",
+        "type": "Standard",
+        "size": "1,005",
+        "totalPrice": "55,823",
+        "pricePerSqm": "56"
+      }
+    ]
+  },
+
+
+  "4.34": {
+    "title": "Lot 4.34 Details",
+    "data": [
+      {
+        "number": "4.34",
+        "type": "Standard",
+        "size": "1,200",
+        "totalPrice": "66,654",
+        "pricePerSqm": "56"
+      }
+    ]
+  },
+  "4.36": {
+    "title": "Lot 4.36 Details",
+    "data": [
+      {
+        "number": "4.36",
+        "type": "Standard",
+        "size": "1,431",
+        "totalPrice": "79,485",
+        "pricePerSqm": "56"
+      }
+    ]
+  },
+  "6.48": {
+    "title": "Lot 6.48 Details",
+    "data": [
+      {
+        "number": "6.48",
+        "type": "Premium",
+        "size": "776",
+        "totalPrice": "86,206",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "6.49": {
+    "title": "Lot 6.49 Details",
+    "data": [
+      {
+        "number": "6.49",
+        "type": "Premium",
+        "size": "1,510",
+        "totalPrice": "167,746",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "6.50": {
+    "title": "Lot 6.50 Details",
+    "data": [
+      {
+        "number": "6.50",
+        "type": "Premium",
+        "size": "871",
+        "totalPrice": "96,759",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "6.51": {
+    "title": "Lot 6.51 Details",
+    "data": [
+      {
+        "number": "6.51",
+        "type": "Premium",
+        "size": "749",
+        "totalPrice": "83,206",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  
+  "8.79": {
+    "title": "Lot 8.79 Details",
+    "data": [
+      {
+        "number": "8.79",
+        "type": "Super Premium",
+        "size": "1,126",
+        "totalPrice": "125,087",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "8.80": {
+    "title": "Lot 8.80 Details",
+    "data": [
+      {
+        "number": "8.80",
+        "type": "Super Premium",
+        "size": "797",
+        "totalPrice": "88,539",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "8.82": {
+    "title": "Lot 8.82 Details",
+    "data": [
+      {
+        "number": "8.82",
+        "type": "Super Premium",
+        "size": "785",
+        "totalPrice": "87,206",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "8.83": {
+    "title": "Lot 8.83 Details",
+    "data": [
+      {
+        "number": "8.83",
+        "type": "Super Premium",
+        "size": "1,005",
+        "totalPrice": "111,645",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "8.85": {
+    "title": "Lot 8.85 Details",
+    "data": [
+      {
+        "number": "8.85",
+        "type": "Super Premium",
+        "size": "1,004",
+        "totalPrice": "111,534",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "5.37": {
+    "title": "Lot 5.37 Details",
+    "data": [
+      {
+        "number": "5.37",
+        "type": "Standard",
+        "size": "900",
+        "totalPrice": "114,978",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "5.38": {
+    "title": "Lot 5.38 Details",
+    "data": [
+      {
+        "number": "5.38",
+        "type": "Standard",
+        "size": "900",
+        "totalPrice": "114,978",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "5.39": {
+    "title": "Lot 5.39 Details",
+    "data": [
+      {
+        "number": "5.39",
+        "type": "Standard",
+        "size": "1,066",
+        "totalPrice": "118,422",
+        "pricePerSqm": "111"
+      }
+    ]
+  },
+  "6.44": {
+    "title": "Lot 6.44 Details",
+    "data": [
+      {
+        "number": "6.44",
+        "type": "Premium",
+        "size": "871",
+        "totalPrice": "111,273",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "6.46": {
+    "title": "Lot 6.46 Details",
+    "data": [
+      {
+        "number": "6.46",
+        "type": "Premium",
+        "size": "865",
+        "totalPrice": "110,507",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "6.47": {
+    "title": "Lot 6.47 Details",
+    "data": [
+      {
+        "number": "6.47",
+        "type": "Premium",
+        "size": "767",
+        "totalPrice": "97,987",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "7.65": {
+    "title": "Lot 7.65 Details",
+    "data": [
+      {
+        "number": "7.65",
+        "type": "Standard",
+        "size": "781",
+        "totalPrice": "142,536",
+        "pricePerSqm": "183"
+      }
+    ]
+  },
+  "7.66": {
+    "title": "Lot 7.66 Details",
+    "data": [
+      {
+        "number": "7.66",
+        "type": "Premium",
+        "size": "1026",
+        "totalPrice": "224,700",
+        "pricePerSqm": "219"
+      }
+    ]
+  },
+  "7.67": {
+    "title": "Lot 7.67 Details",
+    "data": [
+      {
+        "number": "7.67",
+        "type": "Premium",
+        "size": "1,041",
+        "totalPrice": "227,985",
+        "pricePerSqm": "219"
+      }
+    ]
+  },
+  "7.68": {
+    "title": "Lot 7.68 Details",
+    "data": [
+      {
+        "number": "7.68",
+        "type": "Premium",
+        "size": "675",
+        "totalPrice": "147,829",
+        "pricePerSqm": "219"
+      }
+    ]
+  },
+  "7.69": {
+    "title": "Lot 7.69 Details",
+    "data": [
+      {
+        "number": "7.69",
+        "type": "Premium",
+        "size": "758",
+        "totalPrice": "166,007",
+        "pricePerSqm": "219"
+      }
+    ]
+  },
+  "7.70": {
+    "title": "Lot 7.70 Details",
+    "data": [
+      {
+        "number": "7.70",
+        "type": "Super Premium",
+        "size": "789",
+        "totalPrice": "207,355",
+        "pricePerSqm": "263"
+      }
+    ]
+  },
+  "7.71": {
+    "title": "Lot 7.71 Details",
+    "data": [
+      {
+        "number": "7.71",
+        "type": "Super Premium",
+        "size": "720",
+        "totalPrice": "189,221",
+        "pricePerSqm": "263"
+      }
+    ]
+  },
+  "7.72": {
+    "title": "Lot 7.72 Details",
+    "data": [
+      {
+        "number": "7.72",
+        "type": "Super Premium",
+        "size": "720",
+        "totalPrice": "189,221",
+        "pricePerSqm": "263"
+      }
+    ]
+  },
+  "7.73": {
+    "title": "Lot 7.73 Details",
+    "data": [
+      {
+        "number": "7.73",
+        "type": "Super Premium",
+        "size": "812",
+        "totalPrice": "213,399",
+        "pricePerSqm": "263"
+      }
+    ]
+  },
+  "8.74": {
+    "title": "Lot 8.74 Details",
+    "data": [
+      {
+        "number": "8.74",
+        "type": "Premium",
+        "size": "586",
+        "totalPrice": "74,864",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "8.75": {
+    "title": "Lot 8.75 Details",
+    "data": [
+      {
+        "number": "8.75",
+        "type": "Premium",
+        "size": "622",
+        "totalPrice": "79,463",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "8.76": {
+    "title": "Lot 8.76 Details",
+    "data": [
+      {
+        "number": "8.76",
+        "type": "Premium",
+        "size": "1,456",
+        "totalPrice": "186,009",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "8.77": {
+    "title": "Lot 8.77 Details",
+    "data": [
+      {
+        "number": "8.77",
+        "type": "Premium",
+        "size": "648",
+        "totalPrice": "82,784",
+        "pricePerSqm": "128"
+      }
+    ]
+  },
+  "8.78": {
+    "title": "Lot 8.78 Details",
+    "data": [
+      {
+        "number": "8.78",
+        "type": "Premium",
+        "size": "615",
+        "totalPrice": "78,568",
+        "pricePerSqm": "128"
+      }
+    ]
+  }
+}
+ 
+ 
+ 
+</script>
+
+<script>
+  window.addEventListener("load", () => {
+    imageMapResize();
+
+    const areas = document.querySelectorAll("area");
+    const lightbox = document.getElementById("lightbox");
+    const titleEl = document.getElementById("location-title");
+    const detailsList = document.getElementById("details-list");
+
+    // Load JSON data
+    let lotDetails = {};
+    try {
+      const lotDataScript = document.getElementById("lot-data");
+      lotDetails = JSON.parse(lotDataScript.textContent);
+    } catch (error) {
+      console.error("Error parsing lot data:", error);
+    }
+
+    // --- Helper Functions ---
+    const showLightbox = (loc) => {
+      if (loc && lotDetails[loc]) {
+        const lotInfo = lotDetails[loc];
+        const lot = lotInfo.data[0];
+
+        titleEl.textContent = lotInfo.title;
+        detailsList.innerHTML = `
+          <div class="detail-item"><strong>LOT NUMBER:</strong> ${lot.number}</div>
+          <div class="detail-item"><strong>LOT TYPE:</strong> ${lot.type}</div>
+          <div class="detail-item"><strong>LOT SIZE/SQM:</strong> ${lot.size} sqm</div>
+          <div class="detail-item"><strong>TOTAL PRICE (USD $):</strong> $${lot.totalPrice}</div>
+          <div class="detail-item"><strong>PRICE (USD $) / SQM:</strong> $${lot.pricePerSqm}</div>
+        `;
+        lightbox.classList.add("active");
+      }
+    };
+
+    const hideLightbox = () => {
+      lightbox.classList.remove("active");
+    };
+
+    // --- Hover behavior (for all devices) ---
+    areas.forEach((area) => {
+      area.addEventListener("mouseenter", () => {
+        showLightbox(area.dataset.location);
+      });
+
+      area.addEventListener("mousemove", (e) => {
+        const offset = 25;
+        const margin = 20;
+        const lightboxWidth = lightbox.offsetWidth;
+        const lightboxHeight = lightbox.offsetHeight;
+        const screenWidth = window.innerWidth;
+        const screenHeight = window.innerHeight;
+
+        let left = e.pageX + offset;
+        let top = e.pageY + offset;
+
+        if (left + lightboxWidth > screenWidth - margin) {
+          left = e.pageX - lightboxWidth - offset;
+        }
+        if (top + lightboxHeight > screenHeight - margin) {
+          top = e.pageY - lightboxHeight - offset;
+        }
+
+        // Keep within screen
+        left = Math.max(margin, Math.min(left, screenWidth - lightboxWidth - margin));
+        top = Math.max(margin, Math.min(top, screenHeight - lightboxHeight - margin));
+
+        lightbox.style.left = left + "px";
+        lightbox.style.top = top + "px";
+      });
+
+      area.addEventListener("mouseleave", hideLightbox);
+    });
+
+    // Hide lightbox on resize
+    window.addEventListener("resize", hideLightbox);
+  });
+</script>
