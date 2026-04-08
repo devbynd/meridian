@@ -10,17 +10,16 @@ export default function Sidebar() {
 
   const navItems = [
     { label: "Overview", href: "/dashboard" },
-    { label: "Performance", href: "#" },
-    { label: "Audience", href: "#" },
+    { label: "Performance", href: "/dashboard/performance" },
+    { label: "Audience", href: "/dashboard/audience" },
     { label: "Connections", href: "/dashboard/connections" },
     { label: "Sync Logs", href: "/dashboard/sync-logs" },
   ];
 
   const managementItems = [
-    { label: "All Clients", href: "#" },
+    { label: "All Clients", href: "/dashboard/clients" },
     { label: "Settings", href: "#" },
   ];
-
   return (
     <aside className="w-56 bg-white border-r border-gray-100 flex flex-col fixed h-full">
       {/* Logo */}
