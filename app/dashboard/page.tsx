@@ -19,6 +19,8 @@ export default function DashboardPage() {
   const [syncing, setSyncing] = useState(false);
 const [syncMessage, setSyncMessage] = useState("");
 const [chartData, setChartData] = useState<any[]>([]);
+const [startDate, setStartDate] = useState("2026-01-01");
+const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -28,7 +30,7 @@ const [chartData, setChartData] = useState<any[]>([]);
     if (status === "authenticated") {
       Promise.all([
         fetch("/api/meta/page").then((res) => res.json()),
-        fetch("/api/meta/metrics").then((res) => res.json()),
+        fetch(`/api/meta/metrics?start=${startDate}&end=${endDate}`).then((res) => res.json()),
       ]).then(([pageRes, metricsRes]) => {
         setPageData(pageRes.page);
         setPosts(pageRes.posts);
@@ -36,7 +38,7 @@ const [chartData, setChartData] = useState<any[]>([]);
         setLoading(false);
       });
     }
-  }, [status]);
+  }, [status, startDate, endDate]);
 
   if (status === "loading" || loading) {
     return (
@@ -123,6 +125,56 @@ const [chartData, setChartData] = useState<any[]>([]);
     <p className="text-xs text-blue-700">{syncMessage}</p>
   </div>
 )}
+
+{/* Date Range Filter */}
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3 mb-6 flex items-center gap-4">
+          <p className="text-xs font-semibold text-gray-500">Date Range:</p>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
+            />
+            <span className="text-xs text-gray-400">to</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
+            />
+          </div>
+          <div className="flex gap-2 ml-auto">
+            <button
+              onClick={() => {
+                setStartDate(new Date(new Date().setDate(new Date().getDate() - 7)).toISOString().split("T")[0]);
+                setEndDate(new Date().toISOString().split("T")[0]);
+              }}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
+            >
+              Last 7 days
+            </button>
+            <button
+              onClick={() => {
+                setStartDate(new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().split("T")[0]);
+                setEndDate(new Date().toISOString().split("T")[0]);
+              }}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
+            >
+              Last 30 days
+            </button>
+            <button
+              onClick={() => {
+                setStartDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0]);
+                setEndDate(new Date().toISOString().split("T")[0]);
+              }}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500 text-white hover:bg-red-600"
+            >
+              This month
+            </button>
+          </div>
+        </div>
+        
         {/* Metric Cards */}
         {pageData && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
