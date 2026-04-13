@@ -16,9 +16,9 @@ export default function Sidebar() {
     { label: "Sync Logs", href: "/dashboard/sync-logs" },
   ];
 
-  const managementItems = [
+ const managementItems = [
     { label: "All Clients", href: "/dashboard/clients" },
-    { label: "Settings", href: "#" },
+    { label: "Settings", href: "/dashboard/settings" },
   ];
   return (
     <aside className="w-56 bg-white border-r border-gray-100 flex flex-col fixed h-full">
