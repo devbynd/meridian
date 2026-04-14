@@ -22,6 +22,7 @@ const [chartData, setChartData] = useState<any[]>([]);
 const [startDate, setStartDate] = useState("2026-01-01");
 const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
 
+
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
@@ -78,6 +79,20 @@ const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
   }
 };
 
+const handleBackfill = async () => {
+    setSyncing(true);
+    setSyncMessage("");
+    try {
+      const res = await fetch("/api/meta/backfill", { method: "POST" });
+      const data = await res.json();
+      setSyncMessage(data.message || "Backfill complete!");
+    } catch {
+      setSyncMessage("Backfill failed. Please try again.");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-gray-50">
      <Sidebar />
@@ -110,6 +125,16 @@ const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
 >
   {syncing ? "Syncing..." : "Sync Now"}
 </button>
+
+
+  <button
+  onClick={handleBackfill}
+  disabled={syncing}
+  className="px-4 py-1.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-600 disabled:opacity-50"
+>
+  {syncing ? "Loading..." : "Backfill History"}
+</button>
+
           </div>
         </div>
 
@@ -145,39 +170,59 @@ const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
             />
           </div>
           <div className="flex gap-2 ml-auto">
-            <button
-              onClick={() => {
-                setStartDate(new Date(new Date().setDate(new Date().getDate() - 7)).toISOString().split("T")[0]);
-                setEndDate(new Date().toISOString().split("T")[0]);
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
-            >
-              Last 7 days
-            </button>
-            <button
-              onClick={() => {
-                setStartDate(new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().split("T")[0]);
-                setEndDate(new Date().toISOString().split("T")[0]);
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
-            >
-              Last 30 days
-            </button>
-            <button
-              onClick={() => {
-                setStartDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0]);
-                setEndDate(new Date().toISOString().split("T")[0]);
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500 text-white hover:bg-red-600"
-            >
-              This month
-            </button>
-          </div>
-        </div>
+          <button
+  onClick={() => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(start.getDate() - 7);
+    setStartDate(start.toISOString().split("T")[0]);
+    setEndDate(end.toISOString().split("T")[0]);
+  }}
+  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+    startDate === new Date(new Date().setDate(new Date().getDate() - 7)).toISOString().split("T")[0]
+      ? "bg-red-500 text-white border-red-500"
+      : "border-gray-200 text-gray-500 hover:bg-gray-50"
+  }`}
+>
+  Last 7 days
+</button>
+<button
+  onClick={() => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(start.getDate() - 30);
+    setStartDate(start.toISOString().split("T")[0]);
+    setEndDate(end.toISOString().split("T")[0]);
+  }}
+  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+    startDate === new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().split("T")[0]
+      ? "bg-red-500 text-white border-red-500"
+      : "border-gray-200 text-gray-500 hover:bg-gray-50"
+  }`}
+>
+  Last 30 days
+</button>
+<button
+  onClick={() => {
+    const end = new Date();
+    const start = new Date(end.getFullYear(), end.getMonth(), 1);
+    setStartDate(start.toISOString().split("T")[0]);
+    setEndDate(end.toISOString().split("T")[0]);
+  }}
+  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+    startDate === new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0]
+      ? "bg-red-500 text-white border-red-500"
+      : "border-gray-200 text-gray-500 hover:bg-gray-50"
+  }`}
+>
+  This month
+</button>
+</div>
+</div>
         
         {/* Metric Cards */}
-        {pageData && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+       {pageData && (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Page Name</p>
               <p className="text-xl font-black text-gray-900">{pageData.name}</p>
@@ -197,32 +242,64 @@ const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
               <p className="text-xl font-black text-gray-900">{posts.length}</p>
               <p className="text-xs text-gray-400 mt-1">This month</p>
             </div>
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Page Views</p>
+              <p className="text-xl font-black text-gray-900">
+                {chartData.reduce((sum: number, d: any) => sum + (d.page_views_total || 0), 0).toLocaleString()}
+              </p>
+              <p className="text-xs text-gray-400 mt-1">This period</p>
+            </div>
           </div>
         )}
 
-    {/* Chart */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">Daily Performance</h3>
-          <p className="text-xs text-gray-400 mb-4">
-            {chartData.length > 0 ? "Fan count & followers from database" : "No data yet — click Sync Now to populate"}
-          </p>
-          {chartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend />
-                <Line type="monotone" dataKey="fan_count" stroke="#ef4444" strokeWidth={2} dot={false} name="Fan Count" />
-                <Line type="monotone" dataKey="followers_count" stroke="#6B2D8B" strokeWidth={2} dot={false} name="Followers" />
-              </LineChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-              <p className="text-xs text-gray-400">Click "Sync Now" to load chart data</p>
-            </div>
-          )}
+ {/* Charts */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          {/* Engagement & Page Views Chart */}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+            <h3 className="text-sm font-black text-gray-900 mb-1">Engagement & Page Views</h3>
+            <p className="text-xs text-gray-400 mb-4">Daily trends from database</p>
+            {chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={220}>
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Line type="monotone" dataKey="page_post_engagements" stroke="#f59e0b" strokeWidth={2} dot={false} name="Engagements" />
+                  <Line type="monotone" dataKey="page_views_total" stroke="#10b981" strokeWidth={2} dot={false} name="Page Views" />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-400">No data yet — click Sync Now</p>
+              </div>
+            )}
+          </div>
+
+          {/* Followers & Fan Count Chart */}
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+            <h3 className="text-sm font-black text-gray-900 mb-1">Followers & Fan Count</h3>
+            <p className="text-xs text-gray-400 mb-4">Daily trends from database</p>
+            {chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={220}>
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Line type="monotone" dataKey="fan_count" stroke="#ef4444" strokeWidth={2} dot={false} name="Fan Count" />
+                  <Line type="monotone" dataKey="followers_count" stroke="#6B2D8B" strokeWidth={2} dot={false} name="Followers" />
+                  <Line type="monotone" dataKey="page_follows" stroke="#3b82f6" strokeWidth={2} dot={false} name="New Follows" />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-400">No data yet — click Sync Now</p>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Recent Posts */}
