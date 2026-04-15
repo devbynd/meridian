@@ -58,3 +58,14 @@ model DailyMetric {
 
   @@unique([assetId, date, metricName])
 }
+
+model MetaToken {
+  id            String   @id @default(cuid())
+  assetId       String   @unique
+  pageToken     String
+  userToken     String?
+  expiresAt     DateTime?
+  lastRefreshed DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}

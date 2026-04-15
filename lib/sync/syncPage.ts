@@ -1,17 +1,25 @@
 import { PrismaClient } from "@prisma/client";
+import { getPageToken } from "@/lib/meta/tokenManager";
 
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
 
-export async function syncPageData(assetId: string, accessToken: string) {
+export async function syncPageData(assetId: string, accessToken?: string) {
   const startedAt = new Date();
   let status = "success";
   let message = "Sync completed successfully";
 
+  // Get token from database or use provided token
+  const token = accessToken || await getPageToken(assetId) || process.env.META_PAGE_ACCESS_TOKEN;
+
+  if (!token) {
+    return { status: "failed", message: "No access token available" };
+  }
+
   try {
     // Step 1: Pull basic page data
     const pageRes = await fetch(
-      `${BASE_URL}/${assetId}?fields=id,name,fan_count,followers_count&access_token=${accessToken}`
+      `${BASE_URL}/${assetId}?fields=id,name,fan_count,followers_count&access_token=${token}`
     );
     const pageData = await pageRes.json();
 
@@ -24,11 +32,12 @@ export async function syncPageData(assetId: string, accessToken: string) {
     const since = yesterday.toISOString().split("T")[0];
     const until = today.toISOString().split("T")[0];
 
-  const insightsRes = await fetch(
-`${BASE_URL}/${assetId}/insights?metric=page_post_engagements,page_follows,page_views_total,page_total_actions&period=day&since=${since}&until=${until}&access_token=${accessToken}`    );
+    const insightsRes = await fetch(
+      `${BASE_URL}/${assetId}/insights?metric=page_post_engagements,page_follows,page_views_total,page_total_actions&period=day&since=${since}&until=${until}&access_token=${token}`
+    );
     const insightsData = await insightsRes.json();
 
-    // Step 3: Store metrics
+    // Step 3: Store basic metrics
     const date = new Date();
     date.setHours(0, 0, 0, 0);
 

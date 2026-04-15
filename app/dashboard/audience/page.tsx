@@ -13,33 +13,72 @@ export default function AudiencePage() {
   const { status } = useSession();
   const router = useRouter();
   const [chartData, setChartData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [startDate, setStartDate] = useState(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0]
-  );
-  const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
+const [loading, setLoading] = useState(true);
+const [ageGenderData, setAgeGenderData] = useState<any[]>([]);
+const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
+
+const formatDateLocal = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const [startDate, setStartDate] = useState(
+  formatDateLocal(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+);
+const [endDate, setEndDate] = useState(formatDateLocal(new Date()));
+
+
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
 
   useEffect(() => {
-    if (status === "authenticated") {
-      fetch(`/api/meta/metrics?start=${startDate}&end=${endDate}`)
-        .then((res) => res.json())
-        .then((data) => {
-          setChartData(data.metrics || []);
-          setLoading(false);
-        })
-        .catch(() => setLoading(false));
-    }
-  }, [status, startDate, endDate]);
+  if (status === "authenticated") {
+    setLoading(true);
 
-const firstFollows = chartData.length > 0 ? chartData[0]?.page_follows || 0 : 0;
-const lastFollows = chartData.length > 0 ? chartData[chartData.length - 1]?.page_follows || 0 : 0;
-const totalNewFollows = lastFollows - firstFollows;  const totalEngagements = chartData.reduce((sum, d) => sum + (d.page_post_engagements || 0), 0);
+    if (new Date(startDate) > new Date(endDate)) {
+      setChartData([]);
+      setLoading(false);
+      return;
+    }
+
+    fetch(`/api/meta/metrics?start=${startDate}&end=${endDate}`)
+      .then((res) => res.json())
+     .then((data) => {
+  const sorted = [...(data.metrics || [])].sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+  );
+
+  setChartData(sorted);
+  setAgeGenderData(data.ageGenderBreakdown || []);
+  setTopCitiesData(data.topCities || []);
+  setLoading(false);
+})
+      .catch(() => setLoading(false));
+  }
+}, [status, startDate, endDate]);
+
+const firstFollows = chartData[0]?.page_follows || 0;
+const lastFollows = chartData[chartData.length - 1]?.page_follows || 0;
+const totalNewFollows = Math.max(0, lastFollows - firstFollows);
   const totalPageViews = chartData.reduce((sum, d) => sum + (d.page_views_total || 0), 0);
   const latestFollowers = chartData.length > 0 ? chartData[chartData.length - 1]?.followers_count || 0 : 0;
+  const followerGrowthData = chartData.map((d, i) => {
+  const prev = i > 0 ? chartData[i - 1] : null;
+  const diff = prev ? (d.page_follows || 0) - (prev.page_follows || 0) : 0;
+
+  return {
+    ...d,
+    daily_new_follows: diff > 0 ? diff : null, // 👈 KEY FIX
+  };
+});
+const totalEngagements = chartData.reduce(
+  (sum, d) => sum + (d.page_post_engagements || 0),
+  0
+);
 
   if (status === "loading" || loading) {
     return (
@@ -87,8 +126,8 @@ const totalNewFollows = lastFollows - firstFollows;  const totalEngagements = ch
                 const end = new Date();
                 const start = new Date();
                 start.setDate(start.getDate() - 7);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
+             setStartDate(formatDateLocal(start));
+setEndDate(formatDateLocal(end));
               }}
               className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
             >
@@ -99,8 +138,8 @@ const totalNewFollows = lastFollows - firstFollows;  const totalEngagements = ch
                 const end = new Date();
                 const start = new Date();
                 start.setDate(start.getDate() - 30);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
+              setStartDate(formatDateLocal(start));
+              setEndDate(formatDateLocal(end));
               }}
               className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
             >
@@ -110,8 +149,8 @@ const totalNewFollows = lastFollows - firstFollows;  const totalEngagements = ch
               onClick={() => {
                 const end = new Date();
                 const start = new Date(end.getFullYear(), end.getMonth(), 1);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
+              setStartDate(formatDateLocal(start));
+              setEndDate(formatDateLocal(end));
               }}
               className="px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500 text-white"
             >
@@ -149,16 +188,20 @@ const totalNewFollows = lastFollows - firstFollows;  const totalEngagements = ch
           <h3 className="text-sm font-black text-gray-900 mb-1">Follower Growth</h3>
           <p className="text-xs text-gray-400 mb-4">Daily new follows over time</p>
           {chartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="page_follows" fill="#6B2D8B" name="New Follows" />
-              </BarChart>
-            </ResponsiveContainer>
+        <ResponsiveContainer width="100%" height={220}>
+  <BarChart data={followerGrowthData}>
+    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+    <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+    <YAxis tick={{ fontSize: 10 }} />
+    <Tooltip />
+    <Legend />
+    <Bar
+      dataKey="daily_new_follows"
+      fill="#6B2D8B"
+      name="New Follows"
+    />
+  </BarChart>
+</ResponsiveContainer>
           ) : (
             <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
               <p className="text-xs text-gray-400">No data yet</p>

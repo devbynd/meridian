@@ -8,6 +8,8 @@ import {
   Tooltip, ResponsiveContainer, Legend
 } from "recharts";
 import Sidebar from "@/components/sidebar";
+import FacebookPostCard from "@/components/FacebookPostCard";
+import PostModal from "@/components/PostModal";
 
 export default function DashboardPage() {
   const { data: session, status } = useSession();
@@ -21,7 +23,18 @@ const [syncMessage, setSyncMessage] = useState("");
 const [chartData, setChartData] = useState<any[]>([]);
 const [startDate, setStartDate] = useState("2026-01-01");
 const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
+const [selectedPost, setSelectedPost] = useState<any>(null);
 
+
+  const readJsonSafe = async (res: Response) => {
+    const text = await res.text();
+    if (!text) return {};
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {};
+    }
+  };
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -30,12 +43,17 @@ const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
  useEffect(() => {
     if (status === "authenticated") {
       Promise.all([
-        fetch("/api/meta/page").then((res) => res.json()),
-        fetch(`/api/meta/metrics?start=${startDate}&end=${endDate}`).then((res) => res.json()),
+        fetch("/api/meta/page").then(readJsonSafe),
+        fetch(`/api/meta/metrics?start=${startDate}&end=${endDate}`).then(readJsonSafe),
       ]).then(([pageRes, metricsRes]) => {
-        setPageData(pageRes.page);
-        setPosts(pageRes.posts);
+        setPageData(pageRes?.page || null);
+        setPosts(Array.isArray(pageRes?.posts) ? pageRes.posts : []);
         setChartData(metricsRes.metrics || []);
+        setLoading(false);
+      }).catch(() => {
+        setPageData(null);
+        setPosts([]);
+        setChartData([]);
         setLoading(false);
       });
     }
@@ -302,24 +320,30 @@ const handleBackfill = async () => {
           </div>
         </div>
 
-        {/* Recent Posts */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <h3 className="text-sm font-black text-gray-900 mb-4">Recent Posts</h3>
-          <div className="space-y-3">
-            {posts.slice(0, 5).map((post) => (
-              <div key={post.id} className="border-b border-gray-50 pb-3 last:border-0">
-                <p className="text-xs text-gray-700 leading-relaxed line-clamp-2">{post.message}</p>
-                <p className="text-xs text-gray-400 mt-1">
-                  {new Date(post.created_time).toLocaleDateString("en-US", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
+{/* Recent Posts */}
+<div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+  <h3 className="text-sm font-black text-gray-900 mb-4">Recent Posts</h3>
+  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {posts.slice(0, 9).map((post) => (
+      <FacebookPostCard
+        key={post.id}
+        post={post}
+        pageData={pageData}
+        onOpen={setSelectedPost}
+      />
+    ))}
+  </div>
+</div>
+
+{/* Post Modal */}
+{selectedPost && (
+  <PostModal
+    post={selectedPost}
+    pageData={pageData}
+    isOpen={!!selectedPost}
+    onClose={() => setSelectedPost(null)}
+  />
+)}
       </main>
     </div>
   );

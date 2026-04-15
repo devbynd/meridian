@@ -1,12 +1,13 @@
 import { syncPageData } from "@/lib/sync/syncPage";
+import { getPageToken } from "@/lib/meta/tokenManager";
 
 const PAGE_ID = "384749345696454";
 
 export async function POST() {
-  const accessToken = process.env.META_PAGE_ACCESS_TOKEN;
-
   console.log("=== SYNC TRIGGERED ===");
-  console.log("Access token exists:", !!accessToken);
+
+  // Try to get token from database first, then fall back to env
+  const accessToken = await getPageToken(PAGE_ID) || process.env.META_PAGE_ACCESS_TOKEN;
 
   if (!accessToken) {
     return Response.json({ error: "No access token configured" }, { status: 400 });
