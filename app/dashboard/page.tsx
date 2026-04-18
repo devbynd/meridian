@@ -21,10 +21,11 @@ export default function DashboardPage() {
   const [syncing, setSyncing] = useState(false);
 const [syncMessage, setSyncMessage] = useState("");
 const [chartData, setChartData] = useState<any[]>([]);
-const [startDate, setStartDate] = useState("2026-01-01");
-const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
+const [startDate, setStartDate] = useState("");
+const [endDate, setEndDate] = useState("");
 const [selectedPost, setSelectedPost] = useState<any>(null);
-
+const [platform, setPlatform] = useState<"facebook" | "instagram">("facebook");
+const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
 
   const readJsonSafe = async (res: Response) => {
     const text = await res.text();
@@ -41,23 +42,49 @@ const [selectedPost, setSelectedPost] = useState<any>(null);
   }, [status, router]);
 
  useEffect(() => {
-    if (status === "authenticated") {
-      Promise.all([
-        fetch("/api/meta/page").then(readJsonSafe),
-        fetch(`/api/meta/metrics?start=${startDate}&end=${endDate}`).then(readJsonSafe),
-      ]).then(([pageRes, metricsRes]) => {
+  if (status === "authenticated") {
+    const pageUrl = `/api/meta/page?platform=${platform}`;
+
+    const metricsParams = new URLSearchParams({ platform });
+    if (startDate && endDate) {
+      metricsParams.set("start", startDate);
+      metricsParams.set("end", endDate);
+    }
+
+    const metricsUrl = `/api/meta/metrics?${metricsParams.toString()}`;
+
+    const requests: Promise<any>[] = [
+      fetch(pageUrl).then(readJsonSafe),
+      fetch(metricsUrl).then(readJsonSafe),
+    ];
+
+    if (platform === "instagram" && startDate && endDate) {
+      requests.push(
+        fetch(
+          `/api/meta/instagram-period-totals?start=${startDate}&end=${endDate}`
+        ).then(readJsonSafe)
+      );
+    }
+
+    Promise.all(requests)
+      .then((results) => {
+        const [pageRes, metricsRes, igTotalsRes] = results;
+
         setPageData(pageRes?.page || null);
         setPosts(Array.isArray(pageRes?.posts) ? pageRes.posts : []);
-        setChartData(metricsRes.metrics || []);
+        setChartData(metricsRes?.metrics || []);
+        setInstagramPeriodTotals(igTotalsRes || null);
         setLoading(false);
-      }).catch(() => {
+      })
+      .catch(() => {
         setPageData(null);
         setPosts([]);
         setChartData([]);
+        setInstagramPeriodTotals(null);
         setLoading(false);
       });
-    }
-  }, [status, startDate, endDate]);
+  }
+}, [status, startDate, endDate, platform]);
 
   if (status === "loading" || loading) {
     return (
@@ -98,18 +125,120 @@ const [selectedPost, setSelectedPost] = useState<any>(null);
 };
 
 const handleBackfill = async () => {
-    setSyncing(true);
-    setSyncMessage("");
-    try {
-      const res = await fetch("/api/meta/backfill", { method: "POST" });
-      const data = await res.json();
-      setSyncMessage(data.message || "Backfill complete!");
-    } catch {
-      setSyncMessage("Backfill failed. Please try again.");
-    } finally {
-      setSyncing(false);
+  setSyncing(true);
+  setSyncMessage("");
+
+  try {
+    let requests: Promise<Response>[] = [];
+
+    if (platform === "facebook") {
+      requests = [
+        fetch("/api/meta/backfill", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            platform: "facebook",
+            start: "2025-01-01",
+            end: "2026-04-30",
+          }),
+        }),
+      ];
     }
-  };
+
+    if (platform === "instagram") {
+      const end = new Date();
+      end.setDate(end.getDate() - 1);
+
+      const start = new Date(end);
+      start.setDate(start.getDate() - 29);
+
+      requests = [
+        fetch("/api/meta/backfill", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            platform: "instagram",
+            start: start.toISOString().split("T")[0],
+            end: end.toISOString().split("T")[0],
+          }),
+        }),
+      ];
+    }
+
+
+    const responses = await Promise.all(requests);
+    const results = await Promise.all(responses.map((res) => res.json()));
+
+    const messages = results.map((r) => r.message || r.error || "Done");
+    setSyncMessage(messages.join(" | "));
+  } catch {
+    setSyncMessage("Backfill failed. Please try again.");
+  } finally {
+    setSyncing(false);
+  }
+};
+
+const isInstagram = platform === "instagram";
+const isFiltered = Boolean(startDate && endDate);
+
+const engagementKey = isInstagram ? "accounts_engaged" : "page_post_engagements";
+const viewsKey = isInstagram ? "reach" : "page_views_total";
+const followersKey = isInstagram ? "follower_count" : "page_follows";
+
+const selectedStart = startDate ? new Date(startDate) : null;
+const selectedEnd = endDate ? new Date(endDate) : null;
+
+const yesterday = new Date();
+yesterday.setDate(yesterday.getDate() - 1);
+
+const effectiveEnd =
+  isInstagram && selectedEnd
+    ? new Date(Math.min(selectedEnd.getTime(), yesterday.getTime()))
+    : selectedEnd;
+
+const diffDays =
+  selectedStart && effectiveEnd
+    ? (effectiveEnd.getTime() - selectedStart.getTime()) / (1000 * 60 * 60 * 24)
+    : 0;
+
+const canShowInstagramFollowerChart =
+  !isInstagram || !isFiltered || diffDays <= 30;
+
+const followerPeriodTotal =
+  chartData.length > 1
+    ? Number(chartData[chartData.length - 1]?.[followersKey] || 0) -
+      Number(chartData[0]?.[followersKey] || 0)
+    : 0;
+
+const viewsPeriodTotal = chartData.reduce(
+  (sum: number, d: any) => sum + Number(d[viewsKey] || 0),
+  0
+);
+
+const filteredPostsCount = isFiltered && selectedStart && selectedEnd
+  ? posts.filter((post) => {
+      const created = new Date(
+        post.created_time || post.timestamp || post.created_at || ""
+      );
+      return !isNaN(created.getTime()) && created >= selectedStart && created <= selectedEnd;
+    }).length
+  : (isInstagram ? pageData?.media_count || 0 : posts.length);
+
+const followersCardLabel = isFiltered
+  ? "Gained in selected date range"
+  : "Current total";
+
+const postsCardLabel = isFiltered
+  ? "Published in selected date range"
+  : "All time";
+
+const viewsCardLabel = isFiltered
+  ? "Within selected date range"
+  : "Overall total";
 
   return (
     <div className="flex min-h-screen bg-gray-50">
@@ -125,15 +254,28 @@ const handleBackfill = async () => {
             </h1>
           </div>
           <div className="flex items-center gap-3">
-            <button className="px-4 py-1.5 rounded-full bg-gray-900 text-white text-xs font-semibold">
-              Combined
-            </button>
-            <button className="px-4 py-1.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-600">
-              Facebook
-            </button>
-            <button className="px-4 py-1.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-600">
-              Instagram
-            </button>
+
+<button
+  onClick={() => setPlatform("facebook")}
+  className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+    platform === "facebook"
+      ? "bg-gray-900 text-white"
+      : "border border-gray-200 text-gray-600"
+  }`}
+>
+  Facebook
+</button>
+
+<button
+  onClick={() => setPlatform("instagram")}
+  className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+    platform === "instagram"
+      ? "bg-gray-900 text-white"
+      : "border border-gray-200 text-gray-600"
+  }`}
+>
+  Instagram
+</button>
 
             
            <button
@@ -170,6 +312,21 @@ const handleBackfill = async () => {
 )}
 
 {/* Date Range Filter */}
+<div className="mb-6">
+  <p className="text-xs text-gray-500">
+    {isFiltered ? (
+      <>
+        Showing performance from{" "}
+        <span className="font-semibold text-gray-900">{startDate}</span> to{" "}
+        <span className="font-semibold text-gray-900">{endDate}</span>
+      </>
+    ) : (
+      <>
+        Showing <span className="font-semibold text-gray-900">all time</span> totals
+      </>
+    )}
+  </p>
+</div>
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3 mb-6 flex items-center gap-4">
           <p className="text-xs font-semibold text-gray-500">Date Range:</p>
           <div className="flex items-center gap-2">
@@ -235,90 +392,155 @@ const handleBackfill = async () => {
 >
   This month
 </button>
+<button
+  onClick={() => {
+    setStartDate("");
+    setEndDate("");
+  }}
+  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+    !startDate && !endDate
+      ? "bg-red-500 text-white border-red-500"
+      : "border-gray-200 text-gray-500 hover:bg-gray-50"
+  }`}
+>
+  All time
+</button>
 </div>
 </div>
         
         {/* Metric Cards */}
        {pageData && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Page Name</p>
               <p className="text-xl font-black text-gray-900">{pageData.name}</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Followers</p>
-              <p className="text-xl font-black text-gray-900">{pageData.followers_count?.toLocaleString()}</p>
-              <p className="text-xs text-green-500 mt-1">↑ Active</p>
-            </div>
+             <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+  Followers
+</p>
+<p className="text-xl font-black text-gray-900">
+  {(isFiltered ? followerPeriodTotal : pageData.followers_count || 0).toLocaleString()}
+</p>
+<p className="text-xs text-gray-400 mt-1">
+  {isFiltered ? "Gained in selected date range" : "Current total"}
+</p>   
+</div>
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Fan Count</p>
-              <p className="text-xl font-black text-gray-900">{pageData.fan_count?.toLocaleString()}</p>
-              <p className="text-xs text-green-500 mt-1">↑ Active</p>
-            </div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+  Total Posts
+</p>
+<p className="text-xl font-black text-gray-900">
+  {Number(filteredPostsCount || 0).toLocaleString()}
+</p>
+<p className="text-xs text-gray-400 mt-1">{postsCardLabel}</p>         
+</div>
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Total Posts</p>
-              <p className="text-xl font-black text-gray-900">{posts.length}</p>
-              <p className="text-xs text-gray-400 mt-1">This month</p>
-            </div>
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Page Views</p>
-              <p className="text-xl font-black text-gray-900">
-                {chartData.reduce((sum: number, d: any) => sum + (d.page_views_total || 0), 0).toLocaleString()}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">This period</p>
+<p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+  {platform === "instagram" ? "Reach" : "Page Views"}
+</p>              
+<p className="text-xl font-black text-gray-900">
+  {(
+    isFiltered
+      ? Number(instagramPeriodTotals?.reach || 0)
+      : chartData.reduce((sum: number, d: any) => sum + Number(d.reach || 0), 0)
+  ).toLocaleString()}
+</p>
+              <p className="text-xs text-gray-400 mt-1">Within selected date range</p>
             </div>
           </div>
         )}
 
- {/* Charts */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          {/* Engagement & Page Views Chart */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">Engagement & Page Views</h3>
-            <p className="text-xs text-gray-400 mb-4">Daily trends from database</p>
-            {chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="page_post_engagements" stroke="#f59e0b" strokeWidth={2} dot={false} name="Engagements" />
-                  <Line type="monotone" dataKey="page_views_total" stroke="#10b981" strokeWidth={2} dot={false} name="Page Views" />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-400">No data yet — click Sync Now</p>
-              </div>
-            )}
-          </div>
+{/* Charts */}
+<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+  {/* Engagement & Page Views Chart */}
+  <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+    <h3 className="text-sm font-black text-gray-900 mb-1">
+      {platform === "instagram" ? "Engagement & Reach" : "Engagement & Page Views"}
+    </h3>
+    <p className="text-xs text-gray-400 mb-4">
+      Daily trends within selected date range
+    </p>
 
-          {/* Followers & Fan Count Chart */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">Followers & Fan Count</h3>
-            <p className="text-xs text-gray-400 mb-4">Daily trends from database</p>
-            {chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="fan_count" stroke="#ef4444" strokeWidth={2} dot={false} name="Fan Count" />
-                  <Line type="monotone" dataKey="followers_count" stroke="#6B2D8B" strokeWidth={2} dot={false} name="Followers" />
-                  <Line type="monotone" dataKey="page_follows" stroke="#3b82f6" strokeWidth={2} dot={false} name="New Follows" />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-400">No data yet — click Sync Now</p>
-              </div>
-            )}
-          </div>
-        </div>
+    {chartData.length > 0 ? (
+      <ResponsiveContainer width="100%" height={220}>
+        <LineChart data={chartData}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+          <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+          <YAxis
+            tick={{ fontSize: 10 }}
+            domain={[
+              (dataMin: number) => Math.max(0, dataMin - 5),
+              (dataMax: number) => dataMax + 5,
+            ]}
+          />
+          <Tooltip />
+          <Legend />
+          <Line
+            type="monotone"
+            dataKey={engagementKey}
+            stroke="#f59e0b"
+            strokeWidth={2}
+            dot={false}
+            name={isInstagram ? "Accounts Engaged" : "Engagements"}
+          />
+          <Line
+            type="monotone"
+            dataKey={viewsKey}
+            stroke="#10b981"
+            strokeWidth={2}
+            dot={false}
+            name={isInstagram ? "Reach" : "Page Views"}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    ) : (
+      <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+        <p className="text-xs text-gray-400">No data yet — click Sync Now</p>
+      </div>
+    )}
+  </div>
+
+  {/* Followers Chart */}
+  <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+    <h3 className="text-sm font-black text-gray-900 mb-1">
+      {platform === "instagram" ? "Followers Growth" : "Follower Count"}
+    </h3>
+    <p className="text-xs text-gray-400 mb-4">
+      {platform === "instagram"
+        ? "Total followers over time within selected date range"
+        : "Daily new followers within selected date range"}
+    </p>
+
+    {chartData.length > 0 && canShowInstagramFollowerChart ? (
+      <ResponsiveContainer width="100%" height={220}>
+        <LineChart data={chartData}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+          <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+          <YAxis tick={{ fontSize: 10 }} />
+          <Tooltip />
+          <Legend />
+          <Line
+            type="monotone"
+            dataKey={followersKey}
+            stroke="#6B2D8B"
+            strokeWidth={2}
+            dot={false}
+            name="Followers"
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    ) : (
+      <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+        <p className="text-xs text-gray-400">
+          {platform === "instagram"
+            ? "Instagram follower growth is only available for the last 30 days."
+            : "No follower snapshot data yet"}
+        </p>
+      </div>
+    )}
+  </div>
+</div>
 
 {/* Recent Posts */}
 <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">

@@ -1,0 +1,71 @@
+import { getInstagramInsights } from "@/lib/meta/facebook";
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const start = searchParams.get("start");
+    const end = searchParams.get("end");
+
+    if (!start || !end) {
+      return Response.json(
+        { error: "Missing start or end date" },
+        { status: 400 }
+      );
+    }
+
+    const raw = await getInstagramInsights(undefined, start, end);
+
+    if (raw?.error) {
+      return Response.json(
+        { error: raw.error.message || "Failed to fetch Instagram totals" },
+        { status: 500 }
+      );
+    }
+
+    let reach = 0;
+    let accountsEngaged = 0;
+    let followerCount = 0;
+
+    for (const insight of raw?.data || []) {
+      if (Array.isArray(insight.values)) {
+        const total = insight.values.reduce((sum: number, item: any) => {
+          const value =
+            typeof item?.value === "object" && item?.value !== null
+              ? item.value.value ?? 0
+              : item?.value ?? 0;
+          return sum + Number(value || 0);
+        }, 0);
+
+        if (insight.name === "follower_count") followerCount = total;
+      }
+
+      if (insight.total_value) {
+        const value =
+          typeof insight.total_value === "object" && insight.total_value !== null
+            ? insight.total_value.value ?? 0
+            : insight.total_value ?? 0;
+
+        if (insight.name === "reach") reach = Number(value || 0);
+        if (insight.name === "accounts_engaged") {
+          accountsEngaged = Number(value || 0);
+        }
+      }
+    }
+
+    return Response.json({
+      reach,
+      accountsEngaged,
+      followerCount,
+    });
+  } catch (error) {
+    return Response.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to load Instagram period totals",
+      },
+      { status: 500 }
+    );
+  }
+}
