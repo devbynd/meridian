@@ -44,7 +44,7 @@ export async function getPageBasicInfo(accessToken?: string) {
 export async function getPagePosts(accessToken?: string) {
   const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
   const res = await fetch(
-    `${BASE_URL}/${PAGE_ID}/posts?fields=id,message,created_time,picture,attachments&access_token=${token}`,
+    `${BASE_URL}/${PAGE_ID}/posts?fields=id,message,created_time,picture,attachments{subattachments,media,type,target,url}&access_token=${token}`,
     { cache: "no-store" }
   );
   return res.json();

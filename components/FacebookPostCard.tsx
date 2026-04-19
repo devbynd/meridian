@@ -42,7 +42,6 @@ export default function FacebookPostCard({ post, pageData, onOpen }: FacebookPos
           />
           <div>
             <p className="text-xs font-semibold text-gray-900">{pageData?.name}</p>
-            <p className="text-xs text-gray-500">22h</p>
           </div>
         </div>
         <button className="text-gray-500 hover:text-gray-700" onClick={(e) => e.stopPropagation()}>

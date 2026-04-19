@@ -26,6 +26,7 @@ const [endDate, setEndDate] = useState("");
 const [selectedPost, setSelectedPost] = useState<any>(null);
 const [platform, setPlatform] = useState<"facebook" | "instagram">("facebook");
 const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
+const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const readJsonSafe = async (res: Response) => {
     const text = await res.text();
@@ -242,11 +243,16 @@ const viewsCardLabel = isFiltered
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-     <Sidebar />
-
+<Sidebar
+  collapsed={sidebarCollapsed}
+  onToggle={() => setSidebarCollapsed((prev) => !prev)}
+/>
       {/* Main Content */}
-      <main className="ml-56 flex-1 p-6">
-        {/* Top bar */}
+<main
+  className={`flex-1 p-6 transition-all duration-300 ${
+    sidebarCollapsed ? "ml-20" : "ml-56"
+  }`}
+>        {/* Top bar */}
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-lg font-black text-gray-900">
@@ -545,7 +551,7 @@ const viewsCardLabel = isFiltered
 {/* Recent Posts */}
 <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
   <h3 className="text-sm font-black text-gray-900 mb-4">Recent Posts</h3>
-  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
     {posts.slice(0, 9).map((post) => (
       <FacebookPostCard
         key={post.id}
