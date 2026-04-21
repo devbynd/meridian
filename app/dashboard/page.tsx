@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession, signOut } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
@@ -14,6 +14,8 @@ import PostModal from "@/components/PostModal";
 export default function DashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const searchParams = useSearchParams();
+const clientId = searchParams.get("clientId");
   const [pageData, setPageData] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,16 +39,19 @@ const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
       return {};
     }
   };
-
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
 
- useEffect(() => {
-  if (status === "authenticated") {
-    const pageUrl = `/api/meta/page?platform=${platform}`;
+useEffect(() => {
+  if (status === "authenticated" && clientId) {
+    const pageUrl = `/api/meta/page?clientId=${clientId}&platform=${platform}`;
 
-    const metricsParams = new URLSearchParams({ platform });
+    const metricsParams = new URLSearchParams({
+      clientId,
+      platform,
+    });
+
     if (startDate && endDate) {
       metricsParams.set("start", startDate);
       metricsParams.set("end", endDate);
@@ -62,7 +67,7 @@ const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     if (platform === "instagram" && startDate && endDate) {
       requests.push(
         fetch(
-          `/api/meta/instagram-period-totals?start=${startDate}&end=${endDate}`
+          `/api/meta/instagram-period-totals?clientId=${clientId}&start=${startDate}&end=${endDate}`
         ).then(readJsonSafe)
       );
     }
@@ -85,8 +90,30 @@ const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
         setLoading(false);
       });
   }
-}, [status, startDate, endDate, platform]);
+}, [status, startDate, endDate, platform, clientId]);
 
+if (status === "authenticated" && !clientId) {
+  return (
+    <div className="flex min-h-screen bg-gray-50">
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((prev) => !prev)}
+      />
+      <main
+        className={`flex-1 p-6 transition-all duration-300 ${
+          sidebarCollapsed ? "ml-20" : "ml-56"
+        }`}
+      >
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
+          <h2 className="text-lg font-black text-gray-900 mb-2">No client selected</h2>
+          <p className="text-sm text-gray-500">
+            Select a client from the sidebar to view their dashboard.
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}
   if (status === "loading" || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
@@ -111,11 +138,17 @@ const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const navItems = ["Overview", "Performance", "Audience", "Connections", "Sync Logs"];
   const managementItems = ["All Clients", "Settings"];
 
-  const handleSync = async () => {
+ const handleSync = async () => {
   setSyncing(true);
   setSyncMessage("");
   try {
-    const res = await fetch("/api/meta/sync", { method: "POST" });
+    const res = await fetch("/api/meta/sync", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ clientId, platform }),
+    });
     const data = await res.json();
     setSyncMessage(data.message || "Sync complete!");
   } catch {
@@ -139,11 +172,12 @@ const handleBackfill = async () => {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            platform: "facebook",
-            start: "2025-01-01",
-            end: "2026-04-30",
-          }),
+        body: JSON.stringify({
+  clientId,
+  platform: "facebook",
+  start: "2025-01-01",
+  end: "2026-04-30",
+}),
         }),
       ];
     }
@@ -161,11 +195,12 @@ const handleBackfill = async () => {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            platform: "instagram",
-            start: start.toISOString().split("T")[0],
-            end: end.toISOString().split("T")[0],
-          }),
+        body: JSON.stringify({
+  clientId,
+  platform: "instagram",
+  start: start.toISOString().split("T")[0],
+  end: end.toISOString().split("T")[0],
+}),
         }),
       ];
     }
@@ -256,8 +291,8 @@ const viewsCardLabel = isFiltered
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-lg font-black text-gray-900">
-              Dashboard / <span className="text-gray-400 font-normal">BYND Digital</span>
-            </h1>
+Dashboard / <span className="text-gray-400 font-normal">{pageData?.name || "Client"}</span>            
+</h1>
           </div>
           <div className="flex items-center gap-3">
 
@@ -447,9 +482,13 @@ const viewsCardLabel = isFiltered
 </p>              
 <p className="text-xl font-black text-gray-900">
   {(
-    isFiltered
-      ? Number(instagramPeriodTotals?.reach || 0)
-      : chartData.reduce((sum: number, d: any) => sum + Number(d.reach || 0), 0)
+    platform === "instagram"
+      ? (
+          isFiltered
+            ? Number(instagramPeriodTotals?.reach || 0)
+            : chartData.reduce((sum: number, d: any) => sum + Number(d.reach || 0), 0)
+        )
+      : viewsPeriodTotal
   ).toLocaleString()}
 </p>
               <p className="text-xs text-gray-400 mt-1">Within selected date range</p>

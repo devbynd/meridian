@@ -56,7 +56,7 @@ model DailyMetric {
   value      Float
   createdAt  DateTime @default(now())
 
-  @@unique([assetId, date, metricName])
+  @@unique([assetId, metricName, date], name: "assetId_metricName_date")
 }
 
 model MetaToken {

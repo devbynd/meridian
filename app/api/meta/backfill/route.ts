@@ -3,8 +3,6 @@ import { getInstagramInsights } from "@/lib/meta/facebook";
 
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
-const PAGE_ID = "384749345696454";
-const INSTAGRAM_ASSET_ID = "17841410402191437";
 
 function formatDate(date: Date) {
   return date.toISOString().split("T")[0];
@@ -26,9 +24,28 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
 
+    const clientId = body.clientId;
     const platform = body.platform || "facebook";
     const startStr = body.start || "2025-01-01";
     const endStr = body.end || new Date().toISOString().split("T")[0];
+
+    if (!clientId) {
+      return Response.json({ error: "clientId is required" }, { status: 400 });
+    }
+
+    const asset = await prisma.clientAsset.findFirst({
+      where: {
+        clientId,
+        platform,
+      },
+    });
+
+    if (!asset) {
+      return Response.json(
+        { error: `No ${platform} asset connected for this client` },
+        { status: 404 }
+      );
+    }
 
     const startDate = new Date(startStr);
     const endDate = new Date(endStr);
@@ -75,6 +92,7 @@ export async function POST(request: Request) {
             : new Date(endDate);
 
         const raw = await getInstagramInsights(
+          asset.assetId,
           accessToken,
           formatDate(chunkStart),
           formatDate(chunkEnd)
@@ -87,10 +105,7 @@ export async function POST(request: Request) {
         for (const insight of raw?.data || []) {
           if (Array.isArray(insight.values)) {
             for (const value of insight.values) {
-              const date = value?.end_time
-                ? new Date(value.end_time)
-                : null;
-
+              const date = value?.end_time ? new Date(value.end_time) : null;
               if (!date) continue;
 
               date.setHours(0, 0, 0, 0);
@@ -102,17 +117,17 @@ export async function POST(request: Request) {
 
               await prisma.dailyMetric.upsert({
                 where: {
-                  assetId_date_metricName: {
-                    assetId: INSTAGRAM_ASSET_ID,
-                    date,
+                  assetId_metricName_date: {
+                    assetId: asset.assetId,
                     metricName: insight.name,
+                    date,
                   },
                 },
                 update: {
                   value: metricValue,
                 },
                 create: {
-                  assetId: INSTAGRAM_ASSET_ID,
+                  assetId: asset.assetId,
                   date,
                   metricName: insight.name,
                   value: metricValue,
@@ -121,9 +136,7 @@ export async function POST(request: Request) {
 
               totalSaved++;
             }
-          }
-
-          else if (insight.total_value) {
+          } else if (insight.total_value) {
             const date = new Date(chunkEnd);
             date.setHours(0, 0, 0, 0);
 
@@ -135,17 +148,17 @@ export async function POST(request: Request) {
 
             await prisma.dailyMetric.upsert({
               where: {
-                assetId_date_metricName: {
-                  assetId: INSTAGRAM_ASSET_ID,
-                  date,
+                assetId_metricName_date: {
+                  assetId: asset.assetId,
                   metricName: insight.name,
+                  date,
                 },
               },
               update: {
                 value: metricValue,
               },
               create: {
-                assetId: INSTAGRAM_ASSET_ID,
+                assetId: asset.assetId,
                 date,
                 metricName: insight.name,
                 value: metricValue,
@@ -184,7 +197,7 @@ export async function POST(request: Request) {
       const sinceStr = formatDate(chunkStart);
       const untilStr = formatDate(chunkEnd);
 
-      const url = `${BASE_URL}/${PAGE_ID}/insights?metric=${metrics}&period=day&since=${sinceStr}&until=${untilStr}&access_token=${accessToken}`;
+      const url = `${BASE_URL}/${asset.assetId}/insights?metric=${metrics}&period=day&since=${sinceStr}&until=${untilStr}&access_token=${accessToken}`;
 
       const res = await fetch(url);
       const data = await res.json();
@@ -202,17 +215,17 @@ export async function POST(request: Request) {
 
           await prisma.dailyMetric.upsert({
             where: {
-              assetId_date_metricName: {
-                assetId: PAGE_ID,
-                date,
+              assetId_metricName_date: {
+                assetId: asset.assetId,
                 metricName: insight.name,
+                date,
               },
             },
             update: {
               value: value.value,
             },
             create: {
-              assetId: PAGE_ID,
+              assetId: asset.assetId,
               date,
               metricName: insight.name,
               value: value.value,
@@ -230,9 +243,11 @@ export async function POST(request: Request) {
       success: true,
       message: `Facebook backfilled ${totalSaved} records from ${startStr} to ${endStr}`,
     });
-  } catch (err: any) {
+  } catch (err) {
     return Response.json(
-      { error: err.message || "Backfill failed" },
+      {
+        error: err instanceof Error ? err.message : "Backfill failed",
+      },
       { status: 500 }
     );
   }

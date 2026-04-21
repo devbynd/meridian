@@ -2,21 +2,48 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-const FACEBOOK_ASSET_ID = "384749345696454";
-const INSTAGRAM_ASSET_ID = "17841410402191437";
-
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const start = searchParams.get("start");
     const end = searchParams.get("end");
     const platform = searchParams.get("platform") || "facebook";
+    const clientId = searchParams.get("clientId");
 
-    // Combined can be added later
-    const assetId =
-      platform === "instagram" ? INSTAGRAM_ASSET_ID : FACEBOOK_ASSET_ID;
+    if (!clientId) {
+      return Response.json(
+        {
+          metrics: [],
+          ageGenderBreakdown: [],
+          topCities: [],
+          error: "clientId is required",
+        },
+        { status: 400 }
+      );
+    }
 
-    const where: any = { assetId };
+    const asset = await prisma.clientAsset.findFirst({
+      where: {
+        clientId,
+        platform,
+      },
+    });
+
+    if (!asset) {
+      return Response.json(
+        {
+          metrics: [],
+          ageGenderBreakdown: [],
+          topCities: [],
+          error: `No ${platform} asset connected for this client`,
+        },
+        { status: 404 }
+      );
+    }
+
+    const where: any = {
+      assetId: asset.assetId,
+    };
 
     if (start && end) {
       where.date = {
@@ -42,14 +69,13 @@ export async function GET(request: Request) {
       grouped[date][metric.metricName] = metric.value;
     }
 
-    // Only Facebook uses these for now
     let ageGenderBreakdown: any[] = [];
     let topCities: any[] = [];
 
     if (platform === "facebook") {
       const latestDate = await prisma.dailyMetric.findFirst({
         where: {
-          assetId: FACEBOOK_ASSET_ID,
+          assetId: asset.assetId,
         },
         orderBy: {
           date: "desc",
@@ -59,7 +85,7 @@ export async function GET(request: Request) {
       if (latestDate?.date) {
         const demographicRows = await prisma.dailyMetric.findMany({
           where: {
-            assetId: FACEBOOK_ASSET_ID,
+            assetId: asset.assetId,
             date: latestDate.date,
             metricName: {
               in: ["page_follows_gender_age", "page_follows_city"],

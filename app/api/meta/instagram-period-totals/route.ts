@@ -1,10 +1,21 @@
+import { PrismaClient } from "@prisma/client";
 import { getInstagramInsights } from "@/lib/meta/facebook";
+
+const prisma = new PrismaClient();
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
+    const clientId = searchParams.get("clientId");
     const start = searchParams.get("start");
     const end = searchParams.get("end");
+
+    if (!clientId) {
+      return Response.json(
+        { error: "clientId is required" },
+        { status: 400 }
+      );
+    }
 
     if (!start || !end) {
       return Response.json(
@@ -13,7 +24,21 @@ export async function GET(request: Request) {
       );
     }
 
-    const raw = await getInstagramInsights(undefined, start, end);
+    const asset = await prisma.clientAsset.findFirst({
+      where: {
+        clientId,
+        platform: "instagram",
+      },
+    });
+
+    if (!asset) {
+      return Response.json(
+        { error: "No instagram asset connected for this client" },
+        { status: 404 }
+      );
+    }
+
+    const raw = await getInstagramInsights(asset.assetId, undefined, start, end);
 
     if (raw?.error) {
       return Response.json(
@@ -33,10 +58,13 @@ export async function GET(request: Request) {
             typeof item?.value === "object" && item?.value !== null
               ? item.value.value ?? 0
               : item?.value ?? 0;
+
           return sum + Number(value || 0);
         }, 0);
 
-        if (insight.name === "follower_count") followerCount = total;
+        if (insight.name === "follower_count") {
+          followerCount = total;
+        }
       }
 
       if (insight.total_value) {
@@ -45,7 +73,10 @@ export async function GET(request: Request) {
             ? insight.total_value.value ?? 0
             : insight.total_value ?? 0;
 
-        if (insight.name === "reach") reach = Number(value || 0);
+        if (insight.name === "reach") {
+          reach = Number(value || 0);
+        }
+
         if (insight.name === "accounts_engaged") {
           accountsEngaged = Number(value || 0);
         }

@@ -1,13 +1,14 @@
-const PAGE_ID = "384749345696454";
 const BASE_URL = "https://graph.facebook.com/v25.0";
 
-export function getMetaAuthUrl() {
+export function getMetaAuthUrl(clientId: string) {
   const params = new URLSearchParams({
     client_id: process.env.META_APP_ID!,
-    redirect_uri: `${process.env.NEXTAUTH_URL}/api/meta/callback`,
-scope: "pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights",    
-response_type: "code",
+    redirect_uri: process.env.META_REDIRECT_URI!,
+    scope: "business_management,pages_show_list,pages_read_engagement,pages_read_user_content,instagram_basic,instagram_manage_insights",
+    response_type: "code",
+    state: clientId,
   });
+
   return `https://www.facebook.com/v25.0/dialog/oauth?${params.toString()}`;
 }
 
@@ -32,33 +33,43 @@ export async function getPageToken(longLivedUserToken: string) {
   return res.json();
 }
 
-export async function getPageBasicInfo(accessToken?: string) {
+export async function getPageBasicInfo(pageId: string, accessToken?: string) {
   const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
   const res = await fetch(
-    `${BASE_URL}/${PAGE_ID}?fields=id,name,picture.width(100).height(100),fan_count,followers_count,website,emails&access_token=${token}`,
+    `${BASE_URL}/${pageId}?fields=id,name,picture.width(100).height(100),fan_count,followers_count,website,emails&access_token=${token}`,
     { cache: "no-store" }
   );
   return res.json();
 }
 
-export async function getPagePosts(accessToken?: string) {
+export async function getPagePosts(pageId: string, accessToken?: string) {
   const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
   const res = await fetch(
-    `${BASE_URL}/${PAGE_ID}/posts?fields=id,message,created_time,picture,attachments{subattachments,media,type,target,url}&access_token=${token}`,
+    `${BASE_URL}/${pageId}/posts?fields=id,message,created_time,picture,attachments{media,type,target,url,subattachments{media,type,target,url}}&access_token=${token}`,
     { cache: "no-store" }
   );
   return res.json();
 }
-
 /* -------------------------- */
 /* INSTAGRAM HELPERS START HERE */
 /* -------------------------- */
 
-export async function getInstagramBusinessAccountId(accessToken?: string) {
+export async function getInstagramFromPage(pageId: string, pageAccessToken: string) {
+  const res = await fetch(
+    `https://graph.facebook.com/v25.0/${pageId}?fields=instagram_business_account{id,username}&access_token=${pageAccessToken}`
+  );
+
+  return res.json();
+}
+
+export async function getInstagramBusinessAccountId(
+  pageId: string,
+  accessToken?: string
+) {
   const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
 
   const res = await fetch(
-    `${BASE_URL}/${PAGE_ID}?fields=instagram_business_account&access_token=${token}`,
+    `${BASE_URL}/${pageId}?fields=instagram_business_account&access_token=${token}`,
     { cache: "no-store" }
   );
 
@@ -69,18 +80,10 @@ export async function getInstagramBusinessAccountId(accessToken?: string) {
   return data?.instagram_business_account?.id || null;
 }
 
-export async function getInstagramBasicInfo(accessToken?: string) {
+
+
+export async function getInstagramBasicInfo(igId: string, accessToken?: string) {
   const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
-
-  const igId = await getInstagramBusinessAccountId(token);
-
-  if (!igId || typeof igId !== "string") {
-    return {
-      error: {
-        message: "No Instagram Business Account is connected to this Facebook Page.",
-      },
-    };
-  }
 
   const res = await fetch(
     `${BASE_URL}/${igId}?fields=id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography,website&access_token=${token}`,
@@ -102,20 +105,8 @@ export async function getInstagramBasicInfo(accessToken?: string) {
       : null,
     name: data.name || data.username || "Instagram",
   };
-}
-
-export async function getInstagramPosts(accessToken?: string) {
+}export async function getInstagramPosts(igId: string, accessToken?: string) {
   const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
-
-  const igId = await getInstagramBusinessAccountId(token);
-
-  if (!igId || typeof igId !== "string") {
-    return {
-      error: {
-        message: "No Instagram Business Account is connected to this Facebook Page.",
-      },
-    };
-  }
 
   const fields = [
     "id",
@@ -171,18 +162,17 @@ export async function getInstagramPosts(accessToken?: string) {
   };
 }
 export async function getInstagramInsights(
+  igId: string,
   accessToken?: string,
   since?: string,
   until?: string
 ) {
   const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
 
-  const igId = await getInstagramBusinessAccountId(token);
-
   if (!igId || typeof igId !== "string") {
     return {
       error: {
-        message: "No Instagram Business Account is connected to this Facebook Page.",
+        message: "Instagram Business Account ID is required.",
       },
     };
   }
