@@ -4,6 +4,8 @@ const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
 
 export async function POST(request: Request) {
+  let syncLogId: string | null = null;
+
   try {
     const body = await request.json();
     const { clientId, platform } = body;
@@ -36,16 +38,31 @@ export async function POST(request: Request) {
       );
     }
 
-    const accessToken = process.env.META_PAGE_ACCESS_TOKEN;
+    const tokenRecord = await prisma.metaToken.findUnique({
+      where: {
+        assetId: asset.assetId,
+      },
+    });
 
-    if (!accessToken) {
-      return Response.json(
-        { error: "Missing META_PAGE_ACCESS_TOKEN" },
-        { status: 500 }
-      );
-    }
+const accessToken = tokenRecord?.pageToken;
+if (!accessToken) {
+  return Response.json(
+    { error: `No stored page token found for this ${platform} asset. Please reconnect Facebook.` },
+    { status: 400 }
+  );
+}
 
-    // Dates
+    const syncLog = await prisma.syncLog.create({
+      data: {
+        assetId: asset.id,
+        status: "running",
+        message: `Sync started for ${platform}`,
+        startedAt: new Date(),
+      },
+    });
+
+    syncLogId = syncLog.id;
+
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
@@ -53,58 +70,79 @@ export async function POST(request: Request) {
     const since = yesterday.toISOString().split("T")[0];
     const until = today.toISOString().split("T")[0];
 
-    // =========================
-    // FACEBOOK SYNC
-    // =========================
-    if (platform === "facebook") {
-      const metricsRes = await fetch(
-        `${BASE_URL}/${asset.assetId}/insights?metric=page_post_engagements,page_follows,page_views_total,page_total_actions,page_impressions&period=day&since=${since}&until=${until}&access_token=${accessToken}`
-      );
+   if (platform === "facebook") {
+  const pageRes = await fetch(
+    `${BASE_URL}/${asset.assetId}?fields=followers_count,fan_count&access_token=${accessToken}`
+  );
 
-      const metricsJson = await metricsRes.json();
+  const pageJson = await pageRes.json();
 
-      if (metricsJson?.error) {
-        throw new Error(metricsJson.error.message);
-      }
+  if (pageJson?.error) {
+    throw new Error(pageJson.error.message);
+  }
 
-      const records: any[] = [];
+  const recordDate = new Date();
+  recordDate.setHours(0, 0, 0, 0);
 
-      for (const metric of metricsJson.data || []) {
-        for (const value of metric.values || []) {
-          records.push({
-            assetId: asset.assetId,
-            metricName: metric.name,
-            date: new Date(value.end_time),
-            value: value.value,
-          });
-        }
-      }
+  const records: Array<{
+    assetId: string;
+    metricName: string;
+    date: Date;
+    value: number;
+  }> = [
+    {
+      assetId: asset.assetId,
+      metricName: "followers_count",
+      date: recordDate,
+      value: Number(pageJson.followers_count || 0),
+    },
+    {
+      assetId: asset.assetId,
+      metricName: "fan_count",
+      date: recordDate,
+      value: Number(pageJson.fan_count || 0),
+    },
+  ];
 
-      for (const record of records) {
-        await prisma.dailyMetric.upsert({
-          where: {
-            assetId_metricName_date: {
-              assetId: record.assetId,
-              metricName: record.metricName,
-              date: record.date,
-            },
-          },
-          update: {
-            value: record.value,
-          },
-          create: record,
-        });
-      }
+  for (const record of records) {
+    await prisma.dailyMetric.upsert({
+      where: {
+        assetId_metricName_date: {
+          assetId: record.assetId,
+          metricName: record.metricName,
+          date: record.date,
+        },
+      },
+      update: {
+        value: record.value,
+      },
+      create: record,
+    });
+  }
 
-      return Response.json({
-        message: "Facebook sync completed",
-        records: records.length,
-      });
-    }
+  await prisma.syncLog.update({
+    where: { id: syncLog.id },
+    data: {
+      status: "success",
+      message: `Facebook sync completed with ${records.length} records`,
+      finishedAt: new Date(),
+    },
+  });
 
-    // =========================
-    // INSTAGRAM SYNC
-    // =========================
+  await prisma.clientAsset.update({
+  where: { id: asset.id },
+  data: {
+    latestSync: new Date(),
+  },
+});
+
+  return Response.json({
+    success: true,
+    message: "Facebook sync completed",
+    records: records.length,
+  });
+}
+
     if (platform === "instagram") {
       const metricsRes = await fetch(
         `${BASE_URL}/${asset.assetId}/insights?metric=accounts_engaged,reach&period=day&metric_type=total_value&since=${since}&until=${until}&access_token=${accessToken}`
@@ -116,7 +154,12 @@ export async function POST(request: Request) {
         throw new Error(metricsJson.error.message);
       }
 
-      const records: any[] = [];
+      const records: Array<{
+        assetId: string;
+        metricName: string;
+        date: Date;
+        value: number;
+      }> = [];
 
       for (const metric of metricsJson.data || []) {
         if (metric.total_value) {
@@ -124,15 +167,15 @@ export async function POST(request: Request) {
             assetId: asset.assetId,
             metricName: metric.name,
             date: new Date(until),
-            value:
+            value: Number(
               typeof metric.total_value === "object"
                 ? metric.total_value.value
-                : metric.total_value,
+                : metric.total_value
+            ),
           });
         }
       }
 
-      // follower_count (special case)
       const followerRes = await fetch(
         `${BASE_URL}/${asset.assetId}/insights?metric=follower_count&period=day&since=${since}&until=${until}&access_token=${accessToken}`
       );
@@ -146,7 +189,7 @@ export async function POST(request: Request) {
               assetId: asset.assetId,
               metricName: "follower_count",
               date: new Date(value.end_time),
-              value: value.value,
+              value: Number(value.value || 0),
             });
           }
         }
@@ -168,20 +211,57 @@ export async function POST(request: Request) {
         });
       }
 
+      await prisma.syncLog.update({
+        where: { id: syncLog.id },
+        data: {
+          status: "success",
+          message: `Instagram sync completed with ${records.length} records`,
+          finishedAt: new Date(),
+        },
+      });
+
+
+      await prisma.clientAsset.update({
+  where: { id: asset.id },
+  data: {
+    latestSync: new Date(),
+  },
+});
+
       return Response.json({
+        success: true,
         message: "Instagram sync completed",
         records: records.length,
       });
     }
 
+    await prisma.syncLog.update({
+      where: { id: syncLog.id },
+      data: {
+        status: "failed",
+        message: "Invalid platform",
+        finishedAt: new Date(),
+      },
+    });
+
     return Response.json({ error: "Invalid platform" }, { status: 400 });
   } catch (error) {
     console.error("SYNC ERROR:", error);
 
+    if (syncLogId) {
+      await prisma.syncLog.update({
+        where: { id: syncLogId },
+        data: {
+          status: "failed",
+          message: error instanceof Error ? error.message : "Sync failed",
+          finishedAt: new Date(),
+        },
+      });
+    }
+
     return Response.json(
       {
-        error:
-          error instanceof Error ? error.message : "Sync failed",
+        error: error instanceof Error ? error.message : "Sync failed",
       },
       { status: 500 }
     );

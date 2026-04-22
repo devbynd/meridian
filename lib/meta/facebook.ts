@@ -34,20 +34,40 @@ export async function getPageToken(longLivedUserToken: string) {
 }
 
 export async function getPageBasicInfo(pageId: string, accessToken?: string) {
-  const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
+  const token = accessToken;
+
+  if (!token) {
+    return {
+      error: {
+        message: "Access token is required.",
+      },
+    };
+  }
+
   const res = await fetch(
     `${BASE_URL}/${pageId}?fields=id,name,picture.width(100).height(100),fan_count,followers_count,website,emails&access_token=${token}`,
     { cache: "no-store" }
   );
+
   return res.json();
 }
 
 export async function getPagePosts(pageId: string, accessToken?: string) {
-  const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
+  const token = accessToken;
+
+  if (!token) {
+    return {
+      error: {
+        message: "Access token is required.",
+      },
+    };
+  }
+
   const res = await fetch(
     `${BASE_URL}/${pageId}/posts?fields=id,message,created_time,picture,attachments{media,type,target,url,subattachments{media,type,target,url}}&access_token=${token}`,
     { cache: "no-store" }
   );
+
   return res.json();
 }
 /* -------------------------- */
@@ -66,7 +86,15 @@ export async function getInstagramBusinessAccountId(
   pageId: string,
   accessToken?: string
 ) {
-  const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
+const token = accessToken;
+
+if (!token) {
+  return {
+    error: {
+      message: "Access token is required.",
+    },
+  };
+}
 
   const res = await fetch(
     `${BASE_URL}/${pageId}?fields=instagram_business_account&access_token=${token}`,
@@ -83,7 +111,14 @@ export async function getInstagramBusinessAccountId(
 
 
 export async function getInstagramBasicInfo(igId: string, accessToken?: string) {
-  const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
+const token = accessToken;
+  if (!token) {
+  return {
+    error: {
+      message: "Access token is required.",
+    },
+  };
+}
 
   const res = await fetch(
     `${BASE_URL}/${igId}?fields=id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography,website&access_token=${token}`,
@@ -106,7 +141,14 @@ export async function getInstagramBasicInfo(igId: string, accessToken?: string) 
     name: data.name || data.username || "Instagram",
   };
 }export async function getInstagramPosts(igId: string, accessToken?: string) {
-  const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
+const token = accessToken;
+  if (!token) {
+  return {
+    error: {
+      message: "Access token is required.",
+    },
+  };
+}
 
   const fields = [
     "id",
@@ -167,7 +209,14 @@ export async function getInstagramInsights(
   since?: string,
   until?: string
 ) {
-  const token = accessToken || process.env.META_PAGE_ACCESS_TOKEN;
+const token = accessToken;
+  if (!token) {
+  return {
+    error: {
+      message: "Access token is required.",
+    },
+  };
+}
 
   if (!igId || typeof igId !== "string") {
     return {

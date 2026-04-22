@@ -54,9 +54,28 @@ export async function GET(request: Request) {
       );
     }
 
+    const tokenRecord = await prisma.metaToken.findUnique({
+      where: {
+        assetId: asset.assetId,
+      },
+    });
+
+    const accessToken = tokenRecord?.pageToken;
+
+    if (!accessToken) {
+      return Response.json(
+        {
+          page: null,
+          posts: [],
+          error: `No stored token found for this ${platform} asset. Please reconnect Facebook.`,
+        },
+        { status: 400 }
+      );
+    }
+
     if (platform === "instagram") {
-      const page = await getInstagramBasicInfo(asset.assetId);
-      const postsData = await getInstagramPosts(asset.assetId);
+      const page = await getInstagramBasicInfo(asset.assetId, accessToken);
+      const postsData = await getInstagramPosts(asset.assetId, accessToken);
 
       return Response.json({
         page: page?.error ? null : page,
@@ -65,8 +84,8 @@ export async function GET(request: Request) {
       });
     }
 
-    const page = await getPageBasicInfo(asset.assetId);
-    const postsData = await getPagePosts(asset.assetId);
+    const page = await getPageBasicInfo(asset.assetId, accessToken);
+    const postsData = await getPagePosts(asset.assetId, accessToken);
 
     return Response.json({
       page: page?.error ? null : page,
