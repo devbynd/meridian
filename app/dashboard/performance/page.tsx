@@ -2,20 +2,35 @@
 
 import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Legend, BarChart, Bar
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+  BarChart,
+  Bar,
 } from "recharts";
 
 export default function PerformancePage() {
   const { status } = useSession();
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const clientId = searchParams.get("clientId");
+
   const [chartData, setChartData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [platform, setPlatform] = useState<"facebook" | "instagram">("facebook");
   const [startDate, setStartDate] = useState(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0]
+    new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+      .toISOString()
+      .split("T")[0]
   );
   const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
 
@@ -24,22 +39,68 @@ export default function PerformancePage() {
   }, [status, router]);
 
   useEffect(() => {
-    if (status === "authenticated") {
-      fetch(`/api/meta/metrics?start=${startDate}&end=${endDate}`)
+    if (status === "authenticated" && clientId) {
+      setLoading(true);
+
+      fetch(
+        `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
+      )
         .then((res) => res.json())
         .then((data) => {
           setChartData(data.metrics || []);
           setLoading(false);
         })
-        .catch(() => setLoading(false));
+        .catch(() => {
+          setChartData([]);
+          setLoading(false);
+        });
     }
-  }, [status, startDate, endDate]);
+  }, [status, clientId, platform, startDate, endDate]);
 
-  const totalEngagements = chartData.reduce((sum, d) => sum + (d.page_post_engagements || 0), 0);
-  const totalPageViews = chartData.reduce((sum, d) => sum + (d.page_views_total || 0), 0);
-const firstFollows = chartData.length > 0 ? chartData[0]?.page_follows || 0 : 0;
-const lastFollows = chartData.length > 0 ? chartData[chartData.length - 1]?.page_follows || 0 : 0;
-const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartData.length > 0 ? Math.round(totalEngagements / chartData.length) : 0;
+  const metricConfig = useMemo(() => {
+    if (platform === "instagram") {
+      return {
+        engagementKey: "accounts_engaged",
+        viewsKey: "reach",
+        followsKey: "follower_count",
+        engagementLabel: "Accounts Engaged",
+        viewsLabel: "Reach",
+        followsLabel: "Follower Growth",
+      };
+    }
+
+    return {
+      engagementKey: "page_post_engagements",
+      viewsKey: "page_views_total",
+      followsKey: "page_follows",
+      engagementLabel: "Engagements",
+      viewsLabel: "Page Views",
+      followsLabel: "New Follows",
+    };
+  }, [platform]);
+
+  const totalEngagements = chartData.reduce(
+    (sum, d) => sum + Number(d[metricConfig.engagementKey] || 0),
+    0
+  );
+
+  const totalViews = chartData.reduce(
+    (sum, d) => sum + Number(d[metricConfig.viewsKey] || 0),
+    0
+  );
+
+  const firstFollows =
+    chartData.length > 0 ? Number(chartData[0]?.[metricConfig.followsKey] || 0) : 0;
+  const lastFollows =
+    chartData.length > 0
+      ? Number(chartData[chartData.length - 1]?.[metricConfig.followsKey] || 0)
+      : 0;
+
+  const totalFollows =
+    platform === "instagram" ? lastFollows - firstFollows : lastFollows - firstFollows;
+
+  const avgEngagements =
+    chartData.length > 0 ? Math.round(totalEngagements / chartData.length) : 0;
 
   if (status === "loading" || loading) {
     return (
@@ -52,20 +113,63 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
     );
   }
 
+  if (!clientId) {
+    return (
+      <div className="flex min-h-screen bg-gray-50">
+        <Sidebar />
+        <main className="ml-56 flex-1 p-6">
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
+            <h2 className="text-lg font-black text-gray-900 mb-2">No client selected</h2>
+            <p className="text-sm text-gray-500">
+              Select a client from the sidebar to view performance data.
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar />
       <main className="ml-56 flex-1 p-6">
-        <div className="mb-6">
-          <h1 className="text-lg font-black text-gray-900">
-            Dashboard / <span className="text-gray-400 font-normal">Performance</span>
-          </h1>
-          <p className="text-xs text-gray-400 mt-0.5">Track your page performance over time</p>
+        <div className="mb-6 flex items-start justify-between">
+          <div>
+            <h1 className="text-lg font-black text-gray-900">
+              Dashboard / <span className="text-gray-400 font-normal">Performance</span>
+            </h1>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Track your page performance over time
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPlatform("facebook")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+                platform === "facebook"
+                  ? "bg-gray-900 text-white"
+                  : "border border-gray-200 text-gray-600"
+              }`}
+            >
+              Facebook
+            </button>
+            <button
+              onClick={() => setPlatform("instagram")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+                platform === "instagram"
+                  ? "bg-gray-900 text-white"
+                  : "border border-gray-200 text-gray-600"
+              }`}
+            >
+              Instagram
+            </button>
+          </div>
         </div>
 
-        {/* Date Filter */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3 mb-6 flex items-center gap-4">
           <p className="text-xs font-semibold text-gray-500">Date Range:</p>
+
           <div className="flex items-center gap-2">
             <input
               type="date"
@@ -81,6 +185,7 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
               className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
             />
           </div>
+
           <div className="flex gap-2 ml-auto">
             <button
               onClick={() => {
@@ -94,6 +199,7 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
             >
               Last 7 days
             </button>
+
             <button
               onClick={() => {
                 const end = new Date();
@@ -106,6 +212,7 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
             >
               Last 30 days
             </button>
+
             <button
               onClick={() => {
                 const end = new Date();
@@ -120,34 +227,56 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
           </div>
         </div>
 
-        {/* Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Total Engagements</p>
-            <p className="text-2xl font-black text-gray-900">{totalEngagements.toLocaleString()}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+              Total {metricConfig.engagementLabel}
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {totalEngagements.toLocaleString()}
+            </p>
             <p className="text-xs text-gray-400 mt-1">This period</p>
           </div>
+
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Total Page Views</p>
-            <p className="text-2xl font-black text-gray-900">{totalPageViews.toLocaleString()}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+              Total {metricConfig.viewsLabel}
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {totalViews.toLocaleString()}
+            </p>
             <p className="text-xs text-gray-400 mt-1">This period</p>
           </div>
+
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">New Follows</p>
-            <p className="text-2xl font-black text-gray-900">{totalFollows.toLocaleString()}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+              {metricConfig.followsLabel}
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {Number(totalFollows || 0).toLocaleString()}
+            </p>
             <p className="text-xs text-gray-400 mt-1">This period</p>
           </div>
+
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Avg Daily Engagement</p>
-            <p className="text-2xl font-black text-gray-900">{avgEngagements.toLocaleString()}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+              Avg Daily {metricConfig.engagementLabel}
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {avgEngagements.toLocaleString()}
+            </p>
             <p className="text-xs text-gray-400 mt-1">Per day</p>
           </div>
         </div>
 
-        {/* Engagements Chart */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">Daily Engagements</h3>
-          <p className="text-xs text-gray-400 mb-4">Likes, comments, shares and reactions per day</p>
+          <h3 className="text-sm font-black text-gray-900 mb-1">
+            Daily {metricConfig.engagementLabel}
+          </h3>
+          <p className="text-xs text-gray-400 mb-4">
+            Daily performance trend for the selected range
+          </p>
+
           {chartData.length > 0 ? (
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={chartData}>
@@ -156,7 +285,11 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
                 <YAxis tick={{ fontSize: 10 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="page_post_engagements" fill="#f59e0b" name="Engagements" />
+                <Bar
+                  dataKey={metricConfig.engagementKey}
+                  fill="#f59e0b"
+                  name={metricConfig.engagementLabel}
+                />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -166,10 +299,14 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
           )}
         </div>
 
-        {/* Page Views Chart */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">Daily Page Views</h3>
-          <p className="text-xs text-gray-400 mb-4">How many times your page was viewed per day</p>
+          <h3 className="text-sm font-black text-gray-900 mb-1">
+            Daily {metricConfig.viewsLabel}
+          </h3>
+          <p className="text-xs text-gray-400 mb-4">
+            Daily trend for the selected range
+          </p>
+
           {chartData.length > 0 ? (
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={chartData}>
@@ -178,7 +315,14 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
                 <YAxis tick={{ fontSize: 10 }} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="page_views_total" stroke="#10b981" strokeWidth={2} dot={false} name="Page Views" />
+                <Line
+                  type="monotone"
+                  dataKey={metricConfig.viewsKey}
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  dot={false}
+                  name={metricConfig.viewsLabel}
+                />
               </LineChart>
             </ResponsiveContainer>
           ) : (
@@ -186,30 +330,6 @@ const totalFollows = lastFollows - firstFollows;  const avgEngagements = chartDa
               <p className="text-xs text-gray-400">No data yet</p>
             </div>
           )}
-        </div>
-
-        {/* Locked Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">Impressions</h3>
-            <p className="text-xs text-gray-400 mb-4">How many times your content was seen</p>
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
-              <div className="text-center">
-                <p className="text-xs font-semibold text-gray-400">🔒 Requires App Review</p>
-                <p className="text-xs text-gray-300 mt-1">Impressions data will appear here</p>
-              </div>
-            </div>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">Reach</h3>
-            <p className="text-xs text-gray-400 mb-4">Unique people who saw your content</p>
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
-              <div className="text-center">
-                <p className="text-xs font-semibold text-gray-400">🔒 Requires App Review</p>
-                <p className="text-xs text-gray-300 mt-1">Reach data will appear here</p>
-              </div>
-            </div>
-          </div>
         </div>
       </main>
     </div>

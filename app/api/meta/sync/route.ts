@@ -70,7 +70,7 @@ if (!accessToken) {
     const since = yesterday.toISOString().split("T")[0];
     const until = today.toISOString().split("T")[0];
 
-   if (platform === "facebook") {
+ if (platform === "facebook") {
   const pageRes = await fetch(
     `${BASE_URL}/${asset.assetId}?fields=followers_count,fan_count&access_token=${accessToken}`
   );
@@ -130,11 +130,11 @@ if (!accessToken) {
   });
 
   await prisma.clientAsset.update({
-  where: { id: asset.id },
-  data: {
-    latestSync: new Date(),
-  },
-});
+    where: { id: asset.id },
+    data: {
+      latestSync: new Date(),
+    },
+  });
 
   return Response.json({
     success: true,

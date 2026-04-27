@@ -2,83 +2,120 @@
 
 import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Legend, BarChart, Bar
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+  BarChart,
+  Bar,
 } from "recharts";
 
 export default function AudiencePage() {
   const { status } = useSession();
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const clientId = searchParams.get("clientId");
+
   const [chartData, setChartData] = useState<any[]>([]);
-const [loading, setLoading] = useState(true);
-const [ageGenderData, setAgeGenderData] = useState<any[]>([]);
-const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [platform, setPlatform] = useState<"facebook" | "instagram">("facebook");
 
-const formatDateLocal = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
+  const formatDateLocal = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
 
-const [startDate, setStartDate] = useState(
-  formatDateLocal(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-);
-const [endDate, setEndDate] = useState(formatDateLocal(new Date()));
-
-
+  const [startDate, setStartDate] = useState(
+    formatDateLocal(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  );
+  const [endDate, setEndDate] = useState(formatDateLocal(new Date()));
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
 
   useEffect(() => {
-  if (status === "authenticated") {
-    setLoading(true);
+    if (status === "authenticated" && clientId) {
+      setLoading(true);
 
-    if (new Date(startDate) > new Date(endDate)) {
-      setChartData([]);
-      setLoading(false);
-      return;
+      if (new Date(startDate) > new Date(endDate)) {
+        setChartData([]);
+        setLoading(false);
+        return;
+      }
+
+      fetch(
+        `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
+      )
+        .then((res) => res.json())
+        .then((data) => {
+          const sorted = [...(data.metrics || [])].sort(
+            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+          );
+          setChartData(sorted);
+          setLoading(false);
+        })
+        .catch(() => {
+          setChartData([]);
+          setLoading(false);
+        });
+    }
+  }, [status, clientId, platform, startDate, endDate]);
+
+  const audienceConfig = useMemo(() => {
+    if (platform === "instagram") {
+      return {
+        totalFollowersKey: "follower_count",
+        growthKey: "follower_count",
+        totalFollowersLabel: "Followers",
+        growthLabel: "Follower Growth",
+      };
     }
 
-    fetch(`/api/meta/metrics?start=${startDate}&end=${endDate}`)
-      .then((res) => res.json())
-     .then((data) => {
-  const sorted = [...(data.metrics || [])].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-  );
+    return {
+      totalFollowersKey: "followers_count",
+      growthKey: "fan_count",
+      totalFollowersLabel: "Followers",
+      growthLabel: "Fan Growth",
+    };
+  }, [platform]);
 
-  setChartData(sorted);
-  setAgeGenderData(data.ageGenderBreakdown || []);
-  setTopCitiesData(data.topCities || []);
-  setLoading(false);
-})
-      .catch(() => setLoading(false));
-  }
-}, [status, startDate, endDate]);
+  const latestFollowers =
+    chartData.length > 0
+      ? Number(chartData[chartData.length - 1]?.[audienceConfig.totalFollowersKey] || 0)
+      : 0;
 
-const firstFollows = chartData[0]?.page_follows || 0;
-const lastFollows = chartData[chartData.length - 1]?.page_follows || 0;
-const totalNewFollows = Math.max(0, lastFollows - firstFollows);
-  const totalPageViews = chartData.reduce((sum, d) => sum + (d.page_views_total || 0), 0);
-  const latestFollowers = chartData.length > 0 ? chartData[chartData.length - 1]?.followers_count || 0 : 0;
+  const firstGrowthValue =
+    chartData.length > 0 ? Number(chartData[0]?.[audienceConfig.growthKey] || 0) : 0;
+
+  const lastGrowthValue =
+    chartData.length > 0
+      ? Number(chartData[chartData.length - 1]?.[audienceConfig.growthKey] || 0)
+      : 0;
+
+  const totalNewFollows = Math.max(0, lastGrowthValue - firstGrowthValue);
+
   const followerGrowthData = chartData.map((d, i) => {
-  const prev = i > 0 ? chartData[i - 1] : null;
-  const diff = prev ? (d.page_follows || 0) - (prev.page_follows || 0) : 0;
+    const prev = i > 0 ? chartData[i - 1] : null;
+    const currentValue = Number(d[audienceConfig.growthKey] || 0);
+    const previousValue = prev ? Number(prev[audienceConfig.growthKey] || 0) : 0;
+    const diff = i > 0 ? currentValue - previousValue : 0;
 
-  return {
-    ...d,
-    daily_new_follows: diff > 0 ? diff : null, // 👈 KEY FIX
-  };
-});
-const totalEngagements = chartData.reduce(
-  (sum, d) => sum + (d.page_post_engagements || 0),
-  0
-);
+    return {
+      ...d,
+      daily_growth: diff > 0 ? diff : 0,
+    };
+  });
 
   if (status === "loading" || loading) {
     return (
@@ -91,20 +128,63 @@ const totalEngagements = chartData.reduce(
     );
   }
 
+  if (!clientId) {
+    return (
+      <div className="flex min-h-screen bg-gray-50">
+        <Sidebar />
+        <main className="ml-56 flex-1 p-6">
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
+            <h2 className="text-lg font-black text-gray-900 mb-2">No client selected</h2>
+            <p className="text-sm text-gray-500">
+              Select a client from the sidebar to view audience data.
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar />
       <main className="ml-56 flex-1 p-6">
-        <div className="mb-6">
-          <h1 className="text-lg font-black text-gray-900">
-            Dashboard / <span className="text-gray-400 font-normal">Audience</span>
-          </h1>
-          <p className="text-xs text-gray-400 mt-0.5">Audience growth and demographics</p>
+        <div className="mb-6 flex items-start justify-between">
+          <div>
+            <h1 className="text-lg font-black text-gray-900">
+              Dashboard / <span className="text-gray-400 font-normal">Audience</span>
+            </h1>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Audience growth and follower trends
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPlatform("facebook")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+                platform === "facebook"
+                  ? "bg-gray-900 text-white"
+                  : "border border-gray-200 text-gray-600"
+              }`}
+            >
+              Facebook
+            </button>
+            <button
+              onClick={() => setPlatform("instagram")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+                platform === "instagram"
+                  ? "bg-gray-900 text-white"
+                  : "border border-gray-200 text-gray-600"
+              }`}
+            >
+              Instagram
+            </button>
+          </div>
         </div>
 
-        {/* Date Filter */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3 mb-6 flex items-center gap-4">
           <p className="text-xs font-semibold text-gray-500">Date Range:</p>
+
           <div className="flex items-center gap-2">
             <input
               type="date"
@@ -120,37 +200,40 @@ const totalEngagements = chartData.reduce(
               className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
             />
           </div>
+
           <div className="flex gap-2 ml-auto">
             <button
               onClick={() => {
                 const end = new Date();
                 const start = new Date();
                 start.setDate(start.getDate() - 7);
-             setStartDate(formatDateLocal(start));
-setEndDate(formatDateLocal(end));
+                setStartDate(formatDateLocal(start));
+                setEndDate(formatDateLocal(end));
               }}
               className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
             >
               Last 7 days
             </button>
+
             <button
               onClick={() => {
                 const end = new Date();
                 const start = new Date();
                 start.setDate(start.getDate() - 30);
-              setStartDate(formatDateLocal(start));
-              setEndDate(formatDateLocal(end));
+                setStartDate(formatDateLocal(start));
+                setEndDate(formatDateLocal(end));
               }}
               className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
             >
               Last 30 days
             </button>
+
             <button
               onClick={() => {
                 const end = new Date();
                 const start = new Date(end.getFullYear(), end.getMonth(), 1);
-              setStartDate(formatDateLocal(start));
-              setEndDate(formatDateLocal(end));
+                setStartDate(formatDateLocal(start));
+                setEndDate(formatDateLocal(end));
               }}
               className="px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500 text-white"
             >
@@ -159,49 +242,63 @@ setEndDate(formatDateLocal(end));
           </div>
         </div>
 
-        {/* Summary Numbers */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Total Followers</p>
-            <p className="text-2xl font-black text-gray-900">{latestFollowers.toLocaleString()}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+              Total {audienceConfig.totalFollowersLabel}
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {latestFollowers.toLocaleString()}
+            </p>
             <p className="text-xs text-gray-400 mt-1">Current count</p>
           </div>
+
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">New Follows</p>
-            <p className="text-2xl font-black text-gray-900">{totalNewFollows.toLocaleString()}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+              New {platform === "instagram" ? "Followers" : "Fans"}
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {totalNewFollows.toLocaleString()}
+            </p>
             <p className="text-xs text-gray-400 mt-1">This period</p>
           </div>
+
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Engagements</p>
-            <p className="text-2xl font-black text-gray-900">{totalEngagements.toLocaleString()}</p>
-            <p className="text-xs text-gray-400 mt-1">This period</p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">Page Views</p>
-            <p className="text-2xl font-black text-gray-900">{totalPageViews.toLocaleString()}</p>
-            <p className="text-xs text-gray-400 mt-1">This period</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+              Avg Daily Growth
+            </p>
+            <p className="text-2xl font-black text-gray-900">
+              {chartData.length > 0
+                ? Math.round(totalNewFollows / chartData.length).toLocaleString()
+                : "0"}
+            </p>
+            <p className="text-xs text-gray-400 mt-1">Per day</p>
           </div>
         </div>
 
-        {/* Follower Growth Chart */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">Follower Growth</h3>
-          <p className="text-xs text-gray-400 mb-4">Daily new follows over time</p>
+          <h3 className="text-sm font-black text-gray-900 mb-1">
+            {audienceConfig.growthLabel}
+          </h3>
+          <p className="text-xs text-gray-400 mb-4">
+            Daily growth over the selected period
+          </p>
+
           {chartData.length > 0 ? (
-        <ResponsiveContainer width="100%" height={220}>
-  <BarChart data={followerGrowthData}>
-    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-    <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-    <YAxis tick={{ fontSize: 10 }} />
-    <Tooltip />
-    <Legend />
-    <Bar
-      dataKey="daily_new_follows"
-      fill="#6B2D8B"
-      name="New Follows"
-    />
-  </BarChart>
-</ResponsiveContainer>
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={followerGrowthData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} />
+                <Tooltip />
+                <Legend />
+                <Bar
+                  dataKey="daily_growth"
+                  fill="#6B2D8B"
+                  name={platform === "instagram" ? "New Followers" : "New Fans"}
+                />
+              </BarChart>
+            </ResponsiveContainer>
           ) : (
             <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
               <p className="text-xs text-gray-400">No data yet</p>
@@ -209,10 +306,14 @@ setEndDate(formatDateLocal(end));
           )}
         </div>
 
-        {/* Total Followers Chart */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">Total Followers Over Time</h3>
-          <p className="text-xs text-gray-400 mb-4">Cumulative follower count</p>
+          <h3 className="text-sm font-black text-gray-900 mb-1">
+            Total {audienceConfig.totalFollowersLabel} Over Time
+          </h3>
+          <p className="text-xs text-gray-400 mb-4">
+            Cumulative audience count
+          </p>
+
           {chartData.length > 0 ? (
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={chartData}>
@@ -221,8 +322,14 @@ setEndDate(formatDateLocal(end));
                 <YAxis tick={{ fontSize: 10 }} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="followers_count" stroke="#6B2D8B" strokeWidth={2} dot={false} name="Followers" />
-                <Line type="monotone" dataKey="fan_count" stroke="#ef4444" strokeWidth={2} dot={false} name="Fan Count" />
+                <Line
+                  type="monotone"
+                  dataKey={audienceConfig.totalFollowersKey}
+                  stroke="#6B2D8B"
+                  strokeWidth={2}
+                  dot={false}
+                  name={audienceConfig.totalFollowersLabel}
+                />
               </LineChart>
             </ResponsiveContainer>
           ) : (
@@ -232,25 +339,31 @@ setEndDate(formatDateLocal(end));
           )}
         </div>
 
-        {/* Locked Metrics */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">Age & Gender Breakdown</h3>
+            <h3 className="text-sm font-black text-gray-900 mb-1">
+              Age & Gender Breakdown
+            </h3>
             <p className="text-xs text-gray-400 mb-4">Audience demographics</p>
             <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
               <div className="text-center">
-                <p className="text-xs font-semibold text-gray-400">🔒 Requires App Review</p>
-                <p className="text-xs text-gray-300 mt-1">Age and gender data will appear here</p>
+                <p className="text-xs font-semibold text-gray-400">Coming soon</p>
+                <p className="text-xs text-gray-300 mt-1">
+                  This will be added once audience breakdown sync is built.
+                </p>
               </div>
             </div>
           </div>
+
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
             <h3 className="text-sm font-black text-gray-900 mb-1">Top Cities</h3>
             <p className="text-xs text-gray-400 mb-4">Where your audience is located</p>
             <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
               <div className="text-center">
-                <p className="text-xs font-semibold text-gray-400">🔒 Requires App Review</p>
-                <p className="text-xs text-gray-300 mt-1">Top cities data will appear here</p>
+                <p className="text-xs font-semibold text-gray-400">Coming soon</p>
+                <p className="text-xs text-gray-300 mt-1">
+                  This will be added once city breakdown sync is built.
+                </p>
               </div>
             </div>
           </div>
