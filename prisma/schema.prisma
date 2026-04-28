@@ -79,3 +79,26 @@ model PendingMetaConnection {
   createdAt   DateTime @default(now())
   expiresAt   DateTime
 }
+
+model AudienceBreakdown {
+  id        String   @id @default(cuid())
+  assetId   String
+  date      DateTime
+  ageGroup  String
+  gender    String
+  value     Float
+  createdAt DateTime @default(now())
+
+  @@unique([assetId, date, ageGroup, gender], name: "assetId_date_ageGroup_gender")
+}
+
+model CityBreakdown {
+  id        String   @id @default(cuid())
+  assetId   String
+  date      DateTime
+  city      String
+  value     Float
+  createdAt DateTime @default(now())
+
+  @@unique([assetId, date, city], name: "assetId_date_city")
+}

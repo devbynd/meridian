@@ -195,75 +195,157 @@ if (!accessToken) {
         }
       }
 
-      for (const record of records) {
-        await prisma.dailyMetric.upsert({
+const ageGenderRes = await fetch(
+  `${BASE_URL}/${asset.assetId}/insights?metric=engaged_audience_demographics,reached_audience_demographics&period=lifetime&metric_type=total_value&timeframe=this_month&breakdown=age,gender&access_token=${accessToken}`
+);
+
+const cityRes = await fetch(
+  `${BASE_URL}/${asset.assetId}/insights?metric=engaged_audience_demographics,reached_audience_demographics&period=lifetime&metric_type=total_value&timeframe=this_month&breakdown=city&access_token=${accessToken}`
+);
+
+const ageGenderJson = await ageGenderRes.json();
+const cityJson = await cityRes.json();
+const breakdownDate = new Date();
+breakdownDate.setHours(0, 0, 0, 0);
+
+// Save age + gender breakdowns
+if (!ageGenderJson?.error) {
+  for (const metric of ageGenderJson.data || []) {
+    const breakdowns = metric.total_value?.breakdowns || [];
+
+    for (const breakdown of breakdowns) {
+      for (const result of breakdown.results || []) {
+        const [ageGroup, gender] = result.dimension_values || [];
+        const value = Number(result.value || 0);
+
+        if (!ageGroup || !gender) continue;
+
+        await prisma.audienceBreakdown.upsert({
           where: {
-            assetId_metricName_date: {
-              assetId: record.assetId,
-              metricName: record.metricName,
-              date: record.date,
+            assetId_date_ageGroup_gender: {
+              assetId: asset.assetId,
+              date: breakdownDate,
+              ageGroup,
+              gender,
             },
           },
           update: {
-            value: record.value,
+            value,
           },
-          create: record,
+          create: {
+            assetId: asset.assetId,
+            date: breakdownDate,
+            ageGroup,
+            gender,
+            value,
+          },
         });
       }
+    }
+  }
+}
 
-      await prisma.syncLog.update({
-        where: { id: syncLog.id },
-        data: {
-          status: "success",
-          message: `Instagram sync completed with ${records.length} records`,
-          finishedAt: new Date(),
-        },
-      });
+// Save city breakdowns
+if (!cityJson?.error) {
+  for (const metric of cityJson.data || []) {
+    const breakdowns = metric.total_value?.breakdowns || [];
 
+    for (const breakdown of breakdowns) {
+      for (const result of breakdown.results || []) {
+        const [city] = result.dimension_values || [];
+        const value = Number(result.value || 0);
 
-      await prisma.clientAsset.update({
+        if (!city) continue;
+
+        await prisma.cityBreakdown.upsert({
+          where: {
+            assetId_date_city: {
+              assetId: asset.assetId,
+              date: breakdownDate,
+              city,
+            },
+          },
+          update: {
+            value,
+          },
+          create: {
+            assetId: asset.assetId,
+            date: breakdownDate,
+            city,
+            value,
+          },
+        });
+      }
+    }
+  }
+}
+    for (const record of records) {
+  await prisma.dailyMetric.upsert({
+    where: {
+      assetId_metricName_date: {
+        assetId: record.assetId,
+        metricName: record.metricName,
+        date: record.date,
+      },
+    },
+    update: {
+      value: record.value,
+    },
+    create: record,
+  });
+}
+
+await prisma.syncLog.update({
+  where: { id: syncLog.id },
+  data: {
+    status: "success",
+    message: `Instagram sync completed with ${records.length} records`,
+    finishedAt: new Date(),
+  },
+});
+
+await prisma.clientAsset.update({
   where: { id: asset.id },
   data: {
     latestSync: new Date(),
   },
 });
 
-      return Response.json({
-        success: true,
-        message: "Instagram sync completed",
-        records: records.length,
-      });
-    }
+return Response.json({
+  success: true,
+  message: "Instagram sync completed",
+  records: records.length,
+});
+}
+  
+await prisma.syncLog.update({
+  where: { id: syncLog.id },
+  data: {
+    status: "failed",
+    message: "Invalid platform",
+    finishedAt: new Date(),
+  },
+});
+return Response.json({ error: "Invalid platform" }, { status: 400 });
+} catch (error) {
+  console.error("SYNC ERROR:", error);
 
+  if (syncLogId) {
     await prisma.syncLog.update({
-      where: { id: syncLog.id },
+      where: { id: syncLogId },
       data: {
         status: "failed",
-        message: "Invalid platform",
+        message: error instanceof Error ? error.message : "Sync failed",
         finishedAt: new Date(),
       },
     });
-
-    return Response.json({ error: "Invalid platform" }, { status: 400 });
-  } catch (error) {
-    console.error("SYNC ERROR:", error);
-
-    if (syncLogId) {
-      await prisma.syncLog.update({
-        where: { id: syncLogId },
-        data: {
-          status: "failed",
-          message: error instanceof Error ? error.message : "Sync failed",
-          finishedAt: new Date(),
-        },
-      });
-    }
-
-    return Response.json(
-      {
-        error: error instanceof Error ? error.message : "Sync failed",
-      },
-      { status: 500 }
-    );
   }
+
+  return Response.json(
+    {
+      error: error instanceof Error ? error.message : "Sync failed",
+    },
+    { status: 500 }
+  );
+}
 }

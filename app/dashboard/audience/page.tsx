@@ -25,6 +25,10 @@ export default function AudiencePage() {
   const clientId = searchParams.get("clientId");
 
   const [chartData, setChartData] = useState<any[]>([]);
+
+  const [ageGenderData, setAgeGenderData] = useState<any[]>([]);
+const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<"facebook" | "instagram">("facebook");
 
@@ -69,6 +73,17 @@ export default function AudiencePage() {
           setChartData([]);
           setLoading(false);
         });
+
+        fetch(`/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`)
+  .then((res) => res.json())
+  .then((data) => {
+    setAgeGenderData(data.ageGenderBreakdown || []);
+    setTopCitiesData(data.topCities || []);
+  })
+  .catch(() => {
+    setAgeGenderData([]);
+    setTopCitiesData([]);
+  });
     }
   }, [status, clientId, platform, startDate, endDate]);
 
@@ -345,27 +360,41 @@ export default function AudiencePage() {
               Age & Gender Breakdown
             </h3>
             <p className="text-xs text-gray-400 mb-4">Audience demographics</p>
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
-              <div className="text-center">
-                <p className="text-xs font-semibold text-gray-400">Coming soon</p>
-                <p className="text-xs text-gray-300 mt-1">
-                  This will be added once audience breakdown sync is built.
-                </p>
-              </div>
-            </div>
+       {ageGenderData.length > 0 ? (
+  <ResponsiveContainer width="100%" height={220}>
+    <BarChart data={ageGenderData}>
+      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+      <YAxis tick={{ fontSize: 10 }} />
+      <Tooltip />
+      <Bar dataKey="value" fill="#6B2D8B" name="Audience" />
+    </BarChart>
+  </ResponsiveContainer>
+) : (
+  <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+    <p className="text-xs text-gray-400">No audience breakdown data yet</p>
+  </div>
+)}
           </div>
 
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
             <h3 className="text-sm font-black text-gray-900 mb-1">Top Cities</h3>
             <p className="text-xs text-gray-400 mb-4">Where your audience is located</p>
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
-              <div className="text-center">
-                <p className="text-xs font-semibold text-gray-400">Coming soon</p>
-                <p className="text-xs text-gray-300 mt-1">
-                  This will be added once city breakdown sync is built.
-                </p>
-              </div>
-            </div>
+      {topCitiesData.length > 0 ? (
+  <ResponsiveContainer width="100%" height={220}>
+    <BarChart data={topCitiesData}>
+      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+      <XAxis dataKey="city" tick={{ fontSize: 10 }} />
+      <YAxis tick={{ fontSize: 10 }} />
+      <Tooltip />
+      <Bar dataKey="value" fill="#10B981" name="Audience" />
+    </BarChart>
+  </ResponsiveContainer>
+) : (
+  <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+    <p className="text-xs text-gray-400">No city breakdown data yet</p>
+  </div>
+)}
           </div>
         </div>
       </main>
