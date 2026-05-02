@@ -24,7 +24,8 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
-  const { data: session } = useSession();
+  const { data: session } = useSession(); 
+  const isAdmin = (session?.user as any)?.role === "admin";
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -46,10 +47,13 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
     { label: "Sync Logs", href: "/dashboard/sync-logs", icon: RefreshCcw },
   ];
 
-  const managementItems = [
-    { label: "All Clients", href: "/dashboard/clients", icon: FolderKanban },
-    { label: "Settings", href: "/dashboard/settings", icon: Settings },
-  ];
+ const managementItems = isAdmin
+  ? [
+      { label: "All Clients", href: "/dashboard/clients", icon: FolderKanban },
+      { label: "Users", href: "/dashboard/users", icon: Users },
+      { label: "Settings", href: "/dashboard/settings", icon: Settings },
+    ]
+  : [];
 
   const buildHref = (baseHref: string) => {
     if (!activeClientId || baseHref === "/dashboard/clients" || baseHref === "/dashboard/settings") {
@@ -121,6 +125,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </div>
       </div>
 
+{isAdmin && (
       <div className="px-3 py-2">
         {!collapsed && (
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-2">
@@ -153,6 +158,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           })}
         </div>
       </div>
+)}
 
       <div className="px-3 py-2">
         {!collapsed && (

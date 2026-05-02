@@ -2,7 +2,7 @@
 
 import { useSession, signOut } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Legend
@@ -29,6 +29,7 @@ const [selectedPost, setSelectedPost] = useState<any>(null);
 const [platform, setPlatform] = useState<"facebook" | "instagram">("facebook");
 const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
 const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
 
   const readJsonSafe = async (res: Response) => {
     const text = await res.text();
@@ -91,6 +92,42 @@ useEffect(() => {
       });
   }
 }, [status, startDate, endDate, platform, clientId]);
+
+
+
+const isInstagram = platform === "instagram";
+const isFiltered = Boolean(startDate && endDate);
+
+const engagementKey = isInstagram ? "accounts_engaged" : "page_post_engagements";
+const viewsKey = isInstagram ? "reach" : "page_views_total";
+const followersKey = isInstagram ? "follower_count" : "page_follows";
+
+const insights = useMemo(() => {
+  if (!chartData.length) return null;
+
+  const first = chartData[0];
+  const last = chartData[chartData.length - 1];
+
+  const followerStart = Number(first?.[followersKey] || 0);
+  const followerEnd = Number(last?.[followersKey] || 0);
+
+  const growth = followerEnd - followerStart;
+  const growthPct =
+    followerStart > 0 ? ((growth / followerStart) * 100).toFixed(1) : "0";
+
+  const engagementStart = Number(first?.[engagementKey] || 0);
+  const engagementEnd = Number(last?.[engagementKey] || 0);
+
+  let engagementTrend = "stable";
+  if (engagementEnd > engagementStart) engagementTrend = "increasing";
+  if (engagementEnd < engagementStart) engagementTrend = "decreasing";
+
+  return {
+    growth,
+    growthPct,
+    engagementTrend,
+  };
+}, [chartData, followersKey, engagementKey]);
 
 if (status === "authenticated" && !clientId) {
   return (
@@ -217,13 +254,6 @@ const handleBackfill = async () => {
     setSyncing(false);
   }
 };
-
-const isInstagram = platform === "instagram";
-const isFiltered = Boolean(startDate && endDate);
-
-const engagementKey = isInstagram ? "accounts_engaged" : "page_post_engagements";
-const viewsKey = isInstagram ? "reach" : "page_views_total";
-const followersKey = isInstagram ? "follower_count" : "page_follows";
 
 const selectedStart = startDate ? new Date(startDate) : null;
 const selectedEnd = endDate ? new Date(endDate) : null;
@@ -496,6 +526,46 @@ Dashboard / <span className="text-gray-400 font-normal">{pageData?.name || "Clie
           </div>
         )}
 
+        {/* Insights Summary */}
+{insights && (
+  <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
+    <h3 className="text-sm font-black text-gray-900 mb-4">
+      Insights Summary
+    </h3>
+
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+      
+      {/* Growth */}
+      <div>
+        <p className="text-gray-400 text-xs mb-1">Audience Growth</p>
+        <p className="font-semibold text-gray-900">
+          +{insights.growth.toLocaleString()} followers
+        </p>
+        <p className="text-xs text-gray-400">
+          ({insights.growthPct}% increase)
+        </p>
+      </div>
+
+      {/* Engagement Trend */}
+      <div>
+        <p className="text-gray-400 text-xs mb-1">Engagement Trend</p>
+        <p className="font-semibold text-gray-900 capitalize">
+          {insights.engagementTrend}
+        </p>
+      </div>
+
+      {/* Content Activity */}
+      <div>
+        <p className="text-gray-400 text-xs mb-1">Content Activity</p>
+        <p className="font-semibold text-gray-900">
+          {filteredPostsCount} posts
+        </p>
+      </div>
+
+    </div>
+  </div>
+)}
+
 {/* Charts */}
 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
   {/* Engagement & Page Views Chart */}
@@ -512,13 +582,16 @@ Dashboard / <span className="text-gray-400 font-normal">{pageData?.name || "Clie
         <LineChart data={chartData}>
           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
           <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-          <YAxis
-            tick={{ fontSize: 10 }}
-            domain={[
-              (dataMin: number) => Math.max(0, dataMin - 5),
-              (dataMax: number) => dataMax + 5,
-            ]}
-          />
+        <YAxis
+  tick={{ fontSize: 10 }}
+  domain={[
+    0,
+    (dataMax: number) => {
+      if (!dataMax) return 100;
+      return Math.ceil(dataMax / 100) * 100;
+    },
+  ]}
+/>
           <Tooltip />
           <Legend />
           <Line
@@ -586,6 +659,8 @@ Dashboard / <span className="text-gray-400 font-normal">{pageData?.name || "Clie
     )}
   </div>
 </div>
+
+
 
 {/* Recent Posts */}
 <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">

@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { getInstagramInsights } from "@/lib/meta/facebook";
+import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
@@ -15,13 +16,13 @@ function addDays(date: Date, days: number) {
 }
 
 export async function POST(request: Request) {
-  const accessToken = process.env.META_PAGE_ACCESS_TOKEN;
-
-  if (!accessToken) {
-    return Response.json({ error: "No access token" }, { status: 400 });
-  }
-
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await request.json().catch(() => ({}));
 
     const clientId = body.clientId;
@@ -31,6 +32,12 @@ export async function POST(request: Request) {
 
     if (!clientId) {
       return Response.json({ error: "clientId is required" }, { status: 400 });
+    }
+
+    const allowed = await canAccessClient(clientId);
+
+    if (!allowed) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const asset = await prisma.clientAsset.findFirst({
@@ -44,6 +51,21 @@ export async function POST(request: Request) {
       return Response.json(
         { error: `No ${platform} asset connected for this client` },
         { status: 404 }
+      );
+    }
+
+    const tokenRecord = await prisma.metaToken.findUnique({
+      where: {
+        assetId: asset.assetId,
+      },
+    });
+
+    const accessToken = tokenRecord?.pageToken;
+
+    if (!accessToken) {
+      return Response.json(
+        { error: `No stored token found for this ${platform} asset` },
+        { status: 400 }
       );
     }
 
@@ -64,7 +86,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // INSTAGRAM BACKFILL
     if (platform === "instagram") {
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
@@ -123,9 +144,7 @@ export async function POST(request: Request) {
                     date,
                   },
                 },
-                update: {
-                  value: metricValue,
-                },
+                update: { value: metricValue },
                 create: {
                   assetId: asset.assetId,
                   date,
@@ -154,9 +173,7 @@ export async function POST(request: Request) {
                   date,
                 },
               },
-              update: {
-                value: metricValue,
-              },
+              update: { value: metricValue },
               create: {
                 assetId: asset.assetId,
                 date,
@@ -178,7 +195,6 @@ export async function POST(request: Request) {
       });
     }
 
-    // FACEBOOK BACKFILL
     const metrics = [
       "page_post_engagements",
       "page_follows",
@@ -221,9 +237,7 @@ export async function POST(request: Request) {
                 date,
               },
             },
-            update: {
-              value: value.value,
-            },
+            update: { value: value.value },
             create: {
               assetId: asset.assetId,
               date,

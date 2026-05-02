@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import {
   getPageBasicInfo,
   getPagePosts,
@@ -10,28 +11,38 @@ const prisma = new PrismaClient();
 
 export async function GET(request: Request) {
   try {
+    const user = await getCurrentUser();
+
+    if (!user) {
+      return Response.json(
+        { page: null, posts: [], error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const platform = (searchParams.get("platform") || "facebook").toLowerCase();
     const clientId = searchParams.get("clientId");
 
     if (!clientId) {
       return Response.json(
-        {
-          page: null,
-          posts: [],
-          error: "clientId is required",
-        },
+        { page: null, posts: [], error: "clientId is required" },
         { status: 400 }
+      );
+    }
+
+    const allowed = await canAccessClient(clientId);
+
+    if (!allowed) {
+      return Response.json(
+        { page: null, posts: [], error: "Forbidden" },
+        { status: 403 }
       );
     }
 
     if (!["facebook", "instagram"].includes(platform)) {
       return Response.json(
-        {
-          page: null,
-          posts: [],
-          error: "Invalid platform",
-        },
+        { page: null, posts: [], error: "Invalid platform" },
         { status: 400 }
       );
     }

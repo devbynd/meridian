@@ -8,13 +8,14 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   name      String
-  email     String   @unique
+  email     String       @unique
   password  String
-  role      String   @default("viewer")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  role      String       @default("user")
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  clients   UserClient[]
 }
 
 model Client {
@@ -24,6 +25,7 @@ model Client {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   assets    ClientAsset[]
+  users     UserClient[]
 }
 
 model ClientAsset {
@@ -101,4 +103,16 @@ model CityBreakdown {
   createdAt DateTime @default(now())
 
   @@unique([assetId, date, city], name: "assetId_date_city")
+}
+
+model UserClient {
+  id        String   @id @default(cuid())
+  userId    String
+  clientId  String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId], name: "userId_clientId")
 }

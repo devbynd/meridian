@@ -1,79 +1,66 @@
 import { PrismaClient } from "@prisma/client";
+import { getCurrentUser } from "@/lib/auth/permissions";
 
 const prisma = new PrismaClient();
 
 export async function GET() {
-  const clients = await prisma.client.findMany({
-    where: { status: "active" },
-    include: {
-      assets: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  try {
+    const user = await getCurrentUser();
 
-  const assetIds = clients.flatMap((c) => c.assets.map((a) => a.assetId));
-
-  const tokens = assetIds.length
-    ? await prisma.metaToken.findMany({
-   where: {
-  assetId: {
-    in: clients.flatMap((c) => c.assets.map((a) => a.assetId)),
-  },
-},
-      })
-    : [];
-
-  const logs = assetIds.length
-    ? await prisma.syncLog.findMany({
-        where: {
-          assetId: { in: assetIds },
-        },
-        orderBy: {
-          startedAt: "desc",
-        },
-      })
-    : [];
-
-  const tokenMap = new Map(tokens.map((t) => [t.assetId, t]));
-  const latestLogMap = new Map<string, any>();
-
-  for (const log of logs) {
-    if (!latestLogMap.has(log.assetId)) {
-      latestLogMap.set(log.assetId, log);
+    if (!user) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
-  }
 
-  const hydratedClients = clients.map((client) => ({
-    ...client,
-    assets: client.assets.map((asset) => ({
-      ...asset,
-      token: tokenMap.get(asset.assetId) || null,
-    latestSync: asset.latestSync || null,
-    })),
-  }));
+    // =========================
+    // ADMIN → GET ALL CLIENTS
+    // =========================
+    if (user.role === "admin") {
+      const clients = await prisma.client.findMany({
+        where: { status: "active" },
+        include: {
+          assets: true,
+        },
+        orderBy: { createdAt: "desc" },
+      });
 
-  return Response.json({ clients: hydratedClients });
-}
+      return Response.json({ clients });
+    }
 
-export async function POST(request: Request) {
-  const body = await request.json();
+    // =========================
+    // USER → ONLY ASSIGNED CLIENTS
+    // =========================
+const userWithClients = await prisma.user.findUnique({
+  where: { id: user.id },
+  include: {
+    clients: {
+      include: {
+        client: {
+          include: {
+            assets: true,
+          },
+        },
+      },
+    },
+  },
+});
 
-  const { name } = body;
+const clients =
+  userWithClients?.clients
+    .map((item) => item.client)
+    .filter((client) => client.status === "active") || [];
 
-  if (!name) {
+return Response.json({ clients });
+
+  } catch (error) {
     return Response.json(
-      { error: "Client name is required" },
-      { status: 400 }
+      {
+        clients: [],
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to load clients",
+      },
+      { status: 500 }
     );
   }
-
-  const client = await prisma.client.create({
-    data: {
-      name,
-      status: "active",
-    },
-    include: { assets: true },
-  });
-
-  return Response.json({ client });
 }

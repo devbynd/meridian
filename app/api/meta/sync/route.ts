@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
@@ -9,6 +10,18 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { clientId, platform } = body;
+
+    const user = await getCurrentUser();
+
+if (!user) {
+  return Response.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+const allowed = await canAccessClient(clientId);
+
+if (!allowed) {
+  return Response.json({ error: "Forbidden" }, { status: 403 });
+}
 
     if (!clientId) {
       return Response.json(

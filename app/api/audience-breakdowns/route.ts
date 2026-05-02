@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 const prisma = new PrismaClient();
 
@@ -7,6 +8,25 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const clientId = searchParams.get("clientId");
     const platform = (searchParams.get("platform") || "instagram").toLowerCase();
+
+    const user = await getCurrentUser();
+
+if (!user) {
+  return Response.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+if (!clientId) {
+  return Response.json(
+    { ageGenderBreakdown: [], topCities: [], error: "clientId is required" },
+    { status: 400 }
+  );
+}
+
+const allowed = await canAccessClient(clientId);
+
+if (!allowed) {
+  return Response.json({ error: "Forbidden" }, { status: 403 });
+}
 
     if (!clientId) {
       return Response.json(
