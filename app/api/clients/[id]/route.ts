@@ -42,9 +42,47 @@ export async function DELETE(
 ) {
   const { id } = await params;
 
-  await prisma.client.update({
+  const assets = await prisma.clientAsset.findMany({
+    where: { clientId: id },
+  });
+
+  const assetDbIds = assets.map((a) => a.id);
+  const assetIds = assets.map((a) => a.assetId);
+
+  await prisma.syncLog.deleteMany({
+    where: { assetId: { in: assetDbIds } },
+  });
+
+  await prisma.metaToken.deleteMany({
+    where: { assetId: { in: assetIds } },
+  });
+
+  await prisma.dailyMetric.deleteMany({
+    where: { assetId: { in: assetIds } },
+  });
+
+  await prisma.audienceBreakdown.deleteMany({
+    where: { assetId: { in: assetIds } },
+  });
+
+  await prisma.cityBreakdown.deleteMany({
+    where: { assetId: { in: assetIds } },
+  });
+
+  await prisma.clientAsset.deleteMany({
+    where: { clientId: id },
+  });
+
+  await prisma.userClient.deleteMany({
+    where: { clientId: id },
+  });
+
+  await prisma.pendingMetaConnection.deleteMany({
+    where: { clientId: id },
+  });
+
+  await prisma.client.delete({
     where: { id },
-    data: { status: "archived" },
   });
 
   return Response.json({ success: true });

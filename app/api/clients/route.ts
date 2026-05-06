@@ -3,6 +3,19 @@ import { getCurrentUser } from "@/lib/auth/permissions";
 
 const prisma = new PrismaClient();
 
+function hydrateClientsWithTokens(clients: any[], tokens: any[]) {
+  const tokenMap = new Map(tokens.map((token) => [token.assetId, token]));
+
+  return clients.map((client) => ({
+    ...client,
+    assets: client.assets.map((asset: any) => ({
+      ...asset,
+      token: tokenMap.get(asset.assetId) || null,
+      latestSync: asset.latestSync || null,
+    })),
+  }));
+}
+
 export async function GET() {
   try {
     const user = await getCurrentUser();
@@ -11,54 +24,95 @@ export async function GET() {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // =========================
-    // ADMIN → GET ALL CLIENTS
-    // =========================
+    let clients: any[] = [];
+
     if (user.role === "admin") {
-      const clients = await prisma.client.findMany({
+      clients = await prisma.client.findMany({
         where: { status: "active" },
-        include: {
-          assets: true,
-        },
+        include: { assets: true },
         orderBy: { createdAt: "desc" },
       });
-
-      return Response.json({ clients });
-    }
-
-    // =========================
-    // USER → ONLY ASSIGNED CLIENTS
-    // =========================
-const userWithClients = await prisma.user.findUnique({
-  where: { id: user.id },
-  include: {
-    clients: {
-      include: {
-        client: {
-          include: {
-            assets: true,
+    } else {
+      const userWithClients = await prisma.user.findUnique({
+        where: { id: user.id },
+        include: {
+          clients: {
+            include: {
+              client: {
+                include: { assets: true },
+              },
+            },
           },
         },
-      },
-    },
-  },
-});
+      });
 
-const clients =
-  userWithClients?.clients
-    .map((item) => item.client)
-    .filter((client) => client.status === "active") || [];
+      clients =
+        userWithClients?.clients
+          .map((item) => item.client)
+          .filter((client) => client.status === "active") || [];
+    }
 
-return Response.json({ clients });
+    const assetIds = clients.flatMap((client) =>
+      client.assets.map((asset: any) => asset.assetId)
+    );
 
+    const tokens = assetIds.length
+      ? await prisma.metaToken.findMany({
+          where: {
+            assetId: { in: assetIds },
+          },
+        })
+      : [];
+
+    return Response.json({
+      clients: hydrateClientsWithTokens(clients, tokens),
+    });
   } catch (error) {
     return Response.json(
       {
         clients: [],
         error:
-          error instanceof Error
-            ? error.message
-            : "Failed to load clients",
+          error instanceof Error ? error.message : "Failed to load clients",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await getCurrentUser();
+
+    if (!user || user.role !== "admin") {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { name } = body;
+
+    if (!name || !name.trim()) {
+      return Response.json(
+        { error: "Client name is required" },
+        { status: 400 }
+      );
+    }
+
+    const client = await prisma.client.create({
+      data: {
+        name: name.trim(),
+        status: "active",
+      },
+      include: {
+        assets: true,
+      },
+    });
+
+    return Response.json({ client }, { status: 201 });
+  } catch (error) {
+    return Response.json(
+      {
+        error:
+          error instanceof Error ? error.message : "Failed to create client",
       },
       { status: 500 }
     );

@@ -28,7 +28,21 @@ export default function UsersPage() {
     role: "user",
     clientIds: [] as string[],
   });
+    const [searchQuery, setSearchQuery] = useState("");
 
+const filteredUsers = users.filter((user) => {
+  const query = searchQuery.toLowerCase();
+
+  return (
+    user.name?.toLowerCase().includes(query) ||
+    user.email?.toLowerCase().includes(query) ||
+    user.role?.toLowerCase().includes(query) ||
+    user.assignedClients?.some((client: any) =>
+      client.name?.toLowerCase().includes(query)
+    )
+  );
+});
+  
   const isAdmin = (session?.user as any)?.role === "admin";
 
   useEffect(() => {
@@ -259,6 +273,34 @@ export default function UsersPage() {
           </button>
         </div>
 
+          {/* Search Bar */}
+<div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mb-4">
+  <div className="relative w-full">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={2}
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"
+      />
+    </svg>
+
+    <input
+      type="text"
+      value={searchQuery}
+      onChange={(e) => setSearchQuery(e.target.value)}
+      placeholder="Search users..."
+      className="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 transition"
+    />
+  </div>
+</div>
+
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
           <div className="px-5 py-4 border-b border-gray-100">
             <h3 className="text-sm font-black text-gray-900">Existing Users</h3>
@@ -276,7 +318,7 @@ export default function UsersPage() {
             </thead>
 
             <tbody>
-              {users.map((user) => (
+              {filteredUsers.map((user) => (
                 <tr key={user.id} className="border-b border-gray-50 last:border-0">
                   <td className="px-5 py-3 text-sm font-medium text-gray-900">
                     {user.name}

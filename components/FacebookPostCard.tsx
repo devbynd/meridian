@@ -18,12 +18,12 @@ export default function FacebookPostCard({ post, pageData, onOpen }: FacebookPos
 
   // Static sample reactions
   const reactions = [
-    { emoji: "👍", label: "Like", count: 124 },
-    { emoji: "❤️", label: "Love", count: 45 },
-    { emoji: "😂", label: "Haha", count: 12 },
+    { emoji: "👍", label: "Like"},
+    { emoji: "❤️", label: "Love"},
+    { emoji: "😂", label: "Haha"},
   ];
 
-  const totalReactions = reactions.reduce((sum, r) => sum + r.count, 0);
+
 
   // Check if caption is longer than 3 lines (roughly 150 characters)
   const isLongCaption = post.message?.length > 150;
@@ -102,11 +102,10 @@ export default function FacebookPostCard({ post, pageData, onOpen }: FacebookPos
               </div>
             ))}
           </div>
-          <span className="text-gray-700 font-medium ml-1">{totalReactions}</span>
         </div>
         <div className="flex gap-3 text-gray-600">
-          <span>0 Comments</span>
-          <span>0 Shares</span>
+          <span>Comments</span>
+          <span>Shares</span>
         </div>
       </div>
     </div>

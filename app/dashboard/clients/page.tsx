@@ -17,6 +17,7 @@ export default function ClientsPage() {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const connected = searchParams.get("connected");
   const connectedClientId = searchParams.get("clientId");
@@ -45,6 +46,10 @@ export default function ClientsPage() {
     setLoading(false);
   };
 
+  const filteredClients = clients.filter((client) =>
+    client.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const handleAddClient = async () => {
     if (!newClientName.trim()) {
       setError("Please enter a client name");
@@ -57,9 +62,7 @@ export default function ClientsPage() {
     const res = await fetch("/api/clients", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newClientName,
-      }),
+      body: JSON.stringify({ name: newClientName }),
     });
 
     const data = await res.json();
@@ -75,10 +78,23 @@ export default function ClientsPage() {
     setAdding(false);
   };
 
-  const handleArchive = async (id: string) => {
-    await fetch(`/api/clients/${id}`, {
+  const handleDeleteClient = async (id: string) => {
+    const confirmed = confirm(
+      "This will permanently delete this client and all related data. Continue?"
+    );
+
+    if (!confirmed) return;
+
+    const res = await fetch(`/api/clients/${id}`, {
       method: "DELETE",
     });
+
+    if (!res.ok) {
+      const data = await res.json();
+      setError(data.error || "Failed to delete client");
+      return;
+    }
+
     fetchClients();
   };
 
@@ -108,19 +124,20 @@ export default function ClientsPage() {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-lg font-black text-gray-900">
-              Dashboard / <span className="text-gray-400 font-normal">All Clients</span>
+              Dashboard /{" "}
+              <span className="text-gray-400 font-normal">All Clients</span>
             </h1>
-            <p className="text-xs text-gray-400 mt-0.5">Manage your agency clients</p>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Manage your agency clients
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowForm(!showForm)}
-              className="px-4 py-2 rounded-full bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition"
-            >
-              + Add Client
-            </button>
-          </div>
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className="px-4 py-2 rounded-full bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition"
+          >
+            + Add Client
+          </button>
         </div>
 
         {successMessage && (
@@ -129,15 +146,17 @@ export default function ClientsPage() {
           </div>
         )}
 
+        {error && (
+          <div className="bg-red-50 border border-red-100 rounded-lg px-4 py-2.5 mb-6">
+            <p className="text-xs text-red-600">{error}</p>
+          </div>
+        )}
+
         {showForm && (
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-gray-900 mb-4">Add New Client</h3>
-
-            {error && (
-              <div className="bg-red-50 border border-red-100 rounded-lg px-4 py-2 mb-3">
-                <p className="text-red-600 text-xs">{error}</p>
-              </div>
-            )}
+            <h3 className="text-sm font-black text-gray-900 mb-4">
+              Add New Client
+            </h3>
 
             <div className="flex gap-3">
               <input
@@ -148,6 +167,7 @@ export default function ClientsPage() {
                 placeholder="Client name e.g. Acme Corp"
                 className="flex-1 border border-gray-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
               />
+
               <button
                 onClick={handleAddClient}
                 disabled={adding}
@@ -155,6 +175,7 @@ export default function ClientsPage() {
               >
                 {adding ? "Adding..." : "Add"}
               </button>
+
               <button
                 onClick={() => setShowForm(false)}
                 className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-semibold text-gray-500 hover:bg-gray-50 transition"
@@ -169,169 +190,227 @@ export default function ClientsPage() {
           </div>
         )}
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="px-5 py-4 border-b border-gray-100 flex justify-between items-center">
-            <h3 className="text-sm font-black text-gray-900">Active Clients</h3>
-            <span className="text-xs text-gray-400">{clients.length} clients</span>
-          </div>
+    {/* Search Bar */}
+<div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mb-4">
+  <div className="relative w-full">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={2}
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"
+      />
+    </svg>
 
-          {clients.length === 0 ? (
+    <input
+      type="text"
+      value={searchQuery}
+      onChange={(e) => setSearchQuery(e.target.value)}
+      placeholder="Search clients..."
+      className="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 transition"
+    />
+  </div>
+</div>
+
+<div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+  <div className="px-5 py-4 border-b border-gray-100 flex justify-between items-center">
+            <div>
+              <h3 className="text-sm font-black text-gray-900">Active Clients</h3>
+              <span className="text-xs text-gray-400">
+                {filteredClients.length} of {clients.length} clients
+              </span>
+            </div>
+</div>
+          {filteredClients.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <p className="text-gray-400 text-sm mb-2">No clients yet.</p>
-              <p className="text-gray-300 text-xs">Click "Add Client" to get started.</p>
+              <p className="text-gray-400 text-sm mb-2">
+                {clients.length === 0 ? "No clients yet." : "No clients found."}
+              </p>
+              <p className="text-gray-300 text-xs">
+                {clients.length === 0
+                  ? 'Click "Add Client" to get started.'
+                  : "Try a different search term."}
+              </p>
             </div>
           ) : (
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-100">
-                 <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Client</th>
-<th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Status</th>
-<th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Connections</th>
-<th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Token Health</th>
-<th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Last Sync</th>
-<th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Created</th>
-<th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Action</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                    Client
+                  </th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                    Status
+                  </th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                    Connections
+                  </th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                    Token Health
+                  </th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                    Last Sync
+                  </th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                    Created
+                  </th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                    Action
+                  </th>
                 </tr>
               </thead>
+
               <tbody>
-                {clients.map((client) => {
+                {filteredClients.map((client) => {
                   const facebookAsset = client.assets?.find(
                     (asset: any) => asset.platform === "facebook"
                   );
-                  const instagramAsset = client.assets?.find(
-                    (asset: any) => asset.platform === "instagram"
-                  );
-
-                  const isJustConnected = connectedClientId === client.id;
 
                   return (
-                  <tr key={client.id} className="border-b border-gray-50 last:border-0">
-  <td className="px-5 py-3">
-    <div className="flex items-center gap-2">
-      <div className="w-7 h-7 rounded bg-red-500 flex items-center justify-center">
-        <span className="text-white text-xs font-bold">
-          {client.name.charAt(0)}
-        </span>
-      </div>
-      <span className="text-sm font-medium text-gray-900">{client.name}</span>
-    </div>
-  </td>
+                    <tr
+                      key={client.id}
+                      className="border-b border-gray-50 last:border-0"
+                    >
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded bg-red-500 flex items-center justify-center">
+                            <span className="text-white text-xs font-bold">
+                              {client.name.charAt(0)}
+                            </span>
+                          </div>
+                          <span className="text-sm font-medium text-gray-900">
+                            {client.name}
+                          </span>
+                        </div>
+                      </td>
 
-  <td className="px-5 py-3">
-    <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-600">
-      {client.status}
-    </span>
-  </td>
+                      <td className="px-5 py-3">
+                        <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-600">
+                          {client.status}
+                        </span>
+                      </td>
 
-  <td className="px-5 py-3">
-    <div className="flex flex-wrap gap-2">
-      <span
-        className={`px-2 py-1 rounded-full text-xs font-semibold ${
-          facebookAsset
-            ? "bg-blue-50 text-blue-600"
-            : "bg-gray-100 text-gray-500"
-        }`}
-      >
-        Facebook {facebookAsset ? "Connected" : "Not Connected"}
-      </span>
+                      <td className="px-5 py-3 text-sm text-gray-600">
+                        <div className="flex flex-col gap-1">
+                          {["facebook", "instagram"].map((platform) => {
+                            const asset = client.assets?.find(
+                              (a: any) => a.platform === platform
+                            );
 
-      <span
-        className={`px-2 py-1 rounded-full text-xs font-semibold ${
-          instagramAsset
-            ? "bg-pink-50 text-pink-600"
-            : "bg-gray-100 text-gray-500"
-        }`}
-      >
-        Instagram {instagramAsset ? "Connected" : "Not Connected"}
-      </span>
+                            return (
+                              <div key={platform} className="flex items-center gap-2">
+                                <span
+                                  className={`w-2 h-2 rounded-full ${
+                                    asset ? "bg-green-500" : "bg-red-500"
+                                  }`}
+                                />
+                                <span className="capitalize">{platform}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </td>
 
-      {isJustConnected && (
-        <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-600">
-          Updated
-        </span>
-      )}
-    </div>
-  </td>
+                      <td className="px-5 py-3">
+                        <div className="flex flex-col gap-2">
+                          {client.assets?.length > 0 ? (
+                            client.assets.map((asset: any) => {
+                              const isExpired =
+                                asset.token?.expiresAt &&
+                                new Date(asset.token.expiresAt) < new Date();
 
-  <td className="px-5 py-3">
-    <div className="flex flex-col gap-2">
-      {client.assets?.length > 0 ? (
-        client.assets.map((asset: any) => {
-          const isExpired =
-            asset.token?.expiresAt && new Date(asset.token.expiresAt) < new Date();
+                              return (
+                                <span
+                                  key={asset.id}
+                                  className={`inline-flex w-fit px-2 py-1 rounded-full text-xs font-semibold ${
+                                    asset.token
+                                      ? isExpired
+                                        ? "bg-red-50 text-red-600"
+                                        : "bg-green-50 text-green-600"
+                                      : "bg-gray-100 text-gray-500"
+                                  }`}
+                                >
+                                  {asset.platform.charAt(0).toUpperCase() +
+                                    asset.platform.slice(1)}{" "}
+                                  {asset.token
+                                    ? isExpired
+                                      ? "Token Expired"
+                                      : "Healthy"
+                                    : "No Token"}
+                                </span>
+                              );
+                            })
+                          ) : (
+                            <span className="text-xs text-gray-400">
+                              No token data
+                            </span>
+                          )}
+                        </div>
+                      </td>
 
-          return (
-            <span
-              key={asset.id}
-              className={`inline-flex w-fit px-2 py-1 rounded-full text-xs font-semibold ${
-                asset.token
-                  ? isExpired
-                    ? "bg-red-50 text-red-600"
-                    : "bg-green-50 text-green-600"
-                  : "bg-gray-100 text-gray-500"
-              }`}
-            >
-              {asset.platform.charAt(0).toUpperCase() + asset.platform.slice(1)}{" "}
-              {asset.token ? (isExpired ? "Token Expired" : "Healthy") : "No Token"}
-            </span>
-          );
-        })
-      ) : (
-        <span className="text-xs text-gray-400">No token data</span>
-      )}
-    </div>
-  </td>
+                      <td className="px-5 py-3">
+                        <div className="flex flex-col gap-2">
+                          {client.assets?.length > 0 ? (
+                            client.assets.map((asset: any) => (
+                              <span key={asset.id} className="text-xs text-gray-500">
+                                {asset.platform.charAt(0).toUpperCase() +
+                                  asset.platform.slice(1)}
+                                :{" "}
+                                {asset.latestSync
+                                  ? new Date(asset.latestSync).toLocaleString(
+                                      "en-US",
+                                      {
+                                        month: "short",
+                                        day: "numeric",
+                                        year: "numeric",
+                                        hour: "numeric",
+                                        minute: "2-digit",
+                                      }
+                                    )
+                                  : "Never synced"}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-xs text-gray-400">
+                              No sync history
+                            </span>
+                          )}
+                        </div>
+                      </td>
 
-  <td className="px-5 py-3">
-    <div className="flex flex-col gap-2">
-      {client.assets?.length > 0 ? (
-        client.assets.map((asset: any) => (
-          <span key={asset.id} className="text-xs text-gray-500">
-            {asset.platform.charAt(0).toUpperCase() + asset.platform.slice(1)}:{" "}
-            {asset.latestSync
-              ? new Date(asset.latestSync).toLocaleString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })
-              : "Never synced"}
-          </span>
-        ))
-      ) : (
-        <span className="text-xs text-gray-400">No sync history</span>
-      )}
-    </div>
-  </td>
+                      <td className="px-5 py-3 text-xs text-gray-400">
+                        {new Date(client.createdAt).toLocaleDateString("en-US", {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        })}
+                      </td>
 
-  <td className="px-5 py-3 text-xs text-gray-400">
-    {new Date(client.createdAt).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    })}
-  </td>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => {
+                              window.location.href = `/api/meta/connect?clientId=${client.id}`;
+                            }}
+                            className="text-xs text-gray-600 hover:underline font-medium"
+                          >
+                            {facebookAsset ? "Reconnect Facebook" : "Connect Facebook"}
+                          </button>
 
-  <td className="px-5 py-3">
-    <div className="flex items-center gap-3">
-      <button
-        onClick={() => {
-          window.location.href = `/api/meta/connect?clientId=${client.id}`;
-        }}
-        className="text-xs text-gray-600 hover:underline font-medium"
-      >
-        {facebookAsset ? "Reconnect Facebook" : "Connect Facebook"}
-      </button>
-
-      <button
-        onClick={() => handleArchive(client.id)}
-        className="text-xs text-red-500 hover:underline font-medium"
-      >
-        Archive
-      </button>
-    </div>
-  </td>
+                          <button
+                            onClick={() => handleDeleteClient(client.id)}
+                            className="text-xs text-red-500 hover:underline font-medium"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}

@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
+import { refreshLongLivedToken } from "@/lib/meta/refresh-token";
 
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
@@ -16,14 +17,7 @@ export async function POST(request: Request) {
 if (!user) {
   return Response.json({ error: "Unauthorized" }, { status: 401 });
 }
-
-const allowed = await canAccessClient(clientId);
-
-if (!allowed) {
-  return Response.json({ error: "Forbidden" }, { status: 403 });
-}
-
-    if (!clientId) {
+ if (!clientId) {
       return Response.json(
         { error: "clientId is required" },
         { status: 400 }
@@ -36,6 +30,14 @@ if (!allowed) {
         { status: 400 }
       );
     }
+
+const allowed = await canAccessClient(clientId);
+
+if (!allowed) {
+  return Response.json({ error: "Forbidden" }, { status: 403 });
+}
+
+   
 
     const asset = await prisma.clientAsset.findFirst({
       where: {
@@ -51,18 +53,80 @@ if (!allowed) {
       );
     }
 
-    const tokenRecord = await prisma.metaToken.findUnique({
+   let tokenRecord = await prisma.metaToken.findUnique({
+  where: {
+    assetId: asset.assetId,
+  },
+});
+
+if (!tokenRecord && platform === "instagram") {
+  const facebookAsset = await prisma.clientAsset.findFirst({
+    where: {
+      clientId,
+      platform: "facebook",
+    },
+  });
+
+  if (facebookAsset) {
+    tokenRecord = await prisma.metaToken.findUnique({
       where: {
-        assetId: asset.assetId,
+        assetId: facebookAsset.assetId,
       },
     });
+  }
+}
+let accessToken = tokenRecord?.pageToken;
 
-const accessToken = tokenRecord?.pageToken;
 if (!accessToken) {
   return Response.json(
-    { error: `No stored page token found for this ${platform} asset. Please reconnect Facebook.` },
+    {
+      error: `No stored token found for this ${platform} asset.`,
+    },
     { status: 400 }
   );
+}
+
+const expiresAt = tokenRecord?.expiresAt;
+
+if (expiresAt) {
+  const expiryDate = new Date(expiresAt);
+
+  const daysUntilExpiry =
+    (expiryDate.getTime() - Date.now()) /
+    (1000 * 60 * 60 * 24);
+
+  // Refresh if less than 7 days left
+if (daysUntilExpiry < 7) {
+  const refreshed = await refreshLongLivedToken(accessToken);
+
+  if (refreshed?.error) {
+    throw new Error(
+      refreshed.error.message || "Failed to refresh Meta token"
+    );
+  }
+
+  if (!refreshed?.access_token) {
+    throw new Error("Meta token refresh failed. Please reconnect Facebook.");
+  }
+
+  accessToken = refreshed.access_token;
+
+  const newExpiry = new Date();
+  newExpiry.setSeconds(
+    newExpiry.getSeconds() + Number(refreshed.expires_in || 0)
+  );
+
+await prisma.metaToken.update({
+  where: {
+    assetId: asset.assetId,
+  },
+  data: {
+    pageToken: refreshed.access_token,
+    expiresAt: newExpiry,
+    lastRefreshed: new Date(),
+  },
+});
+}
 }
 
     const syncLog = await prisma.syncLog.create({

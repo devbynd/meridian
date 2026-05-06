@@ -17,6 +17,7 @@ import {
   Building2,
   LogOut,
 } from "lucide-react";
+import ThemeToggle from "@/components/theme-toggle";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -234,6 +235,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
             collapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2.5"
           }`}
         >
+          
           <LogOut className="w-4 h-4 shrink-0" />
           {!collapsed && <span>Log out</span>}
         </button>

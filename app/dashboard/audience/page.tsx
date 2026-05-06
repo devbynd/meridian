@@ -1,6 +1,7 @@
 "use client";
 
 import Sidebar from "@/components/sidebar";
+import InsightsSummary from "@/components/insights-summary";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -17,6 +18,8 @@ import {
   Bar,
 } from "recharts";
 
+type Platform = "facebook" | "instagram";
+
 export default function AudiencePage() {
   const { status } = useSession();
   const router = useRouter();
@@ -25,12 +28,13 @@ export default function AudiencePage() {
   const clientId = searchParams.get("clientId");
 
   const [chartData, setChartData] = useState<any[]>([]);
-
   const [ageGenderData, setAgeGenderData] = useState<any[]>([]);
-const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
+  const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
 
   const [loading, setLoading] = useState(true);
-  const [platform, setPlatform] = useState<"facebook" | "instagram">("facebook");
+  const [platform, setPlatform] = useState<Platform>("facebook");
+  const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
+  const [platformsLoaded, setPlatformsLoaded] = useState(false);
 
   const formatDateLocal = (date: Date) => {
     const year = date.getFullYear();
@@ -49,43 +53,102 @@ const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
   }, [status, router]);
 
   useEffect(() => {
-    if (status === "authenticated" && clientId) {
-      setLoading(true);
+    if (status === "authenticated" && !clientId) {
+      setLoading(false);
+    }
+  }, [status, clientId]);
 
-      if (new Date(startDate) > new Date(endDate)) {
-        setChartData([]);
-        setLoading(false);
-        return;
-      }
+  useEffect(() => {
+    if (status !== "authenticated" || !clientId) return;
 
+    setPlatformsLoaded(false);
+
+    fetch("/api/clients")
+      .then((res) => res.json())
+      .then((data) => {
+        const activeClient = data.clients?.find(
+          (client: any) => client.id === clientId
+        );
+
+        const platforms = [
+          ...new Set(
+            activeClient?.assets?.map((asset: any) => asset.platform) || []
+          ),
+        ].filter((item): item is Platform =>
+          ["facebook", "instagram"].includes(item)
+        );
+
+        setAvailablePlatforms(platforms);
+
+        if (platforms.length > 0 && !platforms.includes(platform)) {
+          setPlatform(platforms[0]);
+        }
+
+        setPlatformsLoaded(true);
+      })
+      .catch(() => {
+        setAvailablePlatforms([]);
+        setPlatformsLoaded(true);
+      });
+  }, [status, clientId]);
+
+  useEffect(() => {
+    if (status !== "authenticated" || !clientId || !platformsLoaded) return;
+
+    if (availablePlatforms.length === 0) {
+      setChartData([]);
+      setAgeGenderData([]);
+      setTopCitiesData([]);
+      setLoading(false);
+      return;
+    }
+
+    if (!availablePlatforms.includes(platform)) return;
+
+    setLoading(true);
+
+    if (new Date(startDate) > new Date(endDate)) {
+      setChartData([]);
+      setAgeGenderData([]);
+      setTopCitiesData([]);
+      setLoading(false);
+      return;
+    }
+
+    Promise.all([
       fetch(
         `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
-      )
-        .then((res) => res.json())
-        .then((data) => {
-          const sorted = [...(data.metrics || [])].sort(
-            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-          );
-          setChartData(sorted);
-          setLoading(false);
-        })
-        .catch(() => {
-          setChartData([]);
-          setLoading(false);
-        });
+      ).then((res) => res.json()),
 
-        fetch(`/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`)
-  .then((res) => res.json())
-  .then((data) => {
-    setAgeGenderData(data.ageGenderBreakdown || []);
-    setTopCitiesData(data.topCities || []);
-  })
-  .catch(() => {
-    setAgeGenderData([]);
-    setTopCitiesData([]);
-  });
-    }
-  }, [status, clientId, platform, startDate, endDate]);
+      fetch(
+        `/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`
+      ).then((res) => res.json()),
+    ])
+      .then(([metricsData, breakdownData]) => {
+        const sorted = [...(metricsData.metrics || [])].sort(
+          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+        );
+
+        setChartData(sorted);
+        setAgeGenderData(breakdownData.ageGenderBreakdown || []);
+        setTopCitiesData(breakdownData.topCities || []);
+        setLoading(false);
+      })
+      .catch(() => {
+        setChartData([]);
+        setAgeGenderData([]);
+        setTopCitiesData([]);
+        setLoading(false);
+      });
+  }, [
+    status,
+    clientId,
+    platform,
+    startDate,
+    endDate,
+    platformsLoaded,
+    availablePlatforms,
+  ]);
 
   const audienceConfig = useMemo(() => {
     if (platform === "instagram") {
@@ -120,6 +183,9 @@ const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
 
   const totalNewFollows = Math.max(0, lastGrowthValue - firstGrowthValue);
 
+  const avgDailyGrowth =
+    chartData.length > 0 ? Math.round(totalNewFollows / chartData.length) : 0;
+
   const followerGrowthData = chartData.map((d, i) => {
     const prev = i > 0 ? chartData[i - 1] : null;
     const currentValue = Number(d[audienceConfig.growthKey] || 0);
@@ -149,7 +215,9 @@ const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
         <Sidebar />
         <main className="ml-56 flex-1 p-6">
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
-            <h2 className="text-lg font-black text-gray-900 mb-2">No client selected</h2>
+            <h2 className="text-lg font-black text-gray-900 mb-2">
+              No client selected
+            </h2>
             <p className="text-sm text-gray-500">
               Select a client from the sidebar to view audience data.
             </p>
@@ -162,6 +230,7 @@ const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
   return (
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar />
+
       <main className="ml-56 flex-1 p-6">
         <div className="mb-6 flex items-start justify-between">
           <div>
@@ -174,26 +243,25 @@ const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPlatform("facebook")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
-                platform === "facebook"
-                  ? "bg-gray-900 text-white"
-                  : "border border-gray-200 text-gray-600"
-              }`}
-            >
-              Facebook
-            </button>
-            <button
-              onClick={() => setPlatform("instagram")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
-                platform === "instagram"
-                  ? "bg-gray-900 text-white"
-                  : "border border-gray-200 text-gray-600"
-              }`}
-            >
-              Instagram
-            </button>
+            {availablePlatforms.length > 0 ? (
+              availablePlatforms.map((item) => (
+                <button
+                  key={item}
+                  onClick={() => setPlatform(item)}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize ${
+                    platform === item
+                      ? "bg-gray-900 text-white"
+                      : "border border-gray-200 text-gray-600"
+                  }`}
+                >
+                  {item}
+                </button>
+              ))
+            ) : (
+              <span className="text-xs text-gray-400">
+                No connected platforms
+              </span>
+            )}
           </div>
         </div>
 
@@ -283,13 +351,34 @@ const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
               Avg Daily Growth
             </p>
             <p className="text-2xl font-black text-gray-900">
-              {chartData.length > 0
-                ? Math.round(totalNewFollows / chartData.length).toLocaleString()
-                : "0"}
+              {avgDailyGrowth.toLocaleString()}
             </p>
             <p className="text-xs text-gray-400 mt-1">Per day</p>
           </div>
         </div>
+
+        <InsightsSummary
+          title="Audience Insights"
+          items={[
+            {
+              label: "Current Audience",
+              value: latestFollowers.toLocaleString(),
+              subtext: `Total ${audienceConfig.totalFollowersLabel.toLowerCase()}`,
+            },
+            {
+              label: "Audience Growth",
+              value: `+${totalNewFollows.toLocaleString()}`,
+              subtext: `New ${
+                platform === "instagram" ? "followers" : "fans"
+              } this period`,
+            },
+            {
+              label: "Avg Daily Growth",
+              value: avgDailyGrowth.toLocaleString(),
+              subtext: "Per day",
+            },
+          ]}
+        />
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
           <h3 className="text-sm font-black text-gray-900 mb-1">
@@ -360,41 +449,47 @@ const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
               Age & Gender Breakdown
             </h3>
             <p className="text-xs text-gray-400 mb-4">Audience demographics</p>
-       {ageGenderData.length > 0 ? (
-  <ResponsiveContainer width="100%" height={220}>
-    <BarChart data={ageGenderData}>
-      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-      <YAxis tick={{ fontSize: 10 }} />
-      <Tooltip />
-      <Bar dataKey="value" fill="#6B2D8B" name="Audience" />
-    </BarChart>
-  </ResponsiveContainer>
-) : (
-  <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-    <p className="text-xs text-gray-400">No audience breakdown data yet</p>
-  </div>
-)}
+
+            {ageGenderData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={ageGenderData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Bar dataKey="value" fill="#6B2D8B" name="Audience" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-400">
+                  No audience breakdown data yet
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
             <h3 className="text-sm font-black text-gray-900 mb-1">Top Cities</h3>
-            <p className="text-xs text-gray-400 mb-4">Where your audience is located</p>
-      {topCitiesData.length > 0 ? (
-  <ResponsiveContainer width="100%" height={220}>
-    <BarChart data={topCitiesData}>
-      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-      <XAxis dataKey="city" tick={{ fontSize: 10 }} />
-      <YAxis tick={{ fontSize: 10 }} />
-      <Tooltip />
-      <Bar dataKey="value" fill="#10B981" name="Audience" />
-    </BarChart>
-  </ResponsiveContainer>
-) : (
-  <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-    <p className="text-xs text-gray-400">No city breakdown data yet</p>
-  </div>
-)}
+            <p className="text-xs text-gray-400 mb-4">
+              Where your audience is located
+            </p>
+
+            {topCitiesData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={220}>
+                <BarChart data={topCitiesData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis dataKey="city" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Bar dataKey="value" fill="#10B981" name="Audience" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
+                <p className="text-xs text-gray-400">No city breakdown data yet</p>
+              </div>
+            )}
           </div>
         </div>
       </main>
