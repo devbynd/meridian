@@ -19,6 +19,15 @@ import {
 } from "recharts";
 
 type Platform = "facebook" | "instagram";
+type MetricDatum = {
+  date?: string;
+  [key: string]: string | number | null | undefined;
+};
+type AudienceDatum = {
+  city?: string;
+  label?: string;
+  value?: string | number | null;
+};
 
 export default function AudiencePage() {
   const { status } = useSession();
@@ -27,12 +36,14 @@ export default function AudiencePage() {
 
   const clientId = searchParams.get("clientId");
 
-  const [chartData, setChartData] = useState<any[]>([]);
-  const [ageGenderData, setAgeGenderData] = useState<any[]>([]);
-  const [topCitiesData, setTopCitiesData] = useState<any[]>([]);
+  const [chartData, setChartData] = useState<MetricDatum[]>([]);
+  const [ageGenderData, setAgeGenderData] = useState<AudienceDatum[]>([]);
+  const [topCitiesData, setTopCitiesData] = useState<AudienceDatum[]>([]);
+  const [breakdownMessage, setBreakdownMessage] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<Platform>("facebook");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
 
   const formatDateLocal = (date: Date) => {
@@ -51,50 +62,67 @@ export default function AudiencePage() {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
 
-  useEffect(() => {
-    if (status === "authenticated" && !clientId) {
-      setLoading(false);
-    }
-  }, [status, clientId]);
-
  useEffect(() => {
-  if (status !== "authenticated" || !clientId) return;
+  let cancelled = false;
 
-  setLoading(true);
+  const loadAudienceData = async () => {
+    if (status !== "authenticated") return;
 
-  if (new Date(startDate) > new Date(endDate)) {
-    setChartData([]);
-    setLoading(false);
-    return;
-  }
+    if (!clientId) {
+      setLoading(false);
+      return;
+    }
 
-  fetch(
-    `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
-  )
-    .then((res) => res.json())
-    .then((metricsData) => {
+    setLoading(true);
+
+    if (new Date(startDate) > new Date(endDate)) {
+      setChartData([]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const [metricsRes, breakdownRes] = await Promise.all([
+        fetch(
+          `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
+        ),
+        fetch(`/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`),
+      ]);
+
+      const metricsData = await metricsRes.json();
+      const breakdownData = await breakdownRes.json();
+
+      if (cancelled) return;
+
       const sorted = [...(metricsData.metrics || [])].sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+        (a: MetricDatum, b: MetricDatum) =>
+          new Date(String(a.date || "")).getTime() -
+          new Date(String(b.date || "")).getTime()
       );
 
       setChartData(sorted);
-      setLoading(false);
-    })
-    .catch(() => {
-      setChartData([]);
-      setLoading(false);
-    });
-
-  fetch(`/api/audience-breakdowns?clientId=${clientId}`)
-    .then((res) => res.json())
-    .then((breakdownData) => {
       setAgeGenderData(breakdownData.ageGenderBreakdown || []);
       setTopCitiesData(breakdownData.topCities || []);
-    })
-    .catch(() => {
+      setBreakdownMessage(breakdownData.message || "");
+    } catch {
+      if (cancelled) return;
+
+      setChartData([]);
       setAgeGenderData([]);
       setTopCitiesData([]);
-    });
+      setBreakdownMessage("Failed to load audience breakdown data.");
+    } finally {
+      if (!cancelled) {
+        setLoading(false);
+      }
+    }
+  };
+
+  void loadAudienceData();
+
+  return () => {
+    cancelled = true;
+  };
 }, [status, clientId, platform, startDate, endDate]);
 
   const audienceConfig = useMemo(() => {
@@ -159,7 +187,10 @@ export default function AudiencePage() {
   if (!clientId) {
     return (
       <div className="flex min-h-screen bg-gray-50">
-        <Sidebar />
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed((prev) => !prev)}
+        />
         <main className="ml-56 flex-1 p-6">
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
             <h2 className="text-lg font-black text-gray-900 mb-2">
@@ -176,7 +207,10 @@ export default function AudiencePage() {
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <Sidebar />
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((prev) => !prev)}
+      />
 
       <main className="ml-56 flex-1 p-6">
         <div className="mb-6 flex items-start justify-between">
@@ -414,7 +448,8 @@ export default function AudiencePage() {
             ) : (
               <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
                 <p className="text-xs text-gray-400">
-                  No audience breakdown data available yet
+                  {breakdownMessage ||
+                    "No audience breakdown data available yet"}
                 </p>
               </div>
             )}
@@ -428,10 +463,19 @@ export default function AudiencePage() {
 
             {topCitiesData.length > 0 ? (
               <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={topCitiesData}>
+                <BarChart
+                  data={topCitiesData}
+                  layout="vertical"
+                  margin={{ top: 4, right: 16, bottom: 4, left: 96 }}
+                >
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="city" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
+                  <XAxis type="number" tick={{ fontSize: 10 }} />
+                  <YAxis
+                    dataKey="city"
+                    type="category"
+                    tick={{ fontSize: 10 }}
+                    width={96}
+                  />
                   <Tooltip />
                   <Bar dataKey="value" fill="#10B981" name="Audience" />
                 </BarChart>
@@ -439,7 +483,8 @@ export default function AudiencePage() {
             ) : (
               <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
                 <p className="text-xs text-gray-400">
-                  No city breakdown data available yet
+                  {breakdownMessage ||
+                    "No city breakdown data available yet"}
                 </p>
               </div>
             )}

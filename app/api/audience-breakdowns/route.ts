@@ -16,6 +16,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const clientId = searchParams.get("clientId");
+    const platform = searchParams.get("platform");
 
     if (!clientId) {
       return Response.json(
@@ -34,7 +35,10 @@ export async function GET(request: Request) {
     }
 
     const assets = await prisma.clientAsset.findMany({
-      where: { clientId },
+      where: {
+        clientId,
+        ...(platform ? { platform } : {}),
+      },
       orderBy: { createdAt: "asc" },
     });
 
@@ -45,7 +49,8 @@ export async function GET(request: Request) {
       Boolean
     ) as typeof assets;
 
-    let selectedAssetId: string | null = null;
+    let audienceAssetId: string | null = null;
+    let cityAssetId: string | null = null;
     let latestAudienceDate: Date | null = null;
     let latestCityDate: Date | null = null;
 
@@ -60,18 +65,27 @@ export async function GET(request: Request) {
         orderBy: { date: "desc" },
       });
 
-      if (latestAudience || latestCity) {
-        selectedAssetId = asset.assetId;
-        latestAudienceDate = latestAudience?.date || null;
-        latestCityDate = latestCity?.date || null;
+      if (!audienceAssetId && latestAudience) {
+        audienceAssetId = asset.assetId;
+        latestAudienceDate = latestAudience.date;
+      }
+
+      if (!cityAssetId && latestCity) {
+        cityAssetId = asset.assetId;
+        latestCityDate = latestCity.date;
+      }
+
+      if (audienceAssetId && cityAssetId) {
         break;
       }
     }
 
-    if (!selectedAssetId) {
+    if (!audienceAssetId && !cityAssetId) {
       return Response.json({
         ageGenderBreakdown: [],
         topCities: [],
+        message:
+          "No stored audience breakdown data is available yet. Meta may withhold demographic and city data until the audience is large enough for each breakdown.",
         error: null,
       });
     }
@@ -79,7 +93,7 @@ export async function GET(request: Request) {
     const ageGenderRows = latestAudienceDate
       ? await prisma.audienceBreakdown.findMany({
           where: {
-            assetId: selectedAssetId,
+            assetId: audienceAssetId || undefined,
             date: latestAudienceDate,
           },
           orderBy: { value: "desc" },
@@ -89,7 +103,7 @@ export async function GET(request: Request) {
     const cityRows = latestCityDate
       ? await prisma.cityBreakdown.findMany({
           where: {
-            assetId: selectedAssetId,
+            assetId: cityAssetId || undefined,
             date: latestCityDate,
           },
           orderBy: { value: "desc" },

@@ -5,6 +5,284 @@ import { refreshLongLivedToken } from "@/lib/meta/refresh-token";
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
 
+type MetaInsightResult = {
+  dimension_values?: string[];
+  value?: number | string | { value?: number | string | null } | null;
+};
+
+type MetaInsightBreakdown = {
+  dimension_keys?: string[];
+  results?: MetaInsightResult[];
+};
+
+type MetaInsightMetric = {
+  name?: string;
+  total_value?: {
+    breakdowns?: MetaInsightBreakdown[];
+    value?: number | string | null;
+  };
+  values?: Array<{
+    value?: unknown;
+  }>;
+};
+
+type MetaInsightsResponse = {
+  data?: MetaInsightMetric[];
+  error?: {
+    message?: string;
+    error_user_msg?: string;
+  };
+};
+
+function getMetaErrorMessage(
+  response: MetaInsightsResponse,
+  fallback: string
+) {
+  return response.error?.error_user_msg || response.error?.message || fallback;
+}
+
+function isInvalidInsightsMetricError(response: MetaInsightsResponse) {
+  const message = getMetaErrorMessage(response, "").toLowerCase();
+
+  return message.includes("valid insights metric");
+}
+
+function getResultValue(result: MetaInsightResult) {
+  const rawValue =
+    typeof result.value === "object" && result.value !== null
+      ? result.value.value
+      : result.value;
+
+  return Number(rawValue || 0);
+}
+
+function getDimensionValue(
+  result: MetaInsightResult,
+  breakdown: MetaInsightBreakdown,
+  names: string[],
+  fallbackIndex: number
+) {
+  const values = result.dimension_values || [];
+  const keys = (breakdown.dimension_keys || []).map((key) =>
+    key.toLowerCase()
+  );
+  const index = keys.findIndex((key) => names.includes(key));
+
+  if (index >= 0) {
+    return values[index];
+  }
+
+  return values[fallbackIndex];
+}
+
+function getMappedMetricValues(metric: MetaInsightMetric) {
+  const mappedValues: Record<string, number> = {};
+
+  for (const value of metric.values || []) {
+    if (!value.value || typeof value.value !== "object" || Array.isArray(value.value)) {
+      continue;
+    }
+
+    for (const [key, rawValue] of Object.entries(value.value)) {
+      mappedValues[key] = Number(rawValue || 0);
+    }
+  }
+
+  return mappedValues;
+}
+
+async function saveAgeGenderBreakdowns(
+  response: MetaInsightsResponse,
+  assetId: string,
+  date: Date,
+  warnings: string[],
+  fallbackMessage: string,
+  suppressInvalidMetricWarning = false
+) {
+  if (response?.error) {
+    if (suppressInvalidMetricWarning && isInvalidInsightsMetricError(response)) {
+      return 0;
+    }
+
+    warnings.push(getMetaErrorMessage(response, fallbackMessage));
+    return 0;
+  }
+
+  let saved = 0;
+
+  for (const metric of response.data || []) {
+    for (const breakdown of metric.total_value?.breakdowns || []) {
+      for (const result of breakdown.results || []) {
+        const values = result.dimension_values || [];
+        const fallbackOffset = values.length > 2 ? values.length - 2 : 0;
+        const ageGroup = getDimensionValue(
+          result,
+          breakdown,
+          ["age", "age_group"],
+          fallbackOffset
+        );
+        const gender = getDimensionValue(
+          result,
+          breakdown,
+          ["gender"],
+          fallbackOffset + 1
+        );
+        const value = getResultValue(result);
+
+        if (!ageGroup || !gender) continue;
+
+        await prisma.audienceBreakdown.upsert({
+          where: {
+            assetId_date_ageGroup_gender: {
+              assetId,
+              date,
+              ageGroup,
+              gender,
+            },
+          },
+          update: {
+            value,
+          },
+          create: {
+            assetId,
+            date,
+            ageGroup,
+            gender,
+            value,
+          },
+        });
+        saved += 1;
+      }
+    }
+
+    for (const [label, value] of Object.entries(getMappedMetricValues(metric))) {
+      const [gender, ageGroup] = label.split(".");
+
+      if (!ageGroup || !gender) continue;
+
+      await prisma.audienceBreakdown.upsert({
+        where: {
+          assetId_date_ageGroup_gender: {
+            assetId,
+            date,
+            ageGroup,
+            gender,
+          },
+        },
+        update: {
+          value,
+        },
+        create: {
+          assetId,
+          date,
+          ageGroup,
+          gender,
+          value,
+        },
+      });
+      saved += 1;
+    }
+  }
+
+  return saved;
+}
+
+async function saveCityBreakdowns(
+  response: MetaInsightsResponse,
+  assetId: string,
+  date: Date,
+  warnings: string[],
+  fallbackMessage: string,
+  suppressInvalidMetricWarning = false
+) {
+  if (response?.error) {
+    if (suppressInvalidMetricWarning && isInvalidInsightsMetricError(response)) {
+      return 0;
+    }
+
+    warnings.push(getMetaErrorMessage(response, fallbackMessage));
+    return 0;
+  }
+
+  let saved = 0;
+
+  for (const metric of response.data || []) {
+    for (const breakdown of metric.total_value?.breakdowns || []) {
+      for (const result of breakdown.results || []) {
+        const values = result.dimension_values || [];
+        const city = getDimensionValue(
+          result,
+          breakdown,
+          ["city"],
+          values.length > 1 ? values.length - 1 : 0
+        );
+        const value = getResultValue(result);
+
+        if (!city) continue;
+
+        await prisma.cityBreakdown.upsert({
+          where: {
+            assetId_date_city: {
+              assetId,
+              date,
+              city,
+            },
+          },
+          update: {
+            value,
+          },
+          create: {
+            assetId,
+            date,
+            city,
+            value,
+          },
+        });
+        saved += 1;
+      }
+    }
+
+    for (const [city, value] of Object.entries(getMappedMetricValues(metric))) {
+      if (!city) continue;
+
+      await prisma.cityBreakdown.upsert({
+        where: {
+          assetId_date_city: {
+            assetId,
+            date,
+            city,
+          },
+        },
+        update: {
+          value,
+        },
+        create: {
+          assetId,
+          date,
+          city,
+          value,
+        },
+      });
+      saved += 1;
+    }
+  }
+
+  return saved;
+}
+
+function buildInsightsUrl(
+  assetId: string,
+  params: Record<string, string>,
+  accessToken: string
+) {
+  const searchParams = new URLSearchParams({
+    ...params,
+    access_token: accessToken,
+  });
+
+  return `${BASE_URL}/${assetId}/insights?${searchParams.toString()}`;
+}
+
 export async function POST(request: Request) {
   let syncLogId: string | null = null;
 
@@ -129,6 +407,12 @@ await prisma.metaToken.update({
 }
 }
 
+if (!accessToken) {
+  throw new Error("Meta token refresh failed. Please reconnect Facebook.");
+}
+
+const graphAccessToken = accessToken;
+
     const syncLog = await prisma.syncLog.create({
       data: {
         assetId: asset.id,
@@ -160,6 +444,7 @@ await prisma.metaToken.update({
 
   const recordDate = new Date();
   recordDate.setHours(0, 0, 0, 0);
+  const warnings: string[] = [];
 
   const records: Array<{
     assetId: string;
@@ -197,11 +482,56 @@ await prisma.metaToken.update({
     });
   }
 
+  const ageGenderRes = await fetch(
+    buildInsightsUrl(
+      asset.assetId,
+      {
+        metric: "page_follows_by_age_gender,page_fans_gender_age",
+        period: "lifetime",
+      },
+      graphAccessToken
+    )
+  );
+
+  const cityRes = await fetch(
+    buildInsightsUrl(
+      asset.assetId,
+      {
+        metric: "page_follows_city,page_fans_city",
+        period: "lifetime",
+      },
+      graphAccessToken
+    )
+  );
+
+  const ageGenderJson = (await ageGenderRes.json()) as MetaInsightsResponse;
+  const cityJson = (await cityRes.json()) as MetaInsightsResponse;
+
+  await saveAgeGenderBreakdowns(
+    ageGenderJson,
+    asset.assetId,
+    recordDate,
+    warnings,
+    "Facebook age and gender breakdown data was not available.",
+    true
+  );
+  await saveCityBreakdowns(
+    cityJson,
+    asset.assetId,
+    recordDate,
+    warnings,
+    "Facebook city breakdown data was not available.",
+    true
+  );
+
   await prisma.syncLog.update({
     where: { id: syncLog.id },
     data: {
       status: "success",
-      message: `Facebook sync completed with ${records.length} records`,
+      message:
+        warnings.length > 0
+          ? `Facebook sync completed with ${records.length} records. ${warnings.join(" ")}`
+          : `Facebook sync completed with ${records.length} records`,
       finishedAt: new Date(),
     },
   });
@@ -215,8 +545,12 @@ await prisma.metaToken.update({
 
   return Response.json({
     success: true,
-    message: "Facebook sync completed",
+    message:
+      warnings.length > 0
+        ? `Facebook sync completed. ${warnings.join(" ")}`
+        : "Facebook sync completed",
     records: records.length,
+    warnings,
   });
 }
 
@@ -237,6 +571,7 @@ await prisma.metaToken.update({
         date: Date;
         value: number;
       }> = [];
+      const warnings: string[] = [];
 
       for (const metric of metricsJson.data || []) {
         if (metric.total_value) {
@@ -272,89 +607,107 @@ await prisma.metaToken.update({
         }
       }
 
-const ageGenderRes = await fetch(
-  `${BASE_URL}/${asset.assetId}/insights?metric=engaged_audience_demographics,reached_audience_demographics&period=lifetime&metric_type=total_value&timeframe=this_month&breakdown=age,gender&access_token=${accessToken}`
-);
-
-const cityRes = await fetch(
-  `${BASE_URL}/${asset.assetId}/insights?metric=engaged_audience_demographics,reached_audience_demographics&period=lifetime&metric_type=total_value&timeframe=this_month&breakdown=city&access_token=${accessToken}`
-);
-
-const ageGenderJson = await ageGenderRes.json();
-const cityJson = await cityRes.json();
 const breakdownDate = new Date();
 breakdownDate.setHours(0, 0, 0, 0);
 
-// Save age + gender breakdowns
-if (!ageGenderJson?.error) {
-  for (const metric of ageGenderJson.data || []) {
-    const breakdowns = metric.total_value?.breakdowns || [];
+const followerAgeGenderRes = await fetch(
+  buildInsightsUrl(
+    asset.assetId,
+    {
+      metric: "follower_demographics",
+      period: "lifetime",
+      metric_type: "total_value",
+      timeframe: "last_90_days",
+      breakdown: "age,gender",
+    },
+    graphAccessToken
+  )
+);
 
-    for (const breakdown of breakdowns) {
-      for (const result of breakdown.results || []) {
-        const [ageGroup, gender] = result.dimension_values || [];
-        const value = Number(result.value || 0);
+const followerCityRes = await fetch(
+  buildInsightsUrl(
+    asset.assetId,
+    {
+      metric: "follower_demographics",
+      period: "lifetime",
+      metric_type: "total_value",
+      timeframe: "last_90_days",
+      breakdown: "city",
+    },
+    graphAccessToken
+  )
+);
 
-        if (!ageGroup || !gender) continue;
+const followerAgeGenderJson =
+  (await followerAgeGenderRes.json()) as MetaInsightsResponse;
+const followerCityJson =
+  (await followerCityRes.json()) as MetaInsightsResponse;
 
-        await prisma.audienceBreakdown.upsert({
-          where: {
-            assetId_date_ageGroup_gender: {
-              assetId: asset.assetId,
-              date: breakdownDate,
-              ageGroup,
-              gender,
-            },
-          },
-          update: {
-            value,
-          },
-          create: {
-            assetId: asset.assetId,
-            date: breakdownDate,
-            ageGroup,
-            gender,
-            value,
-          },
-        });
-      }
-    }
-  }
+let ageGenderRows = await saveAgeGenderBreakdowns(
+  followerAgeGenderJson,
+  asset.assetId,
+  breakdownDate,
+  warnings,
+  "Instagram follower age and gender breakdown data was not available."
+);
+let cityRows = await saveCityBreakdowns(
+  followerCityJson,
+  asset.assetId,
+  breakdownDate,
+  warnings,
+  "Instagram follower city breakdown data was not available."
+);
+
+if (ageGenderRows === 0) {
+  const reachedAgeGenderRes = await fetch(
+    buildInsightsUrl(
+      asset.assetId,
+      {
+        metric: "engaged_audience_demographics,reached_audience_demographics",
+        period: "lifetime",
+        metric_type: "total_value",
+        timeframe: "last_90_days",
+        breakdown: "age,gender",
+      },
+      graphAccessToken
+    )
+  );
+  const reachedAgeGenderJson =
+    (await reachedAgeGenderRes.json()) as MetaInsightsResponse;
+
+  ageGenderRows = await saveAgeGenderBreakdowns(
+    reachedAgeGenderJson,
+    asset.assetId,
+    breakdownDate,
+    warnings,
+    "Instagram reached or engaged age and gender breakdown data was not available."
+  );
 }
 
-// Save city breakdowns
-if (!cityJson?.error) {
-  for (const metric of cityJson.data || []) {
-    const breakdowns = metric.total_value?.breakdowns || [];
+if (cityRows === 0) {
+  const reachedCityRes = await fetch(
+    buildInsightsUrl(
+      asset.assetId,
+      {
+        metric: "engaged_audience_demographics,reached_audience_demographics",
+        period: "lifetime",
+        metric_type: "total_value",
+        timeframe: "last_90_days",
+        breakdown: "city",
+      },
+      graphAccessToken
+    )
+  );
+  const reachedCityJson =
+    (await reachedCityRes.json()) as MetaInsightsResponse;
 
-    for (const breakdown of breakdowns) {
-      for (const result of breakdown.results || []) {
-        const [city] = result.dimension_values || [];
-        const value = Number(result.value || 0);
-
-        if (!city) continue;
-
-        await prisma.cityBreakdown.upsert({
-          where: {
-            assetId_date_city: {
-              assetId: asset.assetId,
-              date: breakdownDate,
-              city,
-            },
-          },
-          update: {
-            value,
-          },
-          create: {
-            assetId: asset.assetId,
-            date: breakdownDate,
-            city,
-            value,
-          },
-        });
-      }
-    }
-  }
+  cityRows = await saveCityBreakdowns(
+    reachedCityJson,
+    asset.assetId,
+    breakdownDate,
+    warnings,
+    "Instagram reached or engaged city breakdown data was not available."
+  );
 }
     for (const record of records) {
   await prisma.dailyMetric.upsert({
@@ -376,7 +729,10 @@ await prisma.syncLog.update({
   where: { id: syncLog.id },
   data: {
     status: "success",
-    message: `Instagram sync completed with ${records.length} records`,
+    message:
+      warnings.length > 0
+        ? `Instagram sync completed with ${records.length} records. ${warnings.join(" ")}`
+        : `Instagram sync completed with ${records.length} records`,
     finishedAt: new Date(),
   },
 });
@@ -390,8 +746,12 @@ await prisma.clientAsset.update({
 
 return Response.json({
   success: true,
-  message: "Instagram sync completed",
+  message:
+    warnings.length > 0
+      ? `Instagram sync completed. ${warnings.join(" ")}`
+      : "Instagram sync completed",
   records: records.length,
+  warnings,
 });
 }
   
