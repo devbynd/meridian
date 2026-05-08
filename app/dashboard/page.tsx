@@ -17,6 +17,9 @@ import Sidebar from "@/components/sidebar";
 import FacebookPostCard from "@/components/FacebookPostCard";
 import PostModal from "@/components/PostModal";
 import InsightsSummary from "@/components/insights-summary";
+import { useRef } from "react";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 
 type Platform = "facebook" | "instagram";
 
@@ -37,10 +40,9 @@ export default function DashboardPage() {
   const [endDate, setEndDate] = useState("");
   const [selectedPost, setSelectedPost] = useState<any>(null);
   const [platform, setPlatform] = useState<Platform>("facebook");
-  const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
-  const [platformsLoaded, setPlatformsLoaded] = useState(false);
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
 
   const readJsonSafe = async (res: Response) => {
     const text = await res.text();
@@ -65,51 +67,6 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (status !== "authenticated" || !clientId) return;
-
-    setPlatformsLoaded(false);
-
-    fetch("/api/clients")
-      .then((res) => res.json())
-      .then((data) => {
-        const activeClient = data.clients?.find(
-          (client: any) => client.id === clientId
-        );
-
-        const platforms = [
-          ...new Set(
-            activeClient?.assets?.map((asset: any) => asset.platform) || []
-          ),
-        ].filter((item): item is Platform =>
-          ["facebook", "instagram"].includes(item)
-        );
-
-        setAvailablePlatforms(platforms);
-
-        if (platforms.length > 0 && !platforms.includes(platform)) {
-          setPlatform(platforms[0]);
-        }
-
-        setPlatformsLoaded(true);
-      })
-      .catch(() => {
-        setAvailablePlatforms([]);
-        setPlatformsLoaded(true);
-      });
-  }, [status, clientId]);
-
-  useEffect(() => {
-    if (status !== "authenticated" || !clientId || !platformsLoaded) return;
-
-    if (availablePlatforms.length === 0) {
-      setPageData(null);
-      setPosts([]);
-      setChartData([]);
-      setInstagramPeriodTotals(null);
-      setLoading(false);
-      return;
-    }
-
-    if (!availablePlatforms.includes(platform)) return;
 
     setLoading(true);
 
@@ -157,15 +114,7 @@ export default function DashboardPage() {
         setInstagramPeriodTotals(null);
         setLoading(false);
       });
-  }, [
-    status,
-    startDate,
-    endDate,
-    platform,
-    clientId,
-    platformsLoaded,
-    availablePlatforms,
-  ]);
+  }, [status, startDate, endDate, platform, clientId]);
 
   const isInstagram = platform === "instagram";
   const isFiltered = Boolean(startDate && endDate);
@@ -252,7 +201,7 @@ export default function DashboardPage() {
       });
 
       const data = await res.json();
-      setSyncMessage(data.message || "Sync complete!");
+      setSyncMessage(data.message || data.error || "Sync complete!");
     } catch {
       setSyncMessage("Sync failed. Please try again.");
     } finally {
@@ -371,6 +320,94 @@ export default function DashboardPage() {
     ? "Published in selected date range"
     : "All time";
 
+ const handleExportPDF = async () => {
+  if (!reportRef.current) return;
+
+  const target = reportRef.current;
+
+  const originalStyles = target.getAttribute("style");
+
+  target.setAttribute(
+    "style",
+    `
+      background-color: #ffffff !important;
+      color: #111827 !important;
+      font-family: Arial, sans-serif !important;
+    `
+  );
+
+  const canvas = await html2canvas(target, {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: "#ffffff",
+    ignoreElements: (element) => element.classList?.contains("no-export"),
+    onclone: (clonedDocument) => {
+      const style = clonedDocument.createElement("style");
+
+      style.innerHTML = `
+        * {
+          color: #111827 !important;
+          border-color: #e5e7eb !important;
+          box-shadow: none !important;
+          text-shadow: none !important;
+        }
+
+        body, div, section, article, main {
+          background-color: #ffffff !important;
+        }
+
+        p, span, text, h1, h2, h3, h4, h5, h6 {
+          color: #111827 !important;
+          fill: #111827 !important;
+        }
+
+        .recharts-cartesian-grid line {
+          stroke: #e5e7eb !important;
+        }
+
+        .recharts-line path {
+          stroke: inherit !important;
+        }
+
+        svg text {
+          fill: #111827 !important;
+        }
+      `;
+
+      clonedDocument.head.appendChild(style);
+    },
+  });
+
+  if (originalStyles) {
+    target.setAttribute("style", originalStyles);
+  } else {
+    target.removeAttribute("style");
+  }
+
+  const imgData = canvas.toDataURL("image/png");
+
+  const pdf = new jsPDF("p", "mm", "a4");
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+
+  const imgWidth = pageWidth;
+  const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+  let heightLeft = imgHeight;
+  let position = 0;
+
+  pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
+  heightLeft -= pageHeight;
+
+  while (heightLeft > 0) {
+    position = heightLeft - imgHeight;
+    pdf.addPage();
+    pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+  }
+
+  pdf.save(`BYND-${pageData?.name || "Report"}-${platform}.pdf`);
+};
   return (
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar
@@ -394,37 +431,54 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            {availablePlatforms.length > 0 ? (
-              availablePlatforms.map((item) => (
-                <button
-                  key={item}
-                  onClick={() => setPlatform(item)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize ${
-                    platform === item
-                      ? "bg-gray-900 text-white"
-                      : "border border-gray-200 text-gray-600"
-                  }`}
-                >
-                  {item}
-                </button>
-              ))
-            ) : (
-              <span className="text-xs text-gray-400">
-                No connected platforms
-              </span>
-            )}
+            <button
+              onClick={() => setPlatform("facebook")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+                platform === "facebook"
+                  ? "bg-gray-900 text-white"
+                  : "border border-gray-200 text-gray-600"
+              }`}
+            >
+              Facebook
+            </button>
+
+            <button
+              onClick={() => setPlatform("instagram")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+                platform === "instagram"
+                  ? "bg-gray-900 text-white"
+                  : "border border-gray-200 text-gray-600"
+              }`}
+            >
+              Instagram
+            </button>
+
 
             <button
               onClick={handleSync}
-              disabled={syncing || availablePlatforms.length === 0}
+              disabled={syncing}
               className="px-4 py-1.5 rounded-full bg-red-500 text-white text-xs font-semibold disabled:opacity-50"
             >
               {syncing ? "Syncing..." : "Sync Now"}
             </button>
+<button
+  onClick={() => {
+    const params = new URLSearchParams({
+      clientId: clientId || "",
+      platform,
+      start: startDate,
+      end: endDate,
+    });
 
+    window.open(`/dashboard/report?${params.toString()}`, "_blank");
+  }}
+  className="px-4 py-1.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+>
+  Export Full Report
+</button>
             <button
               onClick={handleBackfill}
-              disabled={syncing || availablePlatforms.length === 0}
+              disabled={syncing}
               className="px-4 py-1.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-600 disabled:opacity-50"
             >
               {syncing ? "Loading..." : "Backfill History"}
@@ -537,6 +591,8 @@ export default function DashboardPage() {
             </button>
           </div>
         </div>
+
+<div ref={reportRef}>
 
         {pageData && (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
@@ -711,6 +767,7 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
+  </div>
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
           <h3 className="text-sm font-black text-gray-900 mb-4">Recent Posts</h3>

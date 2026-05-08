@@ -5,28 +5,17 @@ const prisma = new PrismaClient();
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const clientId = searchParams.get("clientId");
-    const platform = (searchParams.get("platform") || "instagram").toLowerCase();
-
     const user = await getCurrentUser();
 
-if (!user) {
-  return Response.json({ error: "Unauthorized" }, { status: 401 });
-}
+    if (!user) {
+      return Response.json(
+        { ageGenderBreakdown: [], topCities: [], error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
 
-if (!clientId) {
-  return Response.json(
-    { ageGenderBreakdown: [], topCities: [], error: "clientId is required" },
-    { status: 400 }
-  );
-}
-
-const allowed = await canAccessClient(clientId);
-
-if (!allowed) {
-  return Response.json({ error: "Forbidden" }, { status: 403 });
-}
+    const { searchParams } = new URL(request.url);
+    const clientId = searchParams.get("clientId");
 
     if (!clientId) {
       return Response.json(
@@ -35,60 +24,75 @@ if (!allowed) {
       );
     }
 
-    const asset = await prisma.clientAsset.findFirst({
-      where: {
-        clientId,
-        platform,
-      },
+    const allowed = await canAccessClient(clientId);
+
+    if (!allowed) {
+      return Response.json(
+        { ageGenderBreakdown: [], topCities: [], error: "Forbidden" },
+        { status: 403 }
+      );
+    }
+
+    const assets = await prisma.clientAsset.findMany({
+      where: { clientId },
+      orderBy: { createdAt: "asc" },
     });
 
-    if (!asset) {
+    const instagramAsset = assets.find((asset) => asset.platform === "instagram");
+    const facebookAsset = assets.find((asset) => asset.platform === "facebook");
+
+    const fallbackAssets = [instagramAsset, facebookAsset, ...assets].filter(
+      Boolean
+    ) as typeof assets;
+
+    let selectedAssetId: string | null = null;
+    let latestAudienceDate: Date | null = null;
+    let latestCityDate: Date | null = null;
+
+    for (const asset of fallbackAssets) {
+      const latestAudience = await prisma.audienceBreakdown.findFirst({
+        where: { assetId: asset.assetId },
+        orderBy: { date: "desc" },
+      });
+
+      const latestCity = await prisma.cityBreakdown.findFirst({
+        where: { assetId: asset.assetId },
+        orderBy: { date: "desc" },
+      });
+
+      if (latestAudience || latestCity) {
+        selectedAssetId = asset.assetId;
+        latestAudienceDate = latestAudience?.date || null;
+        latestCityDate = latestCity?.date || null;
+        break;
+      }
+    }
+
+    if (!selectedAssetId) {
       return Response.json({
         ageGenderBreakdown: [],
         topCities: [],
-        error: `No ${platform} asset connected for this client`,
+        error: null,
       });
     }
 
-    const latestAudience = await prisma.audienceBreakdown.findFirst({
-      where: {
-        assetId: asset.assetId,
-      },
-      orderBy: {
-        date: "desc",
-      },
-    });
-
-    const latestCity = await prisma.cityBreakdown.findFirst({
-      where: {
-        assetId: asset.assetId,
-      },
-      orderBy: {
-        date: "desc",
-      },
-    });
-
-    const ageGenderRows = latestAudience
+    const ageGenderRows = latestAudienceDate
       ? await prisma.audienceBreakdown.findMany({
           where: {
-            assetId: asset.assetId,
-            date: latestAudience.date,
+            assetId: selectedAssetId,
+            date: latestAudienceDate,
           },
-          orderBy: {
-            value: "desc",
-          },
+          orderBy: { value: "desc" },
         })
       : [];
 
-    const cityRows = latestCity
+    const cityRows = latestCityDate
       ? await prisma.cityBreakdown.findMany({
           where: {
-            assetId: asset.assetId,
-            date: latestCity.date,
+            assetId: selectedAssetId,
+            date: latestCityDate,
           },
-          orderBy: {
-            value: "desc",
-          },
+          orderBy: { value: "desc" },
           take: 10,
         })
       : [];
@@ -104,6 +108,9 @@ if (!allowed) {
         city: row.city,
         value: row.value,
       })),
+      latestAudienceDate,
+      latestCityDate,
+      error: null,
     });
   } catch (error) {
     return Response.json(

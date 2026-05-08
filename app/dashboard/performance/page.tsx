@@ -30,8 +30,6 @@ export default function PerformancePage() {
   const [chartData, setChartData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<Platform>("facebook");
-  const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
-  const [platformsLoaded, setPlatformsLoaded] = useState(false);
 
   const [startDate, setStartDate] = useState(
     new Date(new Date().getFullYear(), new Date().getMonth(), 1)
@@ -39,7 +37,6 @@ export default function PerformancePage() {
       .split("T")[0]
   );
   const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
-  
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -53,48 +50,6 @@ export default function PerformancePage() {
 
   useEffect(() => {
     if (status !== "authenticated" || !clientId) return;
-
-    setPlatformsLoaded(false);
-
-    fetch("/api/clients")
-      .then((res) => res.json())
-      .then((data) => {
-        const activeClient = data.clients?.find(
-          (client: any) => client.id === clientId
-        );
-
-        const platforms = [
-          ...new Set(
-            activeClient?.assets?.map((asset: any) => asset.platform) || []
-          ),
-        ].filter((item): item is Platform =>
-          ["facebook", "instagram"].includes(item)
-        );
-
-        setAvailablePlatforms(platforms);
-
-        if (platforms.length > 0 && !platforms.includes(platform)) {
-          setPlatform(platforms[0]);
-        }
-
-        setPlatformsLoaded(true);
-      })
-      .catch(() => {
-        setAvailablePlatforms([]);
-        setPlatformsLoaded(true);
-      });
-  }, [status, clientId]);
-
-  useEffect(() => {
-    if (status !== "authenticated" || !clientId || !platformsLoaded) return;
-
-    if (availablePlatforms.length === 0) {
-      setChartData([]);
-      setLoading(false);
-      return;
-    }
-
-    if (!availablePlatforms.includes(platform)) return;
 
     setLoading(true);
 
@@ -114,15 +69,7 @@ export default function PerformancePage() {
         setChartData([]);
         setLoading(false);
       });
-  }, [
-    status,
-    clientId,
-    platform,
-    startDate,
-    endDate,
-    platformsLoaded,
-    availablePlatforms,
-  ]);
+  }, [status, clientId, platform, startDate, endDate]);
 
   const metricConfig = useMemo(() => {
     if (platform === "instagram") {
@@ -218,25 +165,27 @@ export default function PerformancePage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {availablePlatforms.length > 0 ? (
-              availablePlatforms.map((item) => (
-                <button
-                  key={item}
-                  onClick={() => setPlatform(item)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize ${
-                    platform === item
-                      ? "bg-gray-900 text-white"
-                      : "border border-gray-200 text-gray-600"
-                  }`}
-                >
-                  {item}
-                </button>
-              ))
-            ) : (
-              <span className="text-xs text-gray-400">
-                No connected platforms
-              </span>
-            )}
+            <button
+              onClick={() => setPlatform("facebook")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+                platform === "facebook"
+                  ? "bg-gray-900 text-white"
+                  : "border border-gray-200 text-gray-600"
+              }`}
+            >
+              Facebook
+            </button>
+
+            <button
+              onClick={() => setPlatform("instagram")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+                platform === "instagram"
+                  ? "bg-gray-900 text-white"
+                  : "border border-gray-200 text-gray-600"
+              }`}
+            >
+              Instagram
+            </button>
           </div>
         </div>
 

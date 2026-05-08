@@ -33,8 +33,7 @@ export default function AudiencePage() {
 
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<Platform>("facebook");
-  const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
-  const [platformsLoaded, setPlatformsLoaded] = useState(false);
+
 
   const formatDateLocal = (date: Date) => {
     const year = date.getFullYear();
@@ -58,97 +57,45 @@ export default function AudiencePage() {
     }
   }, [status, clientId]);
 
-  useEffect(() => {
-    if (status !== "authenticated" || !clientId) return;
+ useEffect(() => {
+  if (status !== "authenticated" || !clientId) return;
 
-    setPlatformsLoaded(false);
+  setLoading(true);
 
-    fetch("/api/clients")
-      .then((res) => res.json())
-      .then((data) => {
-        const activeClient = data.clients?.find(
-          (client: any) => client.id === clientId
-        );
+  if (new Date(startDate) > new Date(endDate)) {
+    setChartData([]);
+    setLoading(false);
+    return;
+  }
 
-        const platforms = [
-          ...new Set(
-            activeClient?.assets?.map((asset: any) => asset.platform) || []
-          ),
-        ].filter((item): item is Platform =>
-          ["facebook", "instagram"].includes(item)
-        );
+  fetch(
+    `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
+  )
+    .then((res) => res.json())
+    .then((metricsData) => {
+      const sorted = [...(metricsData.metrics || [])].sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
 
-        setAvailablePlatforms(platforms);
-
-        if (platforms.length > 0 && !platforms.includes(platform)) {
-          setPlatform(platforms[0]);
-        }
-
-        setPlatformsLoaded(true);
-      })
-      .catch(() => {
-        setAvailablePlatforms([]);
-        setPlatformsLoaded(true);
-      });
-  }, [status, clientId]);
-
-  useEffect(() => {
-    if (status !== "authenticated" || !clientId || !platformsLoaded) return;
-
-    if (availablePlatforms.length === 0) {
+      setChartData(sorted);
+      setLoading(false);
+    })
+    .catch(() => {
       setChartData([]);
+      setLoading(false);
+    });
+
+  fetch(`/api/audience-breakdowns?clientId=${clientId}`)
+    .then((res) => res.json())
+    .then((breakdownData) => {
+      setAgeGenderData(breakdownData.ageGenderBreakdown || []);
+      setTopCitiesData(breakdownData.topCities || []);
+    })
+    .catch(() => {
       setAgeGenderData([]);
       setTopCitiesData([]);
-      setLoading(false);
-      return;
-    }
-
-    if (!availablePlatforms.includes(platform)) return;
-
-    setLoading(true);
-
-    if (new Date(startDate) > new Date(endDate)) {
-      setChartData([]);
-      setAgeGenderData([]);
-      setTopCitiesData([]);
-      setLoading(false);
-      return;
-    }
-
-    Promise.all([
-      fetch(
-        `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
-      ).then((res) => res.json()),
-
-      fetch(
-        `/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`
-      ).then((res) => res.json()),
-    ])
-      .then(([metricsData, breakdownData]) => {
-        const sorted = [...(metricsData.metrics || [])].sort(
-          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-        );
-
-        setChartData(sorted);
-        setAgeGenderData(breakdownData.ageGenderBreakdown || []);
-        setTopCitiesData(breakdownData.topCities || []);
-        setLoading(false);
-      })
-      .catch(() => {
-        setChartData([]);
-        setAgeGenderData([]);
-        setTopCitiesData([]);
-        setLoading(false);
-      });
-  }, [
-    status,
-    clientId,
-    platform,
-    startDate,
-    endDate,
-    platformsLoaded,
-    availablePlatforms,
-  ]);
+    });
+}, [status, clientId, platform, startDate, endDate]);
 
   const audienceConfig = useMemo(() => {
     if (platform === "instagram") {
@@ -242,27 +189,29 @@ export default function AudiencePage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            {availablePlatforms.length > 0 ? (
-              availablePlatforms.map((item) => (
-                <button
-                  key={item}
-                  onClick={() => setPlatform(item)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize ${
-                    platform === item
-                      ? "bg-gray-900 text-white"
-                      : "border border-gray-200 text-gray-600"
-                  }`}
-                >
-                  {item}
-                </button>
-              ))
-            ) : (
-              <span className="text-xs text-gray-400">
-                No connected platforms
-              </span>
-            )}
-          </div>
+         <div className="flex items-center gap-2">
+  <button
+    onClick={() => setPlatform("facebook")}
+    className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+      platform === "facebook"
+        ? "bg-gray-900 text-white"
+        : "border border-gray-200 text-gray-600"
+    }`}
+  >
+    Facebook
+  </button>
+
+  <button
+    onClick={() => setPlatform("instagram")}
+    className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+      platform === "instagram"
+        ? "bg-gray-900 text-white"
+        : "border border-gray-200 text-gray-600"
+    }`}
+  >
+    Instagram
+  </button>
+</div>
         </div>
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3 mb-6 flex items-center gap-4">
@@ -448,7 +397,9 @@ export default function AudiencePage() {
             <h3 className="text-sm font-black text-gray-900 mb-1">
               Age & Gender Breakdown
             </h3>
-            <p className="text-xs text-gray-400 mb-4">Audience demographics</p>
+            <p className="text-xs text-gray-400 mb-4">
+              Audience demographics
+            </p>
 
             {ageGenderData.length > 0 ? (
               <ResponsiveContainer width="100%" height={220}>
@@ -463,7 +414,7 @@ export default function AudiencePage() {
             ) : (
               <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
                 <p className="text-xs text-gray-400">
-                  No audience breakdown data yet
+                  No audience breakdown data available yet
                 </p>
               </div>
             )}
@@ -487,7 +438,9 @@ export default function AudiencePage() {
               </ResponsiveContainer>
             ) : (
               <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-400">No city breakdown data yet</p>
+                <p className="text-xs text-gray-400">
+                  No city breakdown data available yet
+                </p>
               </div>
             )}
           </div>
