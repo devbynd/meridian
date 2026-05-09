@@ -17,7 +17,6 @@ import {
   Building2,
   LogOut,
 } from "lucide-react";
-import ThemeToggle from "@/components/theme-toggle";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -88,7 +87,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
             <span className="text-white text-xs font-black">BY</span>
           </div>
           {!collapsed && (
-            <span className="font-black text-gray-900 text-sm truncate">BYND.Digital</span>
+            <span className="font-black text-gray-900 text-sm truncate">BYND Digital</span>
           )}
         </div>
       </div>

@@ -37,7 +37,7 @@ export default function LoginPage() {
           <div className="w-8 h-8 rounded bg-red-500 flex items-center justify-center">
             <span className="text-white text-sm font-black">BY</span>
           </div>
-          <span className="font-black text-white text-lg">BYND.Digital</span>
+          <span className="font-black text-white text-lg">BYND Digital</span>
         </div>
         <div>
           <h1 className="text-4xl font-black text-white leading-tight mb-4">

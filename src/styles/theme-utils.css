@@ -1,0 +1,9 @@
+.surface { background-color: var(--surface); }
+.surface-muted { background-color: var(--surface-muted); }
+
+.text-primary { color: var(--text-primary); }
+.text-muted { color: var(--text-muted); }
+
+.border { border-color: var(--border); }
+
+

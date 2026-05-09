@@ -1,4 +1,4 @@
-"use client";
+po"use client";
 
 import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
@@ -43,6 +43,11 @@ export default function ClientDetailPage() {
   if (!client) {
     return (
       <div className="flex min-h-screen bg-gray-50">
+        <Sidebar collapsed={false} onToggle={() => {}} />
+        <main className="ml-56 flex-1 p-6">
+          <p className="text-gray-400">Client not found.</p>
+        </main>
+      </div>
         <Sidebar />
         <main className="ml-56 flex-1 p-6">
           <p className="text-gray-400">Client not found.</p>
