@@ -1,10 +1,10 @@
 "use client";
-
+export const dynamic = "force-dynamic";
 import Sidebar from "@/components/sidebar";
 import InsightsSummary from "@/components/insights-summary";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   LineChart,
   Line,
@@ -29,7 +29,7 @@ type AudienceDatum = {
   value?: string | number | null;
 };
 
-export default function AudiencePage() {
+function AudiencePageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -161,17 +161,22 @@ export default function AudiencePage() {
   const avgDailyGrowth =
     chartData.length > 0 ? Math.round(totalNewFollows / chartData.length) : 0;
 
-  const followerGrowthData = chartData.map((d, i) => {
-    const prev = i > 0 ? chartData[i - 1] : null;
-    const currentValue = Number(d[audienceConfig.growthKey] || 0);
-    const previousValue = prev ? Number(prev[audienceConfig.growthKey] || 0) : 0;
-    const diff = i > 0 ? currentValue - previousValue : 0;
+const followerGrowthData = Array.isArray(chartData)
+  ? chartData.map((d, i) => {
+      const prev = i > 0 ? chartData[i - 1] : null;
+      const currentValue = Number(d[audienceConfig.growthKey] || 0);
+      const previousValue = prev
+        ? Number(prev[audienceConfig.growthKey] || 0)
+        : 0;
 
-    return {
-      ...d,
-      daily_growth: diff > 0 ? diff : 0,
-    };
-  });
+      const diff = i > 0 ? currentValue - previousValue : 0;
+
+      return {
+        ...d,
+        daily_growth: diff > 0 ? diff : 0,
+      };
+    })
+  : [];
 
   if (status === "loading" || loading) {
     return (
@@ -492,5 +497,18 @@ export default function AudiencePage() {
         </div>
       </main>
     </div>
+  );
+}
+export default function AudiencePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <div className="text-sm text-gray-400">Loading audience...</div>
+        </div>
+      }
+    >
+      <AudiencePageContent />
+    </Suspense>
   );
 }

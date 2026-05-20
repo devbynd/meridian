@@ -4,8 +4,9 @@ import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { Suspense } from "react";
 
-export default function ClientsPage() {
+function ClientsPageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -18,6 +19,10 @@ export default function ClientsPage() {
   const [error, setError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const [editingClient, setEditingClient] = useState<any | null>(null);
+const [editClientName, setEditClientName] = useState("");
+const [savingEdit, setSavingEdit] = useState(false);
 
   const connected = searchParams.get("connected");
   const connectedClientId = searchParams.get("clientId");
@@ -77,7 +82,42 @@ export default function ClientsPage() {
 
     setAdding(false);
   };
+const openEditModal = (client: any) => {
+  setEditingClient(client);
+  setEditClientName(client.name);
+};
 
+const handleSaveEdit = async () => {
+  if (!editingClient) return;
+
+  try {
+    setSavingEdit(true);
+
+    const res = await fetch(`/api/clients/${editingClient.id}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: editClientName,
+        status: editingClient.status,
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error("Failed to update client");
+    }
+
+    setEditingClient(null);
+
+    fetchClients();
+  } catch (err) {
+    console.error(err);
+    setError("Failed to update client");
+  } finally {
+    setSavingEdit(false);
+  }
+};
   const handleDeleteClient = async (id: string) => {
     const confirmed = confirm(
       "This will permanently delete this client and all related data. Continue?"
@@ -402,7 +442,12 @@ export default function ClientsPage() {
                           >
                             {facebookAsset ? "Reconnect Facebook" : "Connect Facebook"}
                           </button>
-
+<button
+  onClick={() => openEditModal(client)}
+  className="text-xs text-gray-600 hover:underline font-medium"
+>
+  Edit
+</button>
                           <button
                             onClick={() => handleDeleteClient(client.id)}
                             className="text-xs text-red-500 hover:underline font-medium"
@@ -418,7 +463,63 @@ export default function ClientsPage() {
             </table>
           )}
         </div>
+        {editingClient && (
+  <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+      <h2 className="text-xl font-bold text-gray-900 mb-1">
+        Edit Client
+      </h2>
+
+      <p className="text-sm text-gray-400 mb-5">
+        Update workspace details
+      </p>
+
+      <div className="mb-5">
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Client Name
+        </label>
+
+        <input
+          type="text"
+          value={editClientName}
+          onChange={(e) => setEditClientName(e.target.value)}
+          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+        />
+      </div>
+
+      <div className="flex justify-end gap-3">
+        <button
+          onClick={() => setEditingClient(null)}
+          className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50"
+        >
+          Cancel
+        </button>
+
+        <button
+          onClick={handleSaveEdit}
+          disabled={savingEdit}
+          className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 disabled:opacity-50"
+        >
+          {savingEdit ? "Saving..." : "Save Changes"}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
       </main>
     </div>
+  );
+}
+export default function ClientsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <div className="text-sm text-gray-400">Loading...</div>
+        </div>
+      }
+    >
+      <ClientsPageContent />
+    </Suspense>
   );
 }

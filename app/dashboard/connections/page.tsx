@@ -12,6 +12,7 @@ export default function ConnectionsPage() {
   const [connections, setConnections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tokenStatus, setTokenStatus] = useState<any>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showTokenForm, setShowTokenForm] = useState(false);
   const [pageToken, setPageToken] = useState("");
   const [savingToken, setSavingToken] = useState(false);
@@ -96,8 +97,16 @@ export default function ConnectionsPage() {
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <Sidebar />
-      <main className="ml-56 flex-1 p-6">
+      <Sidebar
+                  collapsed={sidebarCollapsed}
+                  onToggle={() => setSidebarCollapsed((prev) => !prev)}
+                />
+        
+                <main
+                  className={`flex-1 p-6 transition-all duration-300 ${
+                    sidebarCollapsed ? "ml-20" : "ml-56"
+                  }`}
+                >
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-lg font-black text-gray-900">

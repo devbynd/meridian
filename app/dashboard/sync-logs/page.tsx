@@ -10,6 +10,8 @@ export default function SyncLogsPage() {
   const router = useRouter();
 
   const [logs, setLogs] = useState<any[]>([]);
+      const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -38,9 +40,16 @@ export default function SyncLogsPage() {
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <Sidebar />
-
-      <main className="ml-56 flex-1 p-6">
+      <Sidebar
+                        collapsed={sidebarCollapsed}
+                        onToggle={() => setSidebarCollapsed((prev) => !prev)}
+                      />
+              
+                      <main
+                        className={`flex-1 p-6 transition-all duration-300 ${
+                          sidebarCollapsed ? "ml-20" : "ml-56"
+                        }`}
+                      >
         <div className="mb-6">
           <h1 className="text-lg font-black text-gray-900">
             Dashboard / <span className="text-gray-400 font-normal">Sync Logs</span>

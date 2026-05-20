@@ -49,7 +49,7 @@ export async function syncPageData(assetId: string, accessToken?: string) {
     for (const metric of basicMetrics) {
       await prisma.dailyMetric.upsert({
         where: {
-          assetId_date_metricName: {
+          assetId_metricName_date: {
             assetId,
             date,
             metricName: metric.metricName,
@@ -75,7 +75,7 @@ export async function syncPageData(assetId: string, accessToken?: string) {
 
           await prisma.dailyMetric.upsert({
             where: {
-              assetId_date_metricName: {
+              assetId_metricName_date: {
                 assetId,
                 date: insightDate,
                 metricName: insight.name,

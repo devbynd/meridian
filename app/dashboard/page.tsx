@@ -1,8 +1,8 @@
 "use client";
-
+import TopNavbar from "@/components/top-navbar";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   LineChart,
   Line,
@@ -23,7 +23,7 @@ import html2canvas from "html2canvas";
 
 type Platform = "facebook" | "instagram";
 
-export default function DashboardPage() {
+function DashboardPageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -158,20 +158,25 @@ export default function DashboardPage() {
           onToggle={() => setSidebarCollapsed((prev) => !prev)}
         />
 
-        <main
-          className={`flex-1 p-6 transition-all duration-300 ${
-            sidebarCollapsed ? "ml-20" : "ml-56"
-          }`}
-        >
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
-            <h2 className="text-lg font-black text-gray-900 mb-2">
-              No client selected
-            </h2>
-            <p className="text-sm text-gray-500">
-              Select a client from the sidebar to view their dashboard.
-            </p>
-          </div>
-        </main>
+    <main
+  className={`flex-1 transition-all duration-300 ${
+    sidebarCollapsed ? "ml-20" : "ml-56"
+  }`}
+>
+
+  <div className="p-6">
+    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
+      <h2 className="text-lg font-black text-gray-900 mb-2">
+        No client selected
+      </h2>
+
+      <p className="text-sm text-gray-500">
+        Select a client from the sidebar to view their dashboard.
+      </p>
+    </div>
+  </div>
+  
+</main>
       </div>
     );
   }
@@ -416,10 +421,11 @@ export default function DashboardPage() {
       />
 
       <main
-        className={`flex-1 p-6 transition-all duration-300 ${
+        className={`flex-1 transition-all duration-300 ${
           sidebarCollapsed ? "ml-20" : "ml-56"
         }`}
       >
+          <div className="p-6">
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-lg font-black text-gray-900">
@@ -791,7 +797,21 @@ export default function DashboardPage() {
             onClose={() => setSelectedPost(null)}
           />
         )}
+        </div>
       </main>
     </div>
+  );
+}
+export default function DashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <div className="text-sm text-gray-400">Loading dashboard...</div>
+        </div>
+      }
+    >
+      <DashboardPageContent />
+    </Suspense>
   );
 }

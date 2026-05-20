@@ -1,4 +1,4 @@
-po"use client";
+"use client";
 
 import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
@@ -11,6 +11,8 @@ export default function ClientDetailPage() {
   const params = useParams();
   const clientId = params.id as string;
   const [client, setClient] = useState<any>(null);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -43,13 +45,16 @@ export default function ClientDetailPage() {
   if (!client) {
     return (
       <div className="flex min-h-screen bg-gray-50">
-        <Sidebar collapsed={false} onToggle={() => {}} />
-        <main className="ml-56 flex-1 p-6">
-          <p className="text-gray-400">Client not found.</p>
-        </main>
-      </div>
-        <Sidebar />
-        <main className="ml-56 flex-1 p-6">
+       <Sidebar
+               collapsed={sidebarCollapsed}
+               onToggle={() => setSidebarCollapsed((prev) => !prev)}
+             />
+     
+             <main
+               className={`flex-1 p-6 transition-all duration-300 ${
+                 sidebarCollapsed ? "ml-20" : "ml-56"
+               }`}
+             >
           <p className="text-gray-400">Client not found.</p>
         </main>
       </div>
@@ -58,8 +63,11 @@ export default function ClientDetailPage() {
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <Sidebar />
-      <main className="ml-56 flex-1 p-6">
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((prev) => !prev)}
+      />
+      <main className={`ml-56 flex-1 p-6 transition-all duration-300 ${sidebarCollapsed ? "ml-20" : "ml-56"}`}>
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-lg font-black text-gray-900">

@@ -9,6 +9,8 @@ export default function UsersPage() {
 
   const [users, setUsers] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
+      const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
 
@@ -176,8 +178,16 @@ const filteredUsers = users.filter((user) => {
   if (!isAdmin) {
     return (
       <div className="flex min-h-screen bg-gray-50">
-        <Sidebar />
-        <main className="ml-56 flex-1 p-6">
+        <Sidebar
+                          collapsed={sidebarCollapsed}
+                          onToggle={() => setSidebarCollapsed((prev) => !prev)}
+                        />
+                
+                        <main
+                          className={`flex-1 p-6 transition-all duration-300 ${
+                            sidebarCollapsed ? "ml-20" : "ml-56"
+                          }`}
+                        >
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
             <h2 className="text-lg font-black text-gray-900 mb-2">Unauthorized</h2>
             <p className="text-sm text-gray-500">Only admins can manage users.</p>
@@ -189,9 +199,16 @@ const filteredUsers = users.filter((user) => {
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <Sidebar />
-
-      <main className="ml-56 flex-1 p-6">
+      <Sidebar
+                        collapsed={sidebarCollapsed}
+                        onToggle={() => setSidebarCollapsed((prev) => !prev)}
+                      />
+              
+                      <main
+                        className={`flex-1 p-6 transition-all duration-300 ${
+                          sidebarCollapsed ? "ml-20" : "ml-56"
+                        }`}
+                      >
         <div className="mb-6">
           <h1 className="text-lg font-black text-gray-900">
             Dashboard / <span className="text-gray-400 font-normal">Users</span>

@@ -4,8 +4,9 @@ import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Suspense } from "react";
 
-export default function SelectPagePage() {
+function SelectPageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -139,5 +140,18 @@ export default function SelectPagePage() {
         </div>
       </main>
     </div>
+  );
+}
+export default function SelectPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <div className="text-sm text-gray-400">Loading...</div>
+        </div>
+      }
+    >
+      <SelectPageContent />
+    </Suspense>
   );
 }

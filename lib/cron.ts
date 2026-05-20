@@ -59,7 +59,7 @@ export async function syncMetrics() {
 
       await prisma.dailyMetric.upsert({
         where: {
-          assetId_date_metricName: {
+          assetId_metricName_date: {
             assetId: PAGE_ID,
             date,
             metricName,

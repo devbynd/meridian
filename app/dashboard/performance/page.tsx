@@ -4,7 +4,7 @@ import Sidebar from "@/components/sidebar";
 import InsightsSummary from "@/components/insights-summary";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   LineChart,
   Line,
@@ -20,7 +20,7 @@ import {
 
 type Platform = "facebook" | "instagram";
 
-export default function PerformancePage() {
+function PerformancePageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -28,6 +28,8 @@ export default function PerformancePage() {
   const clientId = searchParams.get("clientId");
 
   const [chartData, setChartData] = useState<any[]>([]);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<Platform>("facebook");
 
@@ -133,8 +135,16 @@ export default function PerformancePage() {
   if (!clientId) {
     return (
       <div className="flex min-h-screen bg-gray-50">
-        <Sidebar />
-        <main className="ml-56 flex-1 p-6">
+        <Sidebar
+                    collapsed={sidebarCollapsed}
+                    onToggle={() => setSidebarCollapsed((prev) => !prev)}
+                  />
+          
+                  <main
+                    className={`flex-1 p-6 transition-all duration-300 ${
+                      sidebarCollapsed ? "ml-20" : "ml-56"
+                    }`}
+                  >
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
             <h2 className="text-lg font-black text-gray-900 mb-2">
               No client selected
@@ -150,9 +160,16 @@ export default function PerformancePage() {
 
   return (
     <div className="flex min-h-screen bg-gray-50">
-      <Sidebar />
-
-      <main className="ml-56 flex-1 p-6">
+       <Sidebar
+                    collapsed={sidebarCollapsed}
+                    onToggle={() => setSidebarCollapsed((prev) => !prev)}
+                  />
+          
+                  <main
+                    className={`flex-1 p-6 transition-all duration-300 ${
+                      sidebarCollapsed ? "ml-20" : "ml-56"
+                    }`}
+                  >
         <div className="mb-6 flex items-start justify-between">
           <div>
             <h1 className="text-lg font-black text-gray-900">
@@ -376,5 +393,18 @@ export default function PerformancePage() {
         </div>
       </main>
     </div>
+  );
+}
+export default function PerformancePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <div className="text-sm text-gray-400">Loading performance...</div>
+        </div>
+      }
+    >
+      <PerformancePageContent />
+    </Suspense>
   );
 }

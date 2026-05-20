@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+export const dynamic = "force-dynamic";
+
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
@@ -78,7 +80,7 @@ function MetricCard({
   );
 }
 
-export default function ReportPage() {
+function ReportPageContent() {
   const searchParams = useSearchParams();
 
   const clientId = searchParams.get("clientId");
@@ -965,5 +967,18 @@ export default function ReportPage() {
         </div>
       </div>
     </div>
+  );
+}
+export default function ReportPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-white">
+          <div className="text-sm text-gray-400">Loading report...</div>
+        </div>
+      }
+    >
+      <ReportPageContent />
+    </Suspense>
   );
 }
