@@ -1,5 +1,7 @@
 "use client";
+
 import TopNavbar from "@/components/top-navbar";
+import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -27,6 +29,7 @@ function DashboardPageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
+
 
   const clientId = searchParams.get("clientId");
 
@@ -180,18 +183,9 @@ function DashboardPageContent() {
       </div>
     );
   }
-
-  if (status === "loading" || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-center">
-          <div className="text-3xl font-black text-gray-900 mb-2">BYND</div>
-          <div className="text-gray-400 text-sm">Loading dashboard...</div>
-        </div>
-      </div>
-    );
-  }
-
+if (status === "loading" || loading) {
+  return <DashboardSkeleton />;
+}
   const handleSync = async () => {
     setSyncing(true);
     setSyncMessage("");

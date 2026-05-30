@@ -1,6 +1,7 @@
 "use client";
 export const dynamic = "force-dynamic";
 import Sidebar from "@/components/sidebar";
+import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import InsightsSummary from "@/components/insights-summary";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -179,14 +180,7 @@ const followerGrowthData = Array.isArray(chartData)
   : [];
 
   if (status === "loading" || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-center">
-          <div className="text-3xl font-black text-gray-900 mb-2">BYND</div>
-          <div className="text-gray-400 text-sm">Loading...</div>
-        </div>
-      </div>
-    );
+     return <AudienceSkeleton />;
   }
 
   if (!clientId) {

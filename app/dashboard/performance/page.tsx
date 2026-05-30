@@ -1,6 +1,7 @@
 "use client";
 
 import Sidebar from "@/components/sidebar";
+import PerformanceSkeleton from "@/components/skeletons/PerformanceSkeleton";
 import InsightsSummary from "@/components/insights-summary";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -121,16 +122,9 @@ function PerformancePageContent() {
   const engagementRate =
     totalViews > 0 ? ((totalEngagements / totalViews) * 100).toFixed(1) : "0";
 
-  if (status === "loading" || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-center">
-          <div className="text-3xl font-black text-gray-900 mb-2">BYND</div>
-          <div className="text-gray-400 text-sm">Loading...</div>
-        </div>
-      </div>
-    );
-  }
+if (status === "loading" || loading) {
+  return <PerformanceSkeleton />;
+}
 
   if (!clientId) {
     return (

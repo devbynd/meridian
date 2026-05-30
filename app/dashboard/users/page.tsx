@@ -3,6 +3,7 @@
 import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
+import UsersSkeleton from "@/components/skeletons/UsersSkeleton";
 
 export default function UsersPage() {
   const { data: session, status } = useSession();
@@ -167,13 +168,9 @@ const filteredUsers = users.filter((user) => {
     fetchData();
   };
 
-  if (status === "loading" || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <p className="text-sm text-gray-400">Loading users...</p>
-      </div>
-    );
-  }
+if (status === "loading" || loading) {
+  return <UsersSkeleton />;
+}
 
   if (!isAdmin) {
     return (

@@ -2,11 +2,10 @@
   "name": "bynd-meta-dashboard",
   "version": "0.1.0",
   "private": true,
- "scripts": {
-  "dev": "next dev",
-  "build": "next build",
-    "postinstall": "prisma generate",
-  "start": "next start",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
     "lint": "next lint",
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
   },
@@ -25,6 +24,7 @@
     "prisma": "^5.22.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "react-loading-skeleton": "^3.5.0",
     "react-simple-maps": "^3.0.0",
     "recharts": "^3.8.1"
   },

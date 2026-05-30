@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/sidebar";
+import ConnectionsSkeleton from "@/components/skeletons/ConnectionsSkeleton";
 
 export default function ConnectionsPage() {
   const { data: session, status } = useSession();
@@ -84,16 +85,9 @@ export default function ConnectionsPage() {
     setSavingToken(false);
   };
 
-  if (status === "loading" || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-center">
-          <div className="text-3xl font-black text-gray-900 mb-2">BYND</div>
-          <div className="text-gray-400 text-sm">Loading...</div>
-        </div>
-      </div>
-    );
-  }
+if (status === "loading" || loading) {
+  return <ConnectionsSkeleton />;
+}
 
   return (
     <div className="flex min-h-screen bg-gray-50">

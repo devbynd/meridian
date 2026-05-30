@@ -4,6 +4,8 @@ import "./globals.css";
 import Providers from "./providers";
 import { ReactNode } from "react";
 import { startCronJob } from "@/lib/cron";
+import "react-loading-skeleton/dist/skeleton.css";
+
 
 
 startCronJob();

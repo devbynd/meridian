@@ -1,6 +1,7 @@
 "use client";
 
 import Sidebar from "@/components/sidebar";
+import SyncLogsSkeleton from "@/components/skeletons/SyncLogsSkeleton";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -31,11 +32,7 @@ export default function SyncLogsPage() {
   }, [status]);
 
   if (status === "loading" || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-gray-400 text-sm">Loading sync logs...</div>
-      </div>
-    );
+      return <SyncLogsSkeleton />;
   }
 
   return (
