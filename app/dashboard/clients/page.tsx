@@ -144,31 +144,31 @@ const handleSaveEdit = async () => {
 }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-[var(--app-bg)]">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-      <main
-        className={`flex-1 p-6 transition-all duration-300 ${
-          sidebarCollapsed ? "ml-20" : "ml-56"
-        }`}
-      >
-        <div className="flex justify-between items-center mb-6">
+    <main
+  className={`flex-1 transition-all duration-300 ml-0 ${
+    sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+  }`}
+>
+  <div className="p-4 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
           <div>
-            <h1 className="text-lg font-black text-gray-900">
-              Dashboard /{" "}
-              <span className="text-gray-400 font-normal">All Clients</span>
+            <h1 className="text-lg font-black text-[var(--text-main)]">
+              Dashboard / <span className="text-[var(--text-muted)] font-normal">All Clients</span>
             </h1>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Manage your agency clients
             </p>
           </div>
 
           <button
             onClick={() => setShowForm(!showForm)}
-            className="px-4 py-2 rounded-full bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition"
+            className="px-4 py-2 rounded-full bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary-hover)] transition"
           >
             + Add Client
           </button>
@@ -187,49 +187,47 @@ const handleSaveEdit = async () => {
         )}
 
         {showForm && (
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-gray-900 mb-4">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+            <h3 className="text-sm font-black text-[var(--text-main)] mb-4">
               Add New Client
             </h3>
 
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-3">
               <input
                 type="text"
                 value={newClientName}
                 onChange={(e) => setNewClientName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleAddClient()}
                 placeholder="Client name e.g. Acme Corp"
-                className="flex-1 border border-gray-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                className="flex-1 border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
               />
 
               <button
                 onClick={handleAddClient}
                 disabled={adding}
-                className="px-4 py-2 rounded-lg bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition disabled:opacity-50"
-              >
+className="px-4 py-2 rounded-lg bg-[var(--primary)] text-white text-sm font-semibold hover:bg-[var(--primary-hover)] transition disabled:opacity-50"              >
                 {adding ? "Adding..." : "Add"}
               </button>
 
               <button
                 onClick={() => setShowForm(false)}
-                className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-semibold text-gray-500 hover:bg-gray-50 transition"
-              >
+className="px-4 py-2 rounded-lg border border-[var(--border-soft)] text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--app-bg)] transition"              >
                 Cancel
               </button>
             </div>
 
-            <p className="text-xs text-gray-400 mt-3">
+            <p className="text-xs text-[var(--text-muted)] mt-3">
               Add the client first, then connect Facebook from the client row to automatically attach Facebook and any linked Instagram account.
             </p>
           </div>
         )}
 
     {/* Search Bar */}
-<div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mb-4">
+<div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4 mb-4">
   <div className="relative w-full">
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
@@ -247,54 +245,54 @@ const handleSaveEdit = async () => {
       value={searchQuery}
       onChange={(e) => setSearchQuery(e.target.value)}
       placeholder="Search clients..."
-      className="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 transition"
-    />
+className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.5 text-sm bg-[var(--app-bg)] text-[var(--text-main)] focus:bg-[var(--card-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition"    />
   </div>
 </div>
 
-<div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-  <div className="px-5 py-4 border-b border-gray-100 flex justify-between items-center">
+<div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
+  <div className="px-5 py-4 border-b border-[var(--border-soft)] flex justify-between items-center">
             <div>
-              <h3 className="text-sm font-black text-gray-900">Active Clients</h3>
-              <span className="text-xs text-gray-400">
+              <h3 className="text-sm font-black text-[var(--text-main)]">Active Clients</h3>
+              <span className="text-xs text-[var(--text-muted)]">
                 {filteredClients.length} of {clients.length} clients
               </span>
             </div>
 </div>
           {filteredClients.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <p className="text-gray-400 text-sm mb-2">
+              <p className="text-[var(--text-muted)] text-sm mb-2">
                 {clients.length === 0 ? "No clients yet." : "No clients found."}
               </p>
-              <p className="text-gray-300 text-xs">
+              <p className="text-[var(--text-muted)] text-xs">
                 {clients.length === 0
                   ? 'Click "Add Client" to get started.'
                   : "Try a different search term."}
               </p>
             </div>
           ) : (
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-gray-100">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+<div className="overflow-x-auto">
+<table className="min-w-[1200px] w-full">                
+  <thead>
+  <tr className="border-b border-[var(--border-soft)]">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                     Client
                   </th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                     Status
                   </th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                     Connections
                   </th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                     Token Health
                   </th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                     Last Sync
                   </th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                     Created
                   </th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                     Action
                   </th>
                 </tr>
@@ -309,28 +307,28 @@ const handleSaveEdit = async () => {
                   return (
                     <tr
                       key={client.id}
-                      className="border-b border-gray-50 last:border-0"
+                      className="border-b border-[var(--border-soft)] last:border-0"
                     >
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded bg-red-500 flex items-center justify-center">
+                          <div className="w-7 h-7 rounded bg-[var(--primary)] flex items-center justify-center">
                             <span className="text-white text-xs font-bold">
                               {client.name.charAt(0)}
                             </span>
                           </div>
-                          <span className="text-sm font-medium text-gray-900">
+                          <span className="text-sm font-medium text-[var(--text-main)]">
                             {client.name}
                           </span>
                         </div>
                       </td>
 
                       <td className="px-5 py-3">
-                        <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-600">
+                        <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-500/10 text-green-400">
                           {client.status}
                         </span>
                       </td>
 
-                      <td className="px-5 py-3 text-sm text-gray-600">
+                      <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
                         <div className="flex flex-col gap-1">
                           {["facebook", "instagram"].map((platform) => {
                             const asset = client.assets?.find(
@@ -341,7 +339,7 @@ const handleSaveEdit = async () => {
                               <div key={platform} className="flex items-center gap-2">
                                 <span
                                   className={`w-2 h-2 rounded-full ${
-                                    asset ? "bg-green-500" : "bg-red-500"
+                                    asset ? "bg-green-500" : "bg-[var(--primary)]"
                                   }`}
                                 />
                                 <span className="capitalize">{platform}</span>
@@ -365,9 +363,9 @@ const handleSaveEdit = async () => {
                                   className={`inline-flex w-fit px-2 py-1 rounded-full text-xs font-semibold ${
                                     asset.token
                                       ? isExpired
-                                        ? "bg-red-50 text-red-600"
-                                        : "bg-green-50 text-green-600"
-                                      : "bg-gray-100 text-gray-500"
+                                        ? "bg-red-500/10 text-red-400"
+                                        : "bg-green-500/10 text-green-400"
+                                      : "bg-gray-100 text-[var(--text-muted)]"
                                   }`}
                                 >
                                   {asset.platform.charAt(0).toUpperCase() +
@@ -381,7 +379,7 @@ const handleSaveEdit = async () => {
                               );
                             })
                           ) : (
-                            <span className="text-xs text-gray-400">
+                            <span className="text-xs text-[var(--text-muted)]">
                               No token data
                             </span>
                           )}
@@ -392,7 +390,7 @@ const handleSaveEdit = async () => {
                         <div className="flex flex-col gap-2">
                           {client.assets?.length > 0 ? (
                             client.assets.map((asset: any) => (
-                              <span key={asset.id} className="text-xs text-gray-500">
+                              <span key={asset.id} className="text-xs text-[var(--text-muted)]">
                                 {asset.platform.charAt(0).toUpperCase() +
                                   asset.platform.slice(1)}
                                 :{" "}
@@ -411,14 +409,14 @@ const handleSaveEdit = async () => {
                               </span>
                             ))
                           ) : (
-                            <span className="text-xs text-gray-400">
+                            <span className="text-xs text-[var(--text-muted)]">
                               No sync history
                             </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="px-5 py-3 text-xs text-gray-400">
+                      <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
                         {new Date(client.createdAt).toLocaleDateString("en-US", {
                           year: "numeric",
                           month: "long",
@@ -432,19 +430,19 @@ const handleSaveEdit = async () => {
                             onClick={() => {
                               window.location.href = `/api/meta/connect?clientId=${client.id}`;
                             }}
-                            className="text-xs text-gray-600 hover:underline font-medium"
+                            className="text-xs text-[var(--text-muted)] hover:underline font-medium"
                           >
                             {facebookAsset ? "Reconnect Facebook" : "Connect Facebook"}
                           </button>
 <button
   onClick={() => openEditModal(client)}
-  className="text-xs text-gray-600 hover:underline font-medium"
+  className="text-xs text-[var(--text-muted)] hover:underline font-medium"
 >
   Edit
 </button>
                           <button
                             onClick={() => handleDeleteClient(client.id)}
-                            className="text-xs text-red-500 hover:underline font-medium"
+                            className="text-xs text-[var(--primary)] hover:underline font-medium"
                           >
                             Delete
                           </button>
@@ -454,17 +452,20 @@ const handleSaveEdit = async () => {
                   );
                 })}
               </tbody>
+              
             </table>
+                          </div>
+
           )}
         </div>
         {editingClient && (
   <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
-      <h2 className="text-xl font-bold text-gray-900 mb-1">
+    <div className="bg-[var(--card-bg)] rounded-2xl shadow-xl w-full max-w-md p-6">
+      <h2 className="text-xl font-bold text-[var(--text-main)] mb-1">
         Edit Client
       </h2>
 
-      <p className="text-sm text-gray-400 mb-5">
+      <p className="text-sm text-[var(--text-muted)] mb-5">
         Update workspace details
       </p>
 
@@ -477,29 +478,27 @@ const handleSaveEdit = async () => {
           type="text"
           value={editClientName}
           onChange={(e) => setEditClientName(e.target.value)}
-          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-        />
+className="w-full border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"        />
       </div>
 
       <div className="flex justify-end gap-3">
         <button
           onClick={() => setEditingClient(null)}
-          className="px-4 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50"
-        >
+className="px-4 py-2 rounded-xl border border-[var(--border-soft)] text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--app-bg)]"        >
           Cancel
         </button>
 
         <button
           onClick={handleSaveEdit}
           disabled={savingEdit}
-          className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 disabled:opacity-50"
-        >
+className="px-4 py-2 rounded-xl bg-[var(--primary)] text-white text-sm font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-50"        >
           {savingEdit ? "Saving..." : "Save Changes"}
         </button>
       </div>
     </div>
   </div>
 )}
+</div>
       </main>
     </div>
   );
@@ -508,8 +507,8 @@ export default function ClientsPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-white">
-          <div className="text-sm text-gray-400">Loading...</div>
+        <div className="min-h-screen flex items-center justify-center bg-[var(--card-bg)]">
+          <div className="text-sm text-[var(--text-muted)]">Loading...</div>
         </div>
       }
     >

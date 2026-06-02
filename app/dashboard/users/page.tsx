@@ -174,7 +174,7 @@ if (status === "loading" || loading) {
 
   if (!isAdmin) {
     return (
-      <div className="flex min-h-screen bg-gray-50">
+      <div className="flex min-h-screen bg-[var(--app-bg)]">
         <Sidebar
                           collapsed={sidebarCollapsed}
                           onToggle={() => setSidebarCollapsed((prev) => !prev)}
@@ -185,9 +185,11 @@ if (status === "loading" || loading) {
                             sidebarCollapsed ? "ml-20" : "ml-56"
                           }`}
                         >
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
-            <h2 className="text-lg font-black text-gray-900 mb-2">Unauthorized</h2>
-            <p className="text-sm text-gray-500">Only admins can manage users.</p>
+                            <div className="p-4 sm:p-6">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+            <h2 className="text-lg font-black text-[var(--text-main)] mb-2">Unauthorized</h2>
+            <p className="text-sm text-[var(--text-muted)]">Only admins can manage users.</p>
+          </div>
           </div>
         </main>
       </div>
@@ -195,7 +197,7 @@ if (status === "loading" || loading) {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-[var(--app-bg)]">
       <Sidebar
                         collapsed={sidebarCollapsed}
                         onToggle={() => setSidebarCollapsed((prev) => !prev)}
@@ -206,59 +208,57 @@ if (status === "loading" || loading) {
                           sidebarCollapsed ? "ml-20" : "ml-56"
                         }`}
                       >
+                                                    <div className="p-4 sm:p-6">
+
         <div className="mb-6">
-          <h1 className="text-lg font-black text-gray-900">
-            Dashboard / <span className="text-gray-400 font-normal">Users</span>
+          <h1 className="text-lg font-black text-[var(--text-main)]">
+            Dashboard / <span className="text-[var(--text-muted)] font-normal">Users</span>
           </h1>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Manage user access and assigned clients
           </p>
         </div>
 
         {message && (
-          <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-2.5 mb-6">
-            <p className="text-xs text-blue-700">{message}</p>
+          <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg px-4 py-2.5 mb-6">
+            <p className="text-xs text-blue-400">{message}</p>
           </div>
         )}
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-4">Add User</h3>
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <h3 className="text-sm font-black text-[var(--text-main)] mb-4">Add User</h3>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
             <input
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="Name"
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-            />
+className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"            />
 
             <input
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               placeholder="Email"
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-            />
+className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"            />
 
             <input
               type="password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               placeholder="Password"
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-            />
+className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"            />
 
             <select
               value={form.role}
               onChange={(e) => setForm({ ...form, role: e.target.value })}
-              className="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-            >
+className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"            >
               <option value="user">User</option>
               <option value="admin">Admin</option>
             </select>
           </div>
 
           <div className="mb-4">
-            <p className="text-xs font-semibold text-gray-500 mb-2">
+            <p className="text-xs font-semibold text-[var(--text-muted)] mb-2">
               Visible Clients
             </p>
 
@@ -266,7 +266,7 @@ if (status === "loading" || loading) {
               {clients.map((client) => (
                 <label
                   key={client.id}
-                  className="flex items-center gap-2 border border-gray-100 rounded-lg px-3 py-2 text-sm text-gray-600"
+className="flex items-center gap-2 border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm text-[var(--text-muted)]"
                 >
                   <input
                     type="checkbox"
@@ -281,18 +281,17 @@ if (status === "loading" || loading) {
 
           <button
             onClick={createUser}
-            className="px-4 py-2 rounded-full bg-red-500 text-white text-xs font-semibold"
-          >
+className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition"          >
             Create User
           </button>
         </div>
 
           {/* Search Bar */}
-<div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mb-4">
+<div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4 mb-4">
   <div className="relative w-full">
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
@@ -310,42 +309,49 @@ if (status === "loading" || loading) {
       value={searchQuery}
       onChange={(e) => setSearchQuery(e.target.value)}
       placeholder="Search users..."
-      className="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-2.5 text-sm bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500 transition"
-    />
+className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.5 text-sm bg-[var(--app-bg)] text-[var(--text-main)] focus:bg-[var(--card-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition"    />
   </div>
 </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="px-5 py-4 border-b border-gray-100">
-            <h3 className="text-sm font-black text-gray-900">Existing Users</h3>
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
+          <div className="px-5 py-4 border-b border-[var(--border-soft)]">
+            <h3 className="text-sm font-black text-[var(--text-main)]">Existing Users</h3>
           </div>
 
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-gray-100">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Name</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Email</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Role</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Clients</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Actions</th>
+<div className="overflow-x-auto">
+  <table className="min-w-[900px] w-full">            <thead>
+              <tr className="border-b border-[var(--border-soft)]">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Name</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Email</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Role</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Clients</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Actions</th>
               </tr>
             </thead>
 
             <tbody>
               {filteredUsers.map((user) => (
                 <tr key={user.id} className="border-b border-gray-50 last:border-0">
-                  <td className="px-5 py-3 text-sm font-medium text-gray-900">
+                  <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">
                     {user.name}
                   </td>
-                  <td className="px-5 py-3 text-sm text-gray-500">
+                  <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
                     {user.email}
                   </td>
                   <td className="px-5 py-3">
-                    <span className="px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
-                      {user.role}
-                    </span>
+                    <span
+  className={`px-2 py-1 rounded-full text-xs font-semibold ${
+    user.role === "admin"
+      ? "bg-purple-500/15 text-purple-600"
+      : "bg-green-500/15 text-green-600"
+  }`}
+>
+  {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
+</span>
                   </td>
-                  <td className="px-5 py-3 text-sm text-gray-500">
+
+                  
+                  <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
                     {user.assignedClients?.length
                       ? user.assignedClients.map((client: any) => client.name).join(", ")
                       : "No clients assigned"}
@@ -354,7 +360,8 @@ if (status === "loading" || loading) {
                     <div className="flex items-center gap-3">
                       <button
                         onClick={() => openEditUser(user)}
-                        className="text-xs font-semibold text-gray-600 hover:underline"
+                        className="text-xs font-semibold text-[var(--text-muted)]
+ hover:underline"
                       >
                         Edit
                       </button>
@@ -371,22 +378,23 @@ if (status === "loading" || loading) {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
 
         {editingUser && (
           <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center px-4">
-            <div className="bg-white rounded-xl shadow-lg border border-gray-100 w-full max-w-2xl p-6">
+            <div className="bg-white rounded-xl shadow-lg border border-[var(--border-soft)] w-full max-w-2xl p-6">
               <div className="flex items-center justify-between mb-5">
                 <div>
-                  <h3 className="text-sm font-black text-gray-900">Edit User</h3>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <h3 className="text-sm font-black text-[var(--text-main)]">Edit User</h3>
+                  <p className="text-xs text-[var(--text-muted)] mt-1">
                     Update user details and assigned clients
                   </p>
                 </div>
 
                 <button
                   onClick={() => setEditingUser(null)}
-                  className="text-xs text-gray-400 hover:text-gray-700"
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"
                 >
                   Close
                 </button>
@@ -399,8 +407,7 @@ if (status === "loading" || loading) {
                     setEditForm({ ...editForm, name: e.target.value })
                   }
                   placeholder="Name"
-                  className="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                />
+className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                />
 
                 <input
                   value={editForm.email}
@@ -408,8 +415,7 @@ if (status === "loading" || loading) {
                     setEditForm({ ...editForm, email: e.target.value })
                   }
                   placeholder="Email"
-                  className="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                />
+className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                />
 
                 <input
                   type="password"
@@ -418,23 +424,21 @@ if (status === "loading" || loading) {
                     setEditForm({ ...editForm, password: e.target.value })
                   }
                   placeholder="New password, leave blank to keep current"
-                  className="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                />
+className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                />
 
                 <select
                   value={editForm.role}
                   onChange={(e) =>
                     setEditForm({ ...editForm, role: e.target.value })
                   }
-                  className="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                >
+className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
                 </select>
               </div>
 
               <div className="mb-5">
-                <p className="text-xs font-semibold text-gray-500 mb-2">
+                <p className="text-xs font-semibold text-[var(--text-muted)] mb-2">
                   Visible Clients
                 </p>
 
@@ -442,8 +446,7 @@ if (status === "loading" || loading) {
                   {clients.map((client) => (
                     <label
                       key={client.id}
-                      className="flex items-center gap-2 border border-gray-100 rounded-lg px-3 py-2 text-sm text-gray-600"
-                    >
+className="flex items-center gap-2 border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm text-[var(--text-muted)]"                    >
                       <input
                         type="checkbox"
                         checked={editForm.clientIds.includes(client.id)}
@@ -458,21 +461,21 @@ if (status === "loading" || loading) {
               <div className="flex justify-end gap-2">
                 <button
                   onClick={() => setEditingUser(null)}
-                  className="px-4 py-2 rounded-full border border-gray-200 text-xs font-semibold text-gray-600"
+            className="px-4 py-2 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--app-bg)]"
                 >
                   Cancel
                 </button>
 
                 <button
                   onClick={updateUser}
-                  className="px-4 py-2 rounded-full bg-red-500 text-white text-xs font-semibold"
-                >
+className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition"                >
                   Save Changes
                 </button>
               </div>
             </div>
           </div>
         )}
+        </div>
       </main>
     </div>
   );

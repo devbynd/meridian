@@ -66,7 +66,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
   return (
     <aside
-      className={`fixed h-full bg-white border-r border-gray-100 flex flex-col z-40 transition-all duration-300 ${
+      className={`fixed h-full bg-[var(--card-bg)] border-r border-[var(--border-soft)] flex flex-col z-40 transition-all duration-300 ${
         collapsed ? "w-20" : "w-56"
       }`}
     >
@@ -74,7 +74,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
         type="button"
         onClick={onToggle}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        className="absolute -right-3 top-6 w-7 h-7 rounded-md border border-gray-200 bg-white shadow-md flex items-center justify-center text-gray-500 hover:text-gray-800 hover:scale-105 transition z-50"
+        className="absolute -right-3 top-6 w-7 h-7 rounded-md border border-gray-200 bg-white shadow-md flex items-center justify-center text-[var(--text-muted)] hover:text-gray-800 hover:scale-105 transition z-50"
       >
         {collapsed ? (
           <ChevronRight className="w-4 h-4" />
@@ -82,14 +82,24 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           <ChevronLeft className="w-4 h-4" />
         )}
       </button>
+<div className="px-4 py-5 border-b border-[var(--border-soft)]">
+  {!collapsed && (
+<div className="mb-5">
+  <h1 className="text-xl font-black tracking-[0.08em] leading-none">
+<span className="text-[var(--text-main)] font-black tracking-tight">MERIDI</span>    
+ <span className="text-[var(--primary)] font-black tracking-tight">AN</span>  
+  </h1>
 
-      <div className="px-4 py-5 border-b border-gray-100">
-        <div className={`flex items-center ${collapsed ? "justify-center" : "justify-start gap-2"}`}>
-         
-      
-          
-        </div>
-         <div className="mt-4">
+  <div className="mt-1 flex items-center gap-1.5">
+    <div className="w-1.5 h-1.5 rounded-full bg-[#EF4444]" />
+    <p className="text-xs text-[var(--text-muted)]">
+      Analytics Platform
+    </p>
+  </div>
+</div>
+  )}
+
+  <div>
     <div className="relative">
     <button
   onClick={() => setWorkspaceOpen((prev) => !prev)}
@@ -104,19 +114,19 @@ className={`w-full flex items-center transition ${
 {!collapsed && (
   <div className="min-w-0 text-left">      
   <div className="flex items-center gap-1">
-        <p className="text-sm font-bold text-gray-900 truncate">
+        <p className="text-sm font-bold text-[var(--text-main)] truncate">
           {clients.find((c) => c.id === activeClientId)?.name ||
             "Select Workspace"}
         </p>
 
         <ChevronDown
-          className={`w-3.5 h-3.5 text-gray-400 transition ${
+          className={`w-3.5 h-3.5 text-[var(--text-muted)] transition ${
             workspaceOpen ? "rotate-180" : ""
           }`}
         />
       </div>
 
-      <p className="text-xs text-gray-400 truncate">
+      <p className="text-xs text-[var(--text-muted)] truncate">
         {clients.find((c) => c.id === activeClientId)?.assets?.length || 0} assets
       </p>
     </div>
@@ -125,7 +135,7 @@ className={`w-full flex items-center transition ${
 </button>
 
       {workspaceOpen && (
-        <div className="absolute left-full top-0 ml-4 w-64 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden z-50">
+        <div className="absolute left-full top-0 ml-4 w-64 bg-[var(--card-bg)] border border-[var(--border-soft)] rounded-lg shadow-lg overflow-hidden z-50">
           <div className="max-h-72 overflow-y-auto py-1">
             {clients.map((client) => {
               const isActive = activeClientId === client.id;
@@ -136,19 +146,19 @@ className={`w-full flex items-center transition ${
                   href={`/dashboard?clientId=${client.id}`}
                   onClick={() => setWorkspaceOpen(false)}
 className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transition ${
-  isActive ? "bg-gray-50" : "hover:bg-gray-50"
+  isActive ? "bg-[var(--nav-active-bg)]" : "hover:bg-[var(--nav-hover-bg)]"
 }`}                >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-red-500 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--primary)] flex items-center justify-center shrink-0">
                       <Building2 className="w-4 h-4 text-white" />
                     </div>
 
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-gray-900 truncate">
+                      <p className="text-xs font-semibold text-[var(--text-main)] truncate">
                         {client.name}
                       </p>
 
-                      <p className="text-xs text-gray-400 truncate">
+                      <p className="text-xs text-[var(--text-muted)] truncate">
                         {client.assets?.length > 0
                           ? `${client.assets.length} asset${
                               client.assets.length > 1 ? "s" : ""
@@ -167,13 +177,13 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
 
             <Link
               href="/dashboard/clients"
-              className="flex items-center gap-3 px-3 py-2 border-t border-gray-100 hover:bg-gray-50 transition"
+              className="flex items-center gap-3 px-3 py-2 border-t border-[var(--border-soft)] hover:bg-[var(--nav-hover-bg)] transition"
             >
               <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">
-                <Building2 className="w-4 h-4 text-gray-500" />
+                <Building2 className="w-4 h-4 text-[var(--text-muted)]" />
               </div>
 
-              <span className="text-xs font-medium text-gray-700">
+              <span className="text-xs font-medium text-[var(--text-main)]">
                 Manage Clients
               </span>
             </Link>
@@ -188,7 +198,7 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
 
       <div className="px-3 py-4">
         {!collapsed && (
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-2">
+          <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider px-2 mb-2">
             Navigation
           </p>
         )}
@@ -206,9 +216,9 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
                 className={`flex items-center rounded-lg text-sm font-medium transition ${
                   collapsed ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5"
                 } ${
-                  isActive
-                    ? "bg-red-50 text-red-600"
-                    : "text-gray-600 hover:bg-gray-50"
+                 isActive
+  ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+  : "text-[var(--text-muted)] hover:bg-[var(--nav-hover-bg)]"
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -222,7 +232,7 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
 {isAdmin && (
       <div className="px-3 py-2">
         {!collapsed && (
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-2">
+          <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider px-2 mb-2">
             Management
           </p>
         )}
@@ -240,9 +250,9 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
                 className={`flex items-center rounded-lg text-sm font-medium transition ${
                   collapsed ? "justify-center px-2 py-3" : "gap-3 px-3 py-2.5"
                 } ${
-                  isActive
-                    ? "bg-red-50 text-red-600"
-                    : "text-gray-600 hover:bg-gray-50"
+                 isActive
+  ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+  : "text-[var(--text-muted)] hover:bg-[var(--nav-hover-bg)]"
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -255,23 +265,23 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
 )}
 
   
-      <div className="mt-auto px-3 py-4 border-t border-gray-100">
+      <div className="mt-auto px-3 py-4 border-t border-[var(--border-soft)]">
         <div
           className={`mb-2 ${collapsed ? "flex justify-center" : "flex items-center gap-2 px-2"}`}
           title={collapsed ? session?.user?.name || "User" : undefined}
         >
           <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center shrink-0">
-            <span className="text-xs font-bold text-gray-600">
+            <span className="text-xs font-bold text-[var(--text-muted)]">
               {session?.user?.name?.charAt(0) || "U"}
             </span>
           </div>
 
           {!collapsed && (
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-gray-900 truncate">
+              <p className="text-xs font-semibold text-[var(--text-main)] truncate">
                 {session?.user?.name}
               </p>
-              <p className="text-xs text-gray-400">Account Manager</p>
+              <p className="text-xs text-[var(--text-muted)]">Account Manager</p>
             </div>
           )}
         </div>
@@ -279,8 +289,7 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
         <button
           onClick={() => signOut({ callbackUrl: "/login" })}
           title={collapsed ? "Log out" : undefined}
-          className={`w-full rounded-lg text-sm text-gray-500 hover:bg-gray-50 transition flex items-center ${
-            collapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2.5"
+className={`w-full rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--nav-hover-bg)] hover:text-[var(--nav-hover-text)] transition flex items-center ${            collapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2.5"
           }`}
         >
           

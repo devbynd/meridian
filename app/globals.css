@@ -1,3 +1,57 @@
 @import "../src/styles/global.css";
 
+:root {
+  --app-bg: #f9fafb;
+  --card-bg: #ffffff;
+  --primary: #ef4444;
+  --primary-hover: #dc2626;
+  --text-main: #111827;
+  --text-muted: #9ca3af;
+  --border-soft: #f3f4f6;
 
+  --nav-hover-bg: #f9fafb;
+  --nav-active-bg: #fee2e2;
+  --nav-active-text: #ef4444;
+}
+
+html[data-theme="light"] {
+  --app-bg: #f9fafb;
+  --card-bg: #ffffff;
+  --primary: #ef4444;
+  --primary-hover: #dc2626;
+  --text-main: #111827;
+  --text-muted: #9ca3af;
+  --border-soft: #f3f4f6;
+}
+html[data-theme="dark"] {
+  --app-bg: #111827;
+  --card-bg: #1a0a2e;
+  --primary: #ef4444;
+  --primary-hover: #dc2626;
+  --text-main: #ffffff;
+  --text-muted: #d1d5db;
+  --border-soft: #2d2540;
+
+  --nav-hover-bg: rgba(255, 255, 255, 0.08);
+  --nav-active-bg: rgba(239, 68, 68, 0.18);
+  --nav-active-text: #ffffff;
+}
+
+html[data-theme="bynd-red"] {
+  --nav-hover-bg: #fff1f1;
+--nav-active-bg: #ffe1df;
+--nav-active-text: #ff5851;
+}
+
+html[data-theme="bynd-purple"] {
+ --nav-hover-bg: #f1e8f7;
+--nav-active-bg: #eadff1;
+--nav-active-text: #6b2d8b;
+}
+
+body {
+  background: var(--app-bg);
+}
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}

@@ -185,17 +185,17 @@ const followerGrowthData = Array.isArray(chartData)
 
   if (!clientId) {
     return (
-      <div className="flex min-h-screen bg-gray-50">
+      <div className="flex min-h-screen bg-[var(--app-bg)]">
         <Sidebar
           collapsed={sidebarCollapsed}
           onToggle={() => setSidebarCollapsed((prev) => !prev)}
         />
-        <main className="ml-56 flex-1 p-6">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
-            <h2 className="text-lg font-black text-gray-900 mb-2">
+<main className="ml-0 lg:ml-56 flex-1 p-4 sm:p-6">          
+  <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+            <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
               No client selected
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-[var(--text-muted)]">
               Select a client from the sidebar to view audience data.
             </p>
           </div>
@@ -205,19 +205,19 @@ const followerGrowthData = Array.isArray(chartData)
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-[var(--app-bg)]">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-      <main className="ml-56 flex-1 p-6">
-        <div className="mb-6 flex items-start justify-between">
+<main className="ml-0 lg:ml-56 flex-1 p-4 sm:p-6">        
+  <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h1 className="text-lg font-black text-gray-900">
-              Dashboard / <span className="text-gray-400 font-normal">Audience</span>
+            <h1 className="text-lg font-black text-[var(--text-main)]">
+              Dashboard / <span className="text-[var(--text-muted)] font-normal">Audience</span>
             </h1>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Audience growth and follower trends
             </p>
           </div>
@@ -225,10 +225,10 @@ const followerGrowthData = Array.isArray(chartData)
          <div className="flex items-center gap-2">
   <button
     onClick={() => setPlatform("facebook")}
-    className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
+    className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
       platform === "facebook"
-        ? "bg-gray-900 text-white"
-        : "border border-gray-200 text-gray-600"
+        ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+        : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
     }`}
   >
     Facebook
@@ -236,34 +236,33 @@ const followerGrowthData = Array.isArray(chartData)
 
   <button
     onClick={() => setPlatform("instagram")}
-    className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
-      platform === "instagram"
-        ? "bg-gray-900 text-white"
-        : "border border-gray-200 text-gray-600"
-    }`}
-  >
+ className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+  platform === "instagram"
+    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+}`}
+            >
     Instagram
   </button>
 </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3 mb-6 flex items-center gap-4">
-          <p className="text-xs font-semibold text-gray-500">Date Range:</p>
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
+          <p className="text-xs font-semibold text-[var(--text-main)]">Date Range:</p>
 
           <div className="flex items-center gap-2">
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
+             className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
             />
-            <span className="text-xs text-gray-400">to</span>
+            <span className="text-xs text-[var(--text-muted)]">to</span>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
-            />
+className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"               />
           </div>
 
           <div className="flex gap-2 ml-auto">
@@ -275,7 +274,7 @@ const followerGrowthData = Array.isArray(chartData)
                 setStartDate(formatDateLocal(start));
                 setEndDate(formatDateLocal(end));
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
             >
               Last 7 days
             </button>
@@ -288,7 +287,7 @@ const followerGrowthData = Array.isArray(chartData)
                 setStartDate(formatDateLocal(start));
                 setEndDate(formatDateLocal(end));
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
             >
               Last 30 days
             </button>
@@ -300,42 +299,42 @@ const followerGrowthData = Array.isArray(chartData)
                 setStartDate(formatDateLocal(start));
                 setEndDate(formatDateLocal(end));
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500 text-white"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white"
             >
               This month
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
+          <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
               Total {audienceConfig.totalFollowersLabel}
             </p>
-            <p className="text-2xl font-black text-gray-900">
+            <p className="text-2xl font-black text-[var(--text-main)]">
               {latestFollowers.toLocaleString()}
             </p>
-            <p className="text-xs text-gray-400 mt-1">Current count</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">Current count</p>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+          <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
               New {platform === "instagram" ? "Followers" : "Fans"}
             </p>
-            <p className="text-2xl font-black text-gray-900">
+            <p className="text-2xl font-black text-[var(--text-main)]">
               {totalNewFollows.toLocaleString()}
             </p>
-            <p className="text-xs text-gray-400 mt-1">This period</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">This period</p>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+          <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
               Avg Daily Growth
             </p>
-            <p className="text-2xl font-black text-gray-900">
+            <p className="text-2xl font-black text-[var(--text-main)]">
               {avgDailyGrowth.toLocaleString()}
             </p>
-            <p className="text-xs text-gray-400 mt-1">Per day</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">Per day</p>
           </div>
         </div>
 
@@ -362,11 +361,11 @@ const followerGrowthData = Array.isArray(chartData)
           ]}
         />
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">
+        <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
             {audienceConfig.growthLabel}
           </h3>
-          <p className="text-xs text-gray-400 mb-4">
+          <p className="text-xs text-[var(--text-muted)] mb-4">
             Daily growth over the selected period
           </p>
 
@@ -386,17 +385,17 @@ const followerGrowthData = Array.isArray(chartData)
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-              <p className="text-xs text-gray-400">No data yet</p>
+            <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+              <p className="text-xs text-[var(--text-muted)]">No data yet</p>
             </div>
           )}
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">
+        <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
             Total {audienceConfig.totalFollowersLabel} Over Time
           </h3>
-          <p className="text-xs text-gray-400 mb-4">
+          <p className="text-xs text-[var(--text-muted)] mb-4">
             Cumulative audience count
           </p>
 
@@ -419,18 +418,18 @@ const followerGrowthData = Array.isArray(chartData)
               </LineChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-              <p className="text-xs text-gray-400">No data yet</p>
+            <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+              <p className="text-xs text-[var(--text-muted)]">No data yet</p>
             </div>
           )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">
+          <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
               Age & Gender Breakdown
             </h3>
-            <p className="text-xs text-gray-400 mb-4">
+            <p className="text-xs text-[var(--text-muted)] mb-4">
               Audience demographics
             </p>
 
@@ -445,8 +444,8 @@ const followerGrowthData = Array.isArray(chartData)
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-400">
+              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+                <p className="text-xs text-[var(--text-muted)]">
                   {breakdownMessage ||
                     "No audience breakdown data available yet"}
                 </p>
@@ -454,9 +453,9 @@ const followerGrowthData = Array.isArray(chartData)
             )}
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">Top Cities</h3>
-            <p className="text-xs text-gray-400 mb-4">
+          <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">Top Cities</h3>
+            <p className="text-xs text-[var(--text-muted)] mb-4">
               Where your audience is located
             </p>
 
@@ -480,8 +479,8 @@ const followerGrowthData = Array.isArray(chartData)
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-400">
+              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+                <p className="text-xs text-[var(--text-muted)]">
                   {breakdownMessage ||
                     "No city breakdown data available yet"}
                 </p>
@@ -497,8 +496,8 @@ export default function AudiencePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-white">
-          <div className="text-sm text-gray-400">Loading audience...</div>
+        <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
+          <div className="text-sm text-[var(--text-muted)]">Loading audience...</div>
         </div>
       }
     >

@@ -1,7 +1,6 @@
 "use client";
 
 import Sidebar from "@/components/sidebar";
-import PerformanceSkeleton from "@/components/skeletons/PerformanceSkeleton";
 import InsightsSummary from "@/components/insights-summary";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -122,30 +121,39 @@ function PerformancePageContent() {
   const engagementRate =
     totalViews > 0 ? ((totalEngagements / totalViews) * 100).toFixed(1) : "0";
 
-if (status === "loading" || loading) {
-  return <PerformanceSkeleton />;
-}
+  if (status === "loading" || loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
+        <div className="text-center">
+          <div className="text-3xl font-black text-[var(--text-main)] mb-2">BYND</div>
+          <div className="text-[var(--text-muted)] text-sm">Loading...</div>
+        </div>
+      </div>
+    );
+  }
 
   if (!clientId) {
     return (
-      <div className="flex min-h-screen bg-gray-50">
+      <div className="flex min-h-screen bg-[var(--app-bg)]">
         <Sidebar
                     collapsed={sidebarCollapsed}
                     onToggle={() => setSidebarCollapsed((prev) => !prev)}
                   />
           
                   <main
-                    className={`flex-1 p-6 transition-all duration-300 ${
-                      sidebarCollapsed ? "ml-20" : "ml-56"
-                    }`}
+                  className={`flex-1 transition-all duration-300 ml-0 ${
+  sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+}`}
                   >
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
-            <h2 className="text-lg font-black text-gray-900 mb-2">
+                    <div className="p-4 sm:p-6">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+            <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
               No client selected
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-[var(--text-muted)]">
               Select a client from the sidebar to view performance data.
             </p>
+          </div>
           </div>
         </main>
       </div>
@@ -153,24 +161,25 @@ if (status === "loading" || loading) {
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-[var(--app-bg)]">
        <Sidebar
                     collapsed={sidebarCollapsed}
                     onToggle={() => setSidebarCollapsed((prev) => !prev)}
                   />
           
                   <main
-                    className={`flex-1 p-6 transition-all duration-300 ${
-                      sidebarCollapsed ? "ml-20" : "ml-56"
-                    }`}
+                 className={`flex-1 transition-all duration-300 ml-0 ${
+  sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+}`}
                   >
-        <div className="mb-6 flex items-start justify-between">
+                    <div className="p-4 sm:p-6">
+        <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h1 className="text-lg font-black text-gray-900">
+            <h1 className="text-lg font-black text-[var(--text-main)]">
               Dashboard /{" "}
-              <span className="text-gray-400 font-normal">Performance</span>
+              <span className="text-[var(--text-muted)] font-normal">Performance</span>
             </h1>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               Track your page performance over time
             </p>
           </div>
@@ -178,48 +187,45 @@ if (status === "loading" || loading) {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPlatform("facebook")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
-                platform === "facebook"
-                  ? "bg-gray-900 text-white"
-                  : "border border-gray-200 text-gray-600"
-              }`}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+  platform === "facebook"
+    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+}`}
             >
               Facebook
             </button>
 
             <button
               onClick={() => setPlatform("instagram")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
-                platform === "instagram"
-                  ? "bg-gray-900 text-white"
-                  : "border border-gray-200 text-gray-600"
-              }`}
+             className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+  platform === "instagram"
+    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+}`}
             >
               Instagram
             </button>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3 mb-6 flex items-center gap-4">
-          <p className="text-xs font-semibold text-gray-500">Date Range:</p>
-
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
+<p className="text-xs font-semibold text-[var(--text-main)]">Date Range:</p>
           <div className="flex items-center gap-2">
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
+             className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
             />
-            <span className="text-xs text-gray-400">to</span>
-            <input
+<span className="text-xs text-[var(--text-muted)]">to</span>            <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
-            />
+className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"            />
           </div>
 
-          <div className="flex gap-2 ml-auto">
+          <div className="flex flex-wrap gap-2 lg:ml-auto">
             <button
               onClick={() => {
                 const end = new Date();
@@ -228,8 +234,7 @@ if (status === "loading" || loading) {
                 setStartDate(start.toISOString().split("T")[0]);
                 setEndDate(end.toISOString().split("T")[0]);
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
-            >
+className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition"            >
               Last 7 days
             </button>
 
@@ -241,8 +246,7 @@ if (status === "loading" || loading) {
                 setStartDate(start.toISOString().split("T")[0]);
                 setEndDate(end.toISOString().split("T")[0]);
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
-            >
+className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition"            >
               Last 30 days
             </button>
 
@@ -253,52 +257,52 @@ if (status === "loading" || loading) {
                 setStartDate(start.toISOString().split("T")[0]);
                 setEndDate(end.toISOString().split("T")[0]);
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500 text-white"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white"
             >
               This month
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
               Total {metricConfig.engagementLabel}
             </p>
-            <p className="text-2xl font-black text-gray-900">
+            <p className="text-2xl font-black text-[var(--text-main)]">
               {totalEngagements.toLocaleString()}
             </p>
-            <p className="text-xs text-gray-400 mt-1">This period</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">This period</p>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
               Total {metricConfig.viewsLabel}
             </p>
-            <p className="text-2xl font-black text-gray-900">
+            <p className="text-2xl font-black text-[var(--text-main)]">
               {totalViews.toLocaleString()}
             </p>
-            <p className="text-xs text-gray-400 mt-1">This period</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">This period</p>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
               {metricConfig.followsLabel}
             </p>
-            <p className="text-2xl font-black text-gray-900">
+            <p className="text-2xl font-black text-[var(--text-main)]">
               {Number(totalFollows || 0).toLocaleString()}
             </p>
-            <p className="text-xs text-gray-400 mt-1">This period</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">This period</p>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
               Avg Daily {metricConfig.engagementLabel}
             </p>
-            <p className="text-2xl font-black text-gray-900">
+            <p className="text-2xl font-black text-[var(--text-main)]">
               {avgEngagements.toLocaleString()}
             </p>
-            <p className="text-xs text-gray-400 mt-1">Per day</p>
+            <p className="text-xs text-[var(--text-muted)] mt-1">Per day</p>
           </div>
         </div>
 
@@ -323,11 +327,11 @@ if (status === "loading" || loading) {
           ]}
         />
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
             Daily {metricConfig.engagementLabel}
           </h3>
-          <p className="text-xs text-gray-400 mb-4">
+          <p className="text-xs text-[var(--text-muted)] mb-4">
             Daily performance trend for the selected range
           </p>
 
@@ -347,17 +351,17 @@ if (status === "loading" || loading) {
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-              <p className="text-xs text-gray-400">No data yet</p>
+            <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+              <p className="text-xs text-[var(--text-muted)]">No data yet</p>
             </div>
           )}
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-gray-900 mb-1">
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
             Daily {metricConfig.viewsLabel}
           </h3>
-          <p className="text-xs text-gray-400 mb-4">
+          <p className="text-xs text-[var(--text-muted)] mb-4">
             Daily trend for the selected range
           </p>
 
@@ -380,10 +384,11 @@ if (status === "loading" || loading) {
               </LineChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-              <p className="text-xs text-gray-400">No data yet</p>
+            <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+              <p className="text-xs text-[var(--text-muted)]">No data yet</p>
             </div>
           )}
+        </div>
         </div>
       </main>
     </div>
@@ -393,8 +398,8 @@ export default function PerformancePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-white">
-          <div className="text-sm text-gray-400">Loading performance...</div>
+        <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
+          <div className="text-sm text-[var(--text-muted)]">Loading performance...</div>
         </div>
       }
     >

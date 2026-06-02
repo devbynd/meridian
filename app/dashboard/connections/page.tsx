@@ -90,42 +90,44 @@ if (status === "loading" || loading) {
 }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-[var(--app-bg)]">
       <Sidebar
                   collapsed={sidebarCollapsed}
                   onToggle={() => setSidebarCollapsed((prev) => !prev)}
                 />
         
-                <main
-                  className={`flex-1 p-6 transition-all duration-300 ${
-                    sidebarCollapsed ? "ml-20" : "ml-56"
-                  }`}
-                >
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h1 className="text-lg font-black text-gray-900">
-              Dashboard / <span className="text-gray-400 font-normal">Connections</span>
+<main
+  className={`flex-1 transition-all duration-300 ml-0 ${
+    sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+  }`}
+>
+  <div className="p-4 sm:p-6">
+<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">          <div>
+            <h1 className="text-lg font-black text-[var(--text-main)]">
+              Dashboard / <span className="text-[var(--text-muted)] font-normal">Connections</span>
             </h1>
-            <p className="text-xs text-gray-400 mt-0.5">Manage your Meta asset connections and token health</p>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">Manage your Meta asset connections and token health</p>
           </div>
           
            <a href="/api/meta/connect"
-            className="px-4 py-2 rounded-full bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition">
+            className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition"
+>
             + Connect Facebook Page
           </a>
         </div>
 
      {/* Token Health */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 mb-6">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-sm font-black text-gray-900">Token Health</h3>
+      <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
+
+  <h3 className="text-sm font-black text-[var(--text-main)]">Token Health</h3>
             <button
               onClick={() => setShowTokenForm(!showTokenForm)}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-600 hover:bg-gray-50"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
             >
               Update Token
             </button>
-          </div>
+            </div>
 
           {tokenMessage && (
             <div className={`rounded-lg px-4 py-2 mb-4 ${
@@ -133,30 +135,30 @@ if (status === "loading" || loading) {
                 ? "bg-green-50 border border-green-100"
                 : "bg-red-50 border border-red-100"
             }`}>
-              <p className={`text-xs ${tokenMessage.includes("success") ? "text-green-600" : "text-red-600"}`}>
+              <p className={`text-xs ${tokenMessage.includes("success") ? "text-green-600" : "text-[var(--primary)]"}`}>
                 {tokenMessage}
               </p>
             </div>
           )}
 
           {showTokenForm && (
-            <div className="mb-4 p-4 bg-gray-50 rounded-lg">
-              <p className="text-xs text-gray-500 mb-2">
+            <div className="mb-4 p-4 bg-[var(--app-bg)] rounded-lg">
+              <p className="text-xs text-[var(--text-muted)] mb-2">
                 Get a fresh Page Token from Graph API Explorer:
-                <code className="bg-gray-200 px-1 rounded ml-1">/384749345696454?fields=access_token</code>
+                <code className="bg-[var(--border-soft)] px-1 rounded ml-1">/384749345696454?fields=access_token</code>
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   type="text"
                   value={pageToken}
                   onChange={(e) => setPageToken(e.target.value)}
                   placeholder="Paste Page Access Token here"
-                  className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
+                  className="flex-1 border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                 />
                 <button
                   onClick={handleStoreToken}
                   disabled={savingToken}
-                  className="px-4 py-2 rounded-lg bg-red-500 text-white text-xs font-semibold hover:bg-red-600 disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-50"
                 >
                   {savingToken ? "Saving..." : "Save"}
                 </button>
@@ -165,31 +167,31 @@ if (status === "loading" || loading) {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+            <div className="flex items-center gap-3 p-3 bg-[var(--app-bg)] rounded-lg">
               <div className={`w-2 h-2 rounded-full ${tokenStatus?.hasToken && !tokenStatus?.isExpired ? "bg-green-400" : "bg-red-400"}`}></div>
               <div>
-                <p className="text-xs font-semibold text-gray-700">Status</p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs font-semibold text-[var(--text-main)]">Status</p>
+                <p className="text-xs text-[var(--text-muted)]">
                   {tokenStatus?.hasToken && !tokenStatus?.isExpired ? "Active" : "Expired or missing"}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+            <div className="flex items-center gap-3 p-3 bg-[var(--app-bg)] rounded-lg">
               <div className="w-2 h-2 rounded-full bg-blue-400"></div>
               <div>
-                <p className="text-xs font-semibold text-gray-700">Expires At</p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs font-semibold text-[var(--text-main)]">Expires At</p>
+                <p className="text-xs text-[var(--text-muted)]">
                   {tokenStatus?.expiresAt
                     ? new Date(tokenStatus.expiresAt).toLocaleDateString()
                     : "No expiry set"}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+            <div className="flex items-center gap-3 p-3 bg-[var(--app-bg)] rounded-lg">
               <div className="w-2 h-2 rounded-full bg-purple-400"></div>
               <div>
-                <p className="text-xs font-semibold text-gray-700">Last Refreshed</p>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs font-semibold text-[var(--text-main)]">Last Refreshed</p>
+                <p className="text-xs text-[var(--text-muted)]">
                   {tokenStatus?.lastRefreshed
                     ? new Date(tokenStatus.lastRefreshed).toLocaleDateString()
                     : "Never"}
@@ -199,50 +201,52 @@ if (status === "loading" || loading) {
           </div>
 
           <div className="mt-3">
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-[var(--text-muted)]">
               🔄 Token auto-refreshes when expiring within 7 days. Manual update only needed if auto-refresh fails.
             </p>
           </div>
         </div>
 
         {/* Connected Assets */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="px-5 py-4 border-b border-gray-100 flex justify-between items-center">
-            <h3 className="text-sm font-black text-gray-900">Connected Assets</h3>
-            <span className="text-xs text-gray-400">{connections.length} assets</span>
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
+          <div className="px-5 py-4 border-b border-[var(--border-soft)] flex justify-between items-center">
+            <h3 className="text-sm font-black text-[var(--text-main)]">Connected Assets</h3>
+            <span className="text-xs text-[var(--text-muted)]">{connections.length} assets</span>
           </div>
           {connections.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <p className="text-gray-400 text-sm mb-4">No connected assets yet.</p>
+              <p className="text-[var(--text-muted)] text-sm mb-4">No connected assets yet.</p>
               
                 <a href="/api/meta/connect"
-                className="px-4 py-2 rounded-full bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition"
+                className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition"
+
               >
                 + Connect Facebook Page
               </a>
             </div>
           ) : (
-            <table className="w-full">
+            <div className="overflow-x-auto">
+  <table className="min-w-[900px] w-full">
               <thead>
-                <tr className="border-b border-gray-100">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Asset</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Platform</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Connected</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase">Action</th>
+                <tr className="border-b border-[var(--border-soft)]">
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Asset</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Platform</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Status</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Connected</th>
+                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {connections.map((conn) => (
-                  <tr key={conn.id} className="border-b border-gray-50 last:border-0">
-                    <td className="px-5 py-3 text-sm font-medium text-gray-900">{conn.assetName}</td>
-                    <td className="px-5 py-3 text-sm text-gray-500 capitalize">{conn.platform}</td>
+                  <tr key={conn.id} className="border-b border-[var(--border-soft)] bg-[var(--card-bg)] last:border-0">
+                    <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">{conn.assetName}</td>
+                    <td className="px-5 py-3 text-sm text-[var(--text-muted)] capitalize">{conn.platform}</td>
                     <td className="px-5 py-3">
-                      <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-600">
-                        Connected
-                      </span>
+                 <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-500/10 text-green-400">
+  Connected
+</span>
                     </td>
-                    <td className="px-5 py-3 text-xs text-gray-400">
+                    <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
                       {new Date(conn.createdAt).toLocaleDateString("en-US", {
                         year: "numeric",
                         month: "long",
@@ -250,7 +254,7 @@ if (status === "loading" || loading) {
                       })}
                     </td>
                     <td className="px-5 py-3">
-                      <a href="/api/meta/connect" className="text-xs text-red-500 hover:underline font-medium">
+                      <a href="/api/meta/connect" className="text-xs text-[var(--primary)] hover:underline font-medium">
                         Reconnect
                       </a>
                     </td>
@@ -258,7 +262,9 @@ if (status === "loading" || loading) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
+        </div>
         </div>
       </main>
     </div>

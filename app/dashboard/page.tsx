@@ -32,7 +32,6 @@ function DashboardPageContent() {
 
 
   const clientId = searchParams.get("clientId");
-
   const [pageData, setPageData] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -155,25 +154,26 @@ function DashboardPageContent() {
 
   if (status === "authenticated" && !clientId) {
     return (
-      <div className="flex min-h-screen bg-gray-50">
-        <Sidebar
-          collapsed={sidebarCollapsed}
-          onToggle={() => setSidebarCollapsed((prev) => !prev)}
-        />
+      <div className="flex min-h-screen bg-[var(--app-bg)]">
+  <Sidebar
+    collapsed={sidebarCollapsed}
+    onToggle={() => setSidebarCollapsed((prev) => !prev)}
+  />
 
-    <main
-  className={`flex-1 transition-all duration-300 ${
-    sidebarCollapsed ? "ml-20" : "ml-56"
+
+<main
+  className={`flex-1 transition-all duration-300 ml-0 ${
+    sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
   }`}
 >
 
-  <div className="p-6">
-    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
-      <h2 className="text-lg font-black text-gray-900 mb-2">
+<div className="p-4 sm:p-6">    
+  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+      <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
         No client selected
       </h2>
 
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-[var(--text-muted)]">
         Select a client from the sidebar to view their dashboard.
       </p>
     </div>
@@ -408,23 +408,23 @@ if (status === "loading" || loading) {
   pdf.save(`BYND-${pageData?.name || "Report"}-${platform}.pdf`);
 };
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-[var(--app-bg)]">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-      <main
-        className={`flex-1 transition-all duration-300 ${
-          sidebarCollapsed ? "ml-20" : "ml-56"
-        }`}
-      >
-          <div className="p-6">
-        <div className="flex justify-between items-center mb-6">
+    <main
+  className={`flex-1 transition-all duration-300 ml-0 ${
+    sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+  }`}
+>
+<div className="p-4 sm:p-6">        
+  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between mb-6">
           <div>
-            <h1 className="text-lg font-black text-gray-900">
+            <h1 className="text-lg font-black text-[var(--text-main)]">
               Dashboard /{" "}
-              <span className="text-gray-400 font-normal">
+              <span className="text-[var(--text-muted)] font-normal">
                 {pageData?.name || "Client"}
               </span>
             </h1>
@@ -433,58 +433,61 @@ if (status === "loading" || loading) {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setPlatform("facebook")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
-                platform === "facebook"
-                  ? "bg-gray-900 text-white"
-                  : "border border-gray-200 text-gray-600"
-              }`}
+          className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+  platform === "facebook"
+    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+}`}
             >
               Facebook
             </button>
 
             <button
               onClick={() => setPlatform("instagram")}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold ${
-                platform === "instagram"
-                  ? "bg-gray-900 text-white"
-                  : "border border-gray-200 text-gray-600"
-              }`}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+  platform === "instagram"
+    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+}`}
             >
               Instagram
             </button>
 
 
-            <button
-              onClick={handleSync}
-              disabled={syncing}
-              className="px-4 py-1.5 rounded-full bg-red-500 text-white text-xs font-semibold disabled:opacity-50"
-            >
-              {syncing ? "Syncing..." : "Sync Now"}
-            </button>
-<button
-  onClick={() => {
-    const params = new URLSearchParams({
-      clientId: clientId || "",
-      platform,
-      start: startDate,
-      end: endDate,
-    });
+    <button
+      onClick={handleSync}
+      disabled={syncing}
+      className="px-4 py-1.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition disabled:opacity-50"
+    >
+      {syncing ? "Syncing..." : "Sync Now"}
+    </button>
 
-    window.open(`/dashboard/report?${params.toString()}`, "_blank");
-  }}
-  className="px-4 py-1.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
->
-  Export Full Report
-</button>
-            <button
-              onClick={handleBackfill}
-              disabled={syncing}
-              className="px-4 py-1.5 rounded-full border border-gray-200 text-xs font-semibold text-gray-600 disabled:opacity-50"
-            >
-              {syncing ? "Loading..." : "Backfill History"}
-            </button>
-          </div>
-        </div>
+    <button
+      onClick={() => {
+        const params = new URLSearchParams({
+          clientId: clientId || "",
+          platform,
+          start: startDate,
+          end: endDate,
+        });
+
+        window.open(`/dashboard/report?${params.toString()}`, "_blank");
+      }}
+      className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
+    >
+      Export Full Report
+    </button>
+
+    <button
+      onClick={handleBackfill}
+      disabled={syncing}
+      className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
+    >
+      {syncing ? "Loading..." : "Backfill History"}
+    </button>
+  
+</div>
+</div>
 
         <div className="bg-green-50 border border-green-100 rounded-lg px-4 py-2.5 mb-6 flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-green-400"></div>
@@ -500,42 +503,45 @@ if (status === "loading" || loading) {
         )}
 
         <div className="mb-6">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-[var(--text-muted)]">
             {isFiltered ? (
               <>
                 Showing performance from{" "}
-                <span className="font-semibold text-gray-900">{startDate}</span>{" "}
+                <span className="font-semibold text-[var(--text-main)]">{startDate}</span>{" "}
                 to{" "}
-                <span className="font-semibold text-gray-900">{endDate}</span>
+                <span className="font-semibold text-[var(--text-main)]">{endDate}</span>
               </>
             ) : (
               <>
                 Showing{" "}
-                <span className="font-semibold text-gray-900">all time</span>{" "}
+                <span className="font-semibold text-[var(--text-main)]">all time</span>{" "}
                 totals
               </>
             )}
           </p>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-5 py-3 mb-6 flex items-center gap-4">
-          <p className="text-xs font-semibold text-gray-500">Date Range:</p>
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
+<p className="text-xs font-semibold text-[var(--text-main)]">Date Range:</p>
+       <div className="flex items-center gap-2">
+  <input
+    type="date"
+    value={startDate}
+    onChange={(e) => setStartDate(e.target.value)}
+    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+  />
 
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
-            />
-            <span className="text-xs text-gray-400">to</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="border border-gray-200 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"
-            />
-          </div>
+  <span className="text-xs text-[var(--text-muted)]">
+    to
+  </span>
+
+  <input
+    type="date"
+    value={endDate}
+    onChange={(e) => setEndDate(e.target.value)}
+    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+  />
+</div>
 
           <div className="flex gap-2 ml-auto">
             <button
@@ -546,7 +552,7 @@ if (status === "loading" || loading) {
                 setStartDate(start.toISOString().split("T")[0]);
                 setEndDate(end.toISOString().split("T")[0]);
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
             >
               Last 7 days
             </button>
@@ -559,7 +565,7 @@ if (status === "loading" || loading) {
                 setStartDate(start.toISOString().split("T")[0]);
                 setEndDate(end.toISOString().split("T")[0]);
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
             >
               Last 30 days
             </button>
@@ -571,7 +577,7 @@ if (status === "loading" || loading) {
                 setStartDate(start.toISOString().split("T")[0]);
                 setEndDate(end.toISOString().split("T")[0]);
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-gray-500 hover:bg-gray-50"
+              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
             >
               This month
             </button>
@@ -583,8 +589,8 @@ if (status === "loading" || loading) {
               }}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
                 !startDate && !endDate
-                  ? "bg-red-500 text-white border-red-500"
-                  : "border-gray-200 text-gray-500 hover:bg-gray-50"
+                  ? "bg-[var(--primary)] text-white border-red-500"
+                  : "border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
               }`}
             >
               All time
@@ -595,45 +601,45 @@ if (status === "loading" || loading) {
 <div ref={reportRef}>
 
         {pageData && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
                 Page Name
               </p>
-              <p className="text-xl font-black text-gray-900">{pageData.name}</p>
+              <p className="text-xl font-black text-[var(--text-main)]">{pageData.name}</p>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
                 Followers
               </p>
-              <p className="text-xl font-black text-gray-900">
+              <p className="text-xl font-black text-[var(--text-main)]">
                 {(
                   isFiltered
                     ? followerPeriodTotal
                     : pageData.followers_count || 0
                 ).toLocaleString()}
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 {isFiltered ? "Gained in selected date range" : "Current total"}
               </p>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
                 Total Posts
               </p>
-              <p className="text-xl font-black text-gray-900">
+              <p className="text-xl font-black text-[var(--text-main)]">
                 {Number(filteredPostsCount || 0).toLocaleString()}
               </p>
-              <p className="text-xs text-gray-400 mt-1">{postsCardLabel}</p>
+              <p className="text-xs text-[var(--text-muted)] mt-1">{postsCardLabel}</p>
             </div>
 
-            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-1">
+            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
                 {platform === "instagram" ? "Reach" : "Page Views"}
               </p>
-              <p className="text-xl font-black text-gray-900">
+              <p className="text-xl font-black text-[var(--text-main)]">
                 {(
                   platform === "instagram"
                     ? isFiltered
@@ -645,7 +651,7 @@ if (status === "loading" || loading) {
                     : viewsPeriodTotal
                 ).toLocaleString()}
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 Within selected date range
               </p>
             </div>
@@ -674,13 +680,13 @@ if (status === "loading" || loading) {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
               {platform === "instagram"
                 ? "Engagement & Reach"
                 : "Engagement & Page Views"}
             </h3>
-            <p className="text-xs text-gray-400 mb-4">
+            <p className="text-xs text-[var(--text-muted)] mb-4">
               Daily trends within selected date range
             </p>
 
@@ -720,19 +726,19 @@ if (status === "loading" || loading) {
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-400">
+              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+                <p className="text-xs text-[var(--text-muted)]">
                   No data yet. Click Sync Now.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="text-sm font-black text-gray-900 mb-1">
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
               {platform === "instagram" ? "Followers Growth" : "Follower Count"}
             </h3>
-            <p className="text-xs text-gray-400 mb-4">
+            <p className="text-xs text-[var(--text-muted)] mb-4">
               {platform === "instagram"
                 ? "Total followers over time within selected date range"
                 : "Daily new followers within selected date range"}
@@ -757,8 +763,8 @@ if (status === "loading" || loading) {
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-48 flex items-center justify-center bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-400">
+              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+                <p className="text-xs text-[var(--text-muted)]">
                   {platform === "instagram"
                     ? "Instagram follower growth is only available for the last 30 days."
                     : "No follower snapshot data yet"}
@@ -769,8 +775,8 @@ if (status === "loading" || loading) {
         </div>
   </div>
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <h3 className="text-sm font-black text-gray-900 mb-4">Recent Posts</h3>
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+          <h3 className="text-sm font-black text-[var(--text-main)] mb-4">Recent Posts</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {posts.slice(0, 9).map((post) => (
               <FacebookPostCard
@@ -801,7 +807,7 @@ export default function DashboardPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-white">
-          <div className="text-sm text-gray-400">Loading dashboard...</div>
+          <div className="text-sm text-[var(--text-muted)]">Loading dashboard...</div>
         </div>
       }
     >

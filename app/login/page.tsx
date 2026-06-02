@@ -32,31 +32,50 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex" style={{ backgroundColor: "#f5f5f5" }}>
       {/* Left Panel */}
-      <div className="hidden md:flex w-1/2 flex-col justify-between p-12" style={{ backgroundColor: "#1a0a2e" }}>
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded bg-red-500 flex items-center justify-center">
-            <span className="text-white text-sm font-black">BY</span>
-          </div>
-          <span className="font-black text-white text-lg">BYND Digital</span>
-        </div>
+      <div
+        className="hidden md:flex w-1/2 flex-col justify-between p-12"
+        style={{ backgroundColor: "#1a0a2e" }}
+      >
         <div>
-          <h1 className="text-4xl font-black text-white leading-tight mb-4">
-            Beyond data.<br />
-            <span style={{ color: "#EF4444" }}>Beyond limits.</span>
+          <h1 className="text-2xl font-black tracking-[0.08em] leading-none">
+            <span className="text-white">MERIDI</span>
+            <span style={{ color: "#EF4444" }}>AN</span>
           </h1>
+
+          <div className="mt-2 flex items-center gap-1.5">
+            <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
+            <p className="text-xs text-white/50">Analytics Platform</p>
+          </div>
+        </div>
+
+        <div>
+          <h2 className="text-4xl font-black text-white leading-tight mb-4">
+            Beyond data.
+            <br />
+            <span style={{ color: "#EF4444" }}>Beyond limits.</span>
+          </h2>
+
           <p className="text-sm opacity-60 text-white">
-            Internal analytics platform for BYND Digital. Track Facebook and Instagram performance across all clients in one place.
+            Unified analytics platform for tracking social performance,
+            audience growth, and client insights in one place.
           </p>
         </div>
-        <p className="text-xs opacity-30 text-white">© 2026 BYND Digital. All rights reserved.</p>
+
+        <p className="text-xs opacity-30 text-white">
+          © 2026 BYND Digital. All rights reserved.
+        </p>
       </div>
 
       {/* Right Panel */}
       <div className="w-full md:w-1/2 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="mb-8">
-            <h2 className="text-2xl font-black text-gray-900 mb-1">Welcome back</h2>
-            <p className="text-sm text-gray-400">Sign in to your BYND account</p>
+            <h2 className="text-2xl font-black text-gray-900 mb-1">
+              Welcome back
+            </h2>
+            <p className="text-sm text-gray-400">
+              Sign in to your Meridian account
+            </p>
           </div>
 
           {error && (
@@ -73,8 +92,8 @@ export default function LoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              placeholder="you@bynddigital.co"
+              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              placeholder="you@company.com"
             />
           </div>
 
@@ -87,7 +106,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
               placeholder="••••••••"
             />
           </div>
