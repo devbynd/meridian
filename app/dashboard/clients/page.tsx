@@ -139,6 +139,44 @@ const handleSaveEdit = async () => {
     fetchClients();
   };
 
+  const handleRemoveAsset = async (assetId: string) => {
+  if (!editingClient) return;
+
+  const confirmed = confirm(
+    "Remove this asset from this client? This will stop showing its data in the dashboard."
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch(
+      `/api/clients/${editingClient.id}/assets/${assetId}`,
+      {
+        method: "DELETE",
+      }
+    );
+
+    if (!res.ok) {
+      const data = await res.json();
+      setError(data.error || "Failed to remove asset");
+      return;
+    }
+
+    const updatedAssets = editingClient.assets.filter(
+      (asset: any) => asset.id !== assetId
+    );
+
+    setEditingClient({
+      ...editingClient,
+      assets: updatedAssets,
+    });
+
+    fetchClients();
+  } catch {
+    setError("Failed to remove asset");
+  }
+};
+
  if (status === "loading" || loading) {
   return <ClientsSkeleton />;
 }
@@ -460,7 +498,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
         </div>
         {editingClient && (
   <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-    <div className="bg-[var(--card-bg)] rounded-2xl shadow-xl w-full max-w-md p-6">
+    <div className="bg-[var(--card-bg)] rounded-2xl shadow-xl w-full max-w-2xl p-6">
       <h2 className="text-xl font-bold text-[var(--text-main)] mb-1">
         Edit Client
       </h2>
@@ -480,6 +518,63 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
           onChange={(e) => setEditClientName(e.target.value)}
 className="w-full border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"        />
       </div>
+
+      <div className="mb-5">
+  <div className="flex items-center justify-between mb-3">
+    <div>
+      <h3 className="text-sm font-black text-[var(--text-main)]">
+        Connected Assets
+      </h3>
+      <p className="text-xs text-[var(--text-muted)]">
+        Manage the Facebook and Instagram assets connected to this client.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      onClick={() => {
+        window.location.href = `/api/meta/connect?clientId=${editingClient.id}`;
+      }}
+      className="px-3 py-1.5 rounded-full bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary-hover)] transition"
+    >
+      + Add Asset
+    </button>
+  </div>
+
+  {editingClient.assets?.length > 0 ? (
+    <div className="space-y-2">
+      {editingClient.assets.map((asset: any) => (
+        <div
+          key={asset.id}
+          className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] px-4 py-3"
+        >
+          <div>
+            <p className="text-sm font-semibold text-[var(--text-main)]">
+              {asset.assetName}
+            </p>
+            <p className="text-xs text-[var(--text-muted)] capitalize">
+              {asset.platform}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleRemoveAsset(asset.id)}
+            className="text-xs font-semibold text-[var(--primary)] hover:underline"
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] px-4 py-4 text-center">
+      <p className="text-xs text-[var(--text-muted)]">
+        No assets connected yet.
+      </p>
+    </div>
+  )}
+</div>
 
       <div className="flex justify-end gap-3">
         <button
