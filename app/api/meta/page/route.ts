@@ -47,6 +47,18 @@ export async function GET(request: Request) {
       );
     }
 
+    const connectedAssets = await prisma.clientAsset.findMany({
+  where: {
+    clientId,
+  },
+  select: {
+    platform: true,
+  },
+});
+
+const availablePlatforms = Array.from(
+  new Set(connectedAssets.map((asset) => asset.platform))
+);
     const asset = await prisma.clientAsset.findFirst({
       where: {
         clientId,
@@ -59,6 +71,7 @@ export async function GET(request: Request) {
         {
           page: null,
           posts: [],
+          availablePlatforms,
           error: `No ${platform} asset connected for this client`,
         },
         { status: 404 }
@@ -78,6 +91,7 @@ export async function GET(request: Request) {
         {
           page: null,
           posts: [],
+          availablePlatforms,
           error: `No stored token found for this ${platform} asset. Please reconnect Facebook.`,
         },
         { status: 400 }
@@ -91,6 +105,7 @@ export async function GET(request: Request) {
       return Response.json({
         page: page?.error ? null : page,
         posts: Array.isArray(postsData?.data) ? postsData.data : [],
+        availablePlatforms,
         error: page?.error?.message || postsData?.error?.message || null,
       });
     }

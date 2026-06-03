@@ -15,8 +15,9 @@ function SelectPageContent() {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [pages, setPages] = useState<any[]>([]);
-  const [clientId, setClientId] = useState("");
+const [assets, setAssets] = useState<any[]>([]);
+const [selectedAssets, setSelectedAssets] = useState<string[]>([]);  
+const [clientId, setClientId] = useState("");
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -34,7 +35,7 @@ function SelectPageContent() {
           if (data.error) {
             setError(data.error);
           } else {
-            setPages(data.pages || []);
+            setAssets(data.assets || []);
             setClientId(data.clientId || "");
           }
           setLoading(false);
@@ -46,34 +47,46 @@ function SelectPageContent() {
     }
   }, [status, pendingId]);
 
-  const handleConnect = async (pageId: string) => {
-    if (!pendingId) return;
+  const toggleAsset = (assetId: string) => {
+  setSelectedAssets((prev) =>
+    prev.includes(assetId)
+      ? prev.filter((id) => id !== assetId)
+      : [...prev, assetId]
+  );
+};
 
-    setSubmitting(pageId);
-    setError("");
+const handleConnect = async () => {
+  if (!pendingId) return;
 
-    try {
-      const res = await fetch("/api/meta/confirm-page", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pendingId, pageId }),
-      });
+  if (selectedAssets.length === 0) {
+    setError("Please select at least one asset");
+    return;
+  }
 
-      const data = await res.json();
+  setSubmitting("selected");
+  setError("");
 
-      if (data.error) {
-        setError(data.error);
-        setSubmitting(null);
-        return;
-      }
+  try {
+    const res = await fetch("/api/meta/confirm-page", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pendingId, selectedAssets }),
+    });
 
-      router.push(`/dashboard/clients?connected=facebook&clientId=${clientId}`);
-    } catch {
-      setError("Failed to connect selected page");
+    const data = await res.json();
+
+    if (data.error) {
+      setError(data.error);
       setSubmitting(null);
+      return;
     }
-  };
 
+    router.push(`/dashboard/clients?connected=facebook&clientId=${clientId}`);
+  } catch {
+    setError("Failed to connect selected assets");
+    setSubmitting(null);
+  }
+};
   if (status === "loading" || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
@@ -96,11 +109,10 @@ function SelectPageContent() {
       >
         <div className="mb-6">
           <h1 className="text-lg font-black text-gray-900">
-            Select Facebook Page
+            Select Assets
           </h1>
           <p className="text-xs text-gray-400 mt-0.5">
-            Choose which Facebook Page to connect to this client
-          </p>
+Choose which Facebook and Instagram assets to connect to this client          </p>
         </div>
 
         {error && (
@@ -110,33 +122,70 @@ function SelectPageContent() {
         )}
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
-          {pages.length === 0 ? (
-            <div className="px-5 py-12 text-center">
-              <p className="text-gray-400 text-sm">No pages available.</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-100">
-              {pages.map((page) => (
-                <div
-                  key={page.id}
-                  className="px-5 py-4 flex items-center justify-between"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900">{page.name}</p>
-                    <p className="text-xs text-gray-400">{page.id}</p>
-                  </div>
+          {assets.length === 0 ? (
+  <div className="px-5 py-12 text-center">
+    <p className="text-gray-400 text-sm">No assets available.</p>
+  </div>
+) : (
+  <div>
+    <div className="divide-y divide-gray-100">
+      {assets.map((asset) => {
+        const isSelected = selectedAssets.includes(asset.id);
 
-                  <button
-                    onClick={() => handleConnect(page.id)}
-                    disabled={submitting === page.id}
-                    className="px-4 py-2 rounded-lg bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition disabled:opacity-50"
-                  >
-                    {submitting === page.id ? "Connecting..." : "Use this Page"}
-                  </button>
-                </div>
-              ))}
+        return (
+          <button
+            key={asset.id}
+            type="button"
+            onClick={() => toggleAsset(asset.id)}
+            className={`w-full px-5 py-4 flex items-center justify-between text-left transition ${
+              isSelected ? "bg-red-50" : "hover:bg-gray-50"
+            }`}
+          >
+            <div>
+              <p className="text-sm font-semibold text-gray-900">
+                {asset.assetName}
+              </p>
+
+              <p className="text-xs text-gray-400">
+                {asset.platform === "facebook"
+                  ? "Facebook Page"
+                  : "Instagram Account"}{" "}
+                • Connected through {asset.pageName}
+              </p>
             </div>
-          )}
+
+            <div
+              className={`w-5 h-5 rounded border flex items-center justify-center ${
+                isSelected
+                  ? "bg-red-500 border-red-500"
+                  : "border-gray-300"
+              }`}
+            >
+              {isSelected && (
+                <span className="text-white text-xs font-bold">✓</span>
+              )}
+            </div>
+          </button>
+        );
+      })}
+    </div>
+
+    <div className="px-5 py-4 border-t border-gray-100 flex justify-end">
+      <button
+        onClick={handleConnect}
+        disabled={submitting === "selected"}
+        className="px-4 py-2 rounded-lg bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition disabled:opacity-50"
+      >
+        {submitting === "selected"
+          ? "Connecting..."
+          : `Connect ${selectedAssets.length} Selected Asset${
+              selectedAssets.length === 1 ? "" : "s"
+            }`}
+      </button>
+    </div>
+  </div>
+)}
+          
         </div>
       </main>
     </div>

@@ -32,7 +32,7 @@ function PerformancePageContent() {
 
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<Platform>("facebook");
-
+const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
   const [startDate, setStartDate] = useState(
     new Date(new Date().getFullYear(), new Date().getMonth(), 1)
       .toISOString()
@@ -50,28 +50,46 @@ function PerformancePageContent() {
     }
   }, [status, clientId]);
 
-  useEffect(() => {
-    if (status !== "authenticated" || !clientId) return;
+useEffect(() => {
+  if (status !== "authenticated" || !clientId) return;
 
-    setLoading(true);
+  setLoading(true);
+
+  Promise.all([
+    fetch(
+      `/api/meta/page?clientId=${clientId}&platform=${platform}`
+    ).then((res) => res.json()),
 
     fetch(
       `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        const sorted = [...(data.metrics || [])].sort(
-          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-        );
+    ).then((res) => res.json()),
+  ])
+    .then(([pageRes, metricsData]) => {
+      setAvailablePlatforms((prev) =>
+        pageRes?.availablePlatforms?.length ? pageRes.availablePlatforms : prev
+      );
 
-        setChartData(sorted);
-        setLoading(false);
-      })
-      .catch(() => {
-        setChartData([]);
-        setLoading(false);
-      });
-  }, [status, clientId, platform, startDate, endDate]);
+      const sorted = [...(metricsData.metrics || [])].sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
+
+      setChartData(sorted);
+      setLoading(false);
+    })
+    .catch(() => {
+      setChartData([]);
+      setLoading(false);
+    });
+}, [status, clientId, platform, startDate, endDate]);
+
+useEffect(() => {
+  if (
+    availablePlatforms.length > 0 &&
+    !availablePlatforms.includes(platform)
+  ) {
+    setPlatform(availablePlatforms[0]);
+  }
+}, [availablePlatforms, platform]);
 
   const metricConfig = useMemo(() => {
     if (platform === "instagram") {
@@ -184,30 +202,36 @@ function PerformancePageContent() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setPlatform("facebook")}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-  platform === "facebook"
-    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-}`}
-            >
-              Facebook
-            </button>
+     <div className="flex items-center gap-2">
+  {(availablePlatforms.length === 0 ||
+    availablePlatforms.includes("facebook")) && (
+    <button
+      onClick={() => setPlatform("facebook")}
+      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+        platform === "facebook"
+          ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+          : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+      }`}
+    >
+      Facebook
+    </button>
+  )}
 
-            <button
-              onClick={() => setPlatform("instagram")}
-             className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-  platform === "instagram"
-    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-}`}
-            >
-              Instagram
-            </button>
-          </div>
-        </div>
+  {(availablePlatforms.length === 0 ||
+    availablePlatforms.includes("instagram")) && (
+    <button
+      onClick={() => setPlatform("instagram")}
+      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+        platform === "instagram"
+          ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+          : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+      }`}
+    >
+      Instagram
+    </button>
+  )}
+</div>
+</div>
 
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
 <p className="text-xs font-semibold text-[var(--text-main)]">Date Range:</p>

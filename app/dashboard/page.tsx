@@ -38,11 +38,16 @@ function DashboardPageContent() {
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [chartData, setChartData] = useState<any[]>([]);
+  const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
+
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [selectedPost, setSelectedPost] = useState<any>(null);
   const [platform, setPlatform] = useState<Platform>("facebook");
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
+  
+ 
+  
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
@@ -66,6 +71,15 @@ function DashboardPageContent() {
       setLoading(false);
     }
   }, [status, clientId]);
+
+  useEffect(() => {
+  if (
+    availablePlatforms.length > 0 &&
+    !availablePlatforms.includes(platform)
+  ) {
+    setPlatform(availablePlatforms[0] as "facebook" | "instagram");
+  }
+}, [availablePlatforms, platform]);
 
   useEffect(() => {
     if (status !== "authenticated" || !clientId) return;
@@ -105,7 +119,9 @@ function DashboardPageContent() {
 
         setPageData(pageRes?.page || null);
         setPosts(Array.isArray(pageRes?.posts) ? pageRes.posts : []);
-        setChartData(metricsRes?.metrics || []);
+setAvailablePlatforms((prev) =>
+  pageRes?.availablePlatforms?.length ? pageRes.availablePlatforms : prev
+);        setChartData(metricsRes?.metrics || []);
         setInstagramPeriodTotals(igTotalsRes || null);
         setLoading(false);
       })
@@ -430,28 +446,33 @@ if (status === "loading" || loading) {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setPlatform("facebook")}
-          className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-  platform === "facebook"
-    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-}`}
-            >
-              Facebook
-            </button>
+        <div className="flex items-center gap-3">
 
-            <button
-              onClick={() => setPlatform("instagram")}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-  platform === "instagram"
-    ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-    : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-}`}
-            >
-              Instagram
-            </button>
+  {(availablePlatforms.length === 0 || availablePlatforms.includes("facebook")) && (
+    <button
+      onClick={() => setPlatform("facebook")}
+      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+        platform === "facebook"
+          ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+          : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+      }`}
+    >
+      Facebook
+    </button>
+  )}
+
+  {(availablePlatforms.length === 0 || availablePlatforms.includes("instagram")) && (
+    <button
+      onClick={() => setPlatform("instagram")}
+      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+        platform === "instagram"
+          ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+          : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+      }`}
+    >
+      Instagram
+    </button>
+  )}
 
 
     <button
