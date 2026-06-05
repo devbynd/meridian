@@ -69,7 +69,8 @@ export default function SyncLogsPage() {
             </div>
           ) : (
 <div className="overflow-x-auto">
-  <table className="min-w-[1100px] w-full">              <thead>
+  <table className="min-w-[1100px] w-full">              
+    <thead>
                 <tr className="border-b border-[var(--border-soft)]">
                   <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                     Client

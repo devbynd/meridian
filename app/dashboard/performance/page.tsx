@@ -1,5 +1,5 @@
 "use client";
-
+import PerformanceSkeleton from "@/components/skeletons/PerformanceSkeleton";
 import Sidebar from "@/components/sidebar";
 import InsightsSummary from "@/components/insights-summary";
 import { useSession } from "next-auth/react";
@@ -39,6 +39,17 @@ const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
       .split("T")[0]
   );
   const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
+
+  const [datePreset, setDatePreset] = useState<
+  "last7" | "last30" | "thisMonth" | "allTime" | "custom"
+>("thisMonth");
+
+const presetButtonClass = (preset: typeof datePreset) =>
+  `px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+    datePreset === preset
+      ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+      : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+  }`;
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -93,20 +104,22 @@ useEffect(() => {
 
   const metricConfig = useMemo(() => {
     if (platform === "instagram") {
-      return {
-        engagementKey: "accounts_engaged",
-        viewsKey: "reach",
-        followsKey: "follower_count",
-        engagementLabel: "Accounts Engaged",
-        viewsLabel: "Reach",
-        followsLabel: "Follower Growth",
-      };
+    return {
+  engagementKey: "accounts_engaged",
+  viewsKey: "reach",
+  reachKey: "reach",
+  followsKey: "follower_count",
+  engagementLabel: "Accounts Engaged",
+  viewsLabel: "Reach",
+  followsLabel: "Follower Growth",
+};
     }
 
     return {
       engagementKey: "page_post_engagements",
       viewsKey: "page_views_total",
-      followsKey: "page_follows",
+        reachKey: "page_impressions_unique",
+      followsKey: "followers_count",
       engagementLabel: "Engagements",
       viewsLabel: "Page Views",
       followsLabel: "New Follows",
@@ -123,31 +136,39 @@ useEffect(() => {
     0
   );
 
-  const firstFollows =
-    chartData.length > 0 ? Number(chartData[0]?.[metricConfig.followsKey] || 0) : 0;
+  const totalReach = chartData.reduce(
+  (sum, d) => sum + Number(d[metricConfig.reachKey] || 0),
+  0
+);
 
-  const lastFollows =
-    chartData.length > 0
-      ? Number(chartData[chartData.length - 1]?.[metricConfig.followsKey] || 0)
-      : 0;
+  const followRows = chartData.filter((d) =>
+  d[metricConfig.followsKey] !== undefined &&
+  d[metricConfig.followsKey] !== null
+);
 
-  const totalFollows = Math.max(0, lastFollows - firstFollows);
+const firstFollows =
+  followRows.length > 0
+    ? Number(followRows[0]?.[metricConfig.followsKey] || 0)
+    : 0;
+
+const lastFollows =
+  followRows.length > 0
+    ? Number(followRows[followRows.length - 1]?.[metricConfig.followsKey] || 0)
+    : 0;
+
+const totalFollows =
+  followRows.length > 1
+    ? Math.max(0, lastFollows - firstFollows)
+    : 0;
 
   const avgEngagements =
     chartData.length > 0 ? Math.round(totalEngagements / chartData.length) : 0;
 
-  const engagementRate =
-    totalViews > 0 ? ((totalEngagements / totalViews) * 100).toFixed(1) : "0";
+ const engagementRate =
+  totalReach > 0 ? ((totalEngagements / totalReach) * 100).toFixed(2) : "0";
 
   if (status === "loading" || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
-        <div className="text-center">
-          <div className="text-3xl font-black text-[var(--text-main)] mb-2">BYND</div>
-          <div className="text-[var(--text-muted)] text-sm">Loading...</div>
-        </div>
-      </div>
-    );
+     return <PerformanceSkeleton />;
   }
 
   if (!clientId) {
@@ -239,53 +260,81 @@ useEffect(() => {
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-             className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+onChange={(e) => {
+  setStartDate(e.target.value);
+  setDatePreset("custom");
+}}             className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
             />
 <span className="text-xs text-[var(--text-muted)]">to</span>            <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+onChange={(e) => {
+  setEndDate(e.target.value);
+  setDatePreset("custom");
+}}
 className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"            />
           </div>
 
-          <div className="flex flex-wrap gap-2 lg:ml-auto">
-            <button
-              onClick={() => {
-                const end = new Date();
-                const start = new Date();
-                start.setDate(start.getDate() - 7);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
-              }}
-className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition"            >
-              Last 7 days
-            </button>
+        <div className="flex flex-wrap gap-2 lg:ml-auto">
+  <button
+    onClick={() => {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(start.getDate() - 7);
 
-            <button
-              onClick={() => {
-                const end = new Date();
-                const start = new Date();
-                start.setDate(start.getDate() - 30);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
-              }}
-className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition"            >
-              Last 30 days
-            </button>
+      setStartDate(start.toISOString().split("T")[0]);
+      setEndDate(end.toISOString().split("T")[0]);
+      setDatePreset("last7");
+    }}
+    className={presetButtonClass("last7")}
+  >
+    Last 7 days
+  </button>
 
-            <button
-              onClick={() => {
-                const end = new Date();
-                const start = new Date(end.getFullYear(), end.getMonth(), 1);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white"
-            >
-              This month
-            </button>
-          </div>
+  <button
+    onClick={() => {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(start.getDate() - 30);
+
+      setStartDate(start.toISOString().split("T")[0]);
+      setEndDate(end.toISOString().split("T")[0]);
+      setDatePreset("last30");
+    }}
+    className={presetButtonClass("last30")}
+  >
+    Last 30 days
+  </button>
+
+  <button
+    onClick={() => {
+      const end = new Date();
+      const start = new Date(
+        end.getFullYear(),
+        end.getMonth(),
+        1
+      );
+
+      setStartDate(start.toISOString().split("T")[0]);
+      setEndDate(end.toISOString().split("T")[0]);
+      setDatePreset("thisMonth");
+    }}
+    className={presetButtonClass("thisMonth")}
+  >
+    This month
+  </button>
+
+  <button
+    onClick={() => {
+      setStartDate("2025-01-01");
+      setEndDate(new Date().toISOString().split("T")[0]);
+      setDatePreset("allTime");
+    }}
+    className={presetButtonClass("allTime")}
+  >
+    All Time
+  </button>
+</div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
@@ -346,8 +395,8 @@ className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--b
             {
               label: "Engagement Rate",
               value: `${engagementRate}%`,
-              subtext: `${metricConfig.engagementLabel} divided by ${metricConfig.viewsLabel}`,
-            },
+              subtext: `${metricConfig.engagementLabel} divided by Reach`,            
+},
           ]}
         />
 
@@ -421,11 +470,7 @@ className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--b
 export default function PerformancePage() {
   return (
     <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
-          <div className="text-sm text-[var(--text-muted)]">Loading performance...</div>
-        </div>
-      }
+    fallback={<PerformanceSkeleton />}
     >
       <PerformancePageContent />
     </Suspense>

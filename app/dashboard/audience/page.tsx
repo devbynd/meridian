@@ -60,6 +60,15 @@ function AudiencePageContent() {
   );
   const [endDate, setEndDate] = useState(formatDateLocal(new Date()));
 
+  const [datePreset, setDatePreset] = useState< "last7" | "last30" | "thisMonth" | "allTime" | "custom" >("thisMonth");
+
+const presetButtonClass = (preset: typeof datePreset) =>
+  `px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+    datePreset === preset
+      ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+      : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+  }`;
+
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
@@ -109,7 +118,7 @@ const breakdownData = await breakdownRes.json();
           new Date(String(a.date || "")).getTime() -
           new Date(String(b.date || "")).getTime()
       );
-
+      
       setChartData(sorted);
       setAgeGenderData(breakdownData.ageGenderBreakdown || []);
       setTopCitiesData(breakdownData.topCities || []);
@@ -155,12 +164,12 @@ useEffect(() => {
       };
     }
 
-    return {
-      totalFollowersKey: "followers_count",
-      growthKey: "fan_count",
-      totalFollowersLabel: "Followers",
-      growthLabel: "Fan Growth",
-    };
+ return {
+  totalFollowersKey: "followers_count",
+  growthKey: "followers_count",
+  totalFollowersLabel: "Followers",
+  growthLabel: "Follower Growth",
+};
   }, [platform]);
 
   const latestFollowers =
@@ -176,10 +185,15 @@ useEffect(() => {
       ? Number(chartData[chartData.length - 1]?.[audienceConfig.growthKey] || 0)
       : 0;
 
-  const totalNewFollows = Math.max(0, lastGrowthValue - firstGrowthValue);
+const totalNewFollows =
+  chartData.length > 1
+    ? Math.max(0, lastGrowthValue - firstGrowthValue)
+    : 0;
 
-  const avgDailyGrowth =
-    chartData.length > 0 ? Math.round(totalNewFollows / chartData.length) : 0;
+ 
+    
+const avgDailyGrowth =
+  chartData.length > 1 ? Math.round(totalNewFollows / (chartData.length - 1)) : 0;
 
 const followerGrowthData = Array.isArray(chartData)
   ? chartData.map((d, i) => {
@@ -188,10 +202,9 @@ const followerGrowthData = Array.isArray(chartData)
       const previousValue = prev
         ? Number(prev[audienceConfig.growthKey] || 0)
         : 0;
-
-      const diff = i > 0 ? currentValue - previousValue : 0;
-
-      return {
+const diff = i > 0 ? currentValue - previousValue : 0;
+      
+return {
         ...d,
         daily_growth: diff > 0 ? diff : 0,
       };
@@ -209,8 +222,12 @@ const followerGrowthData = Array.isArray(chartData)
           collapsed={sidebarCollapsed}
           onToggle={() => setSidebarCollapsed((prev) => !prev)}
         />
-<main className="ml-0 lg:ml-56 flex-1 p-4 sm:p-6">          
-  <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+<main
+  className={`flex-1 transition-all duration-300 ml-0 ${
+    sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+  }`}
+>
+  <div className="p-4 sm:p-6">
             <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
               No client selected
             </h2>
@@ -230,17 +247,23 @@ const followerGrowthData = Array.isArray(chartData)
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-<main className="ml-0 lg:ml-56 flex-1 p-4 sm:p-6">        
+<main
+  className={`flex-1 transition-all duration-300 ml-0 ${
+    sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+  }`}
+>
+ <div className="p-4 sm:p-6">
   <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h1 className="text-lg font-black text-[var(--text-main)]">
-              Dashboard / <span className="text-[var(--text-muted)] font-normal">Audience</span>
-            </h1>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Audience growth and follower trends
-            </p>
-          </div>
-<div className="flex items-center gap-2">
+    <div>
+      <h1 className="text-lg font-black text-[var(--text-main)]">
+        Dashboard / <span className="text-[var(--text-muted)] font-normal">Audience</span>
+      </h1>
+      <p className="text-xs text-[var(--text-muted)] mt-0.5">
+        Audience growth and follower trends
+      </p>
+    </div>
+
+    <div className="flex items-center gap-2">
   {(availablePlatforms.length === 0 ||
     availablePlatforms.includes("facebook")) && (
     <button
@@ -278,15 +301,19 @@ const followerGrowthData = Array.isArray(chartData)
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-             className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+onChange={(e) => {
+  setStartDate(e.target.value);
+  setDatePreset("custom");
+}}             className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
             />
             <span className="text-xs text-[var(--text-muted)]">to</span>
             <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"               />
+onChange={(e) => {
+  setEndDate(e.target.value);
+  setDatePreset("custom");
+}}className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"               />
           </div>
 
           <div className="flex gap-2 ml-auto">
@@ -297,8 +324,10 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
                 start.setDate(start.getDate() - 7);
                 setStartDate(formatDateLocal(start));
                 setEndDate(formatDateLocal(end));
+                setDatePreset("last7");
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+              className={presetButtonClass("last7")}
+              
             >
               Last 7 days
             </button>
@@ -310,8 +339,9 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
                 start.setDate(start.getDate() - 30);
                 setStartDate(formatDateLocal(start));
                 setEndDate(formatDateLocal(end));
+                setDatePreset("last30");
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                className={presetButtonClass("last30")}
             >
               Last 30 days
             </button>
@@ -322,11 +352,24 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
                 const start = new Date(end.getFullYear(), end.getMonth(), 1);
                 setStartDate(formatDateLocal(start));
                 setEndDate(formatDateLocal(end));
+                setDatePreset("thisMonth");
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white"
+              className={presetButtonClass("thisMonth")}
             >
               This month
             </button>
+
+            
+         <button
+  onClick={() => {
+    setStartDate("2025-01-01");
+    setEndDate(formatDateLocal(new Date()));
+    setDatePreset("allTime");
+  }}
+  className={presetButtonClass("allTime")}
+>
+  All time
+</button>
           </div>
         </div>
 
@@ -469,10 +512,11 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
               </ResponsiveContainer>
             ) : (
               <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                <p className="text-xs text-[var(--text-muted)]">
-                  {breakdownMessage ||
-                    "No audience breakdown data available yet"}
-                </p>
+               <p className="text-xs text-[var(--text-muted)]">
+  {platform === "facebook"
+  ? "Facebook demographic data is not available through Meta's API for this Page."
+  : breakdownMessage || "No audience breakdown data available yet"}
+</p>
               </div>
             )}
           </div>
@@ -504,13 +548,16 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
               </ResponsiveContainer>
             ) : (
               <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                <p className="text-xs text-[var(--text-muted)]">
-                  {breakdownMessage ||
-                    "No city breakdown data available yet"}
-                </p>
+               <p className="text-xs text-[var(--text-muted)] text-center max-w-sm">
+  {platform === "facebook"
+    ? "Facebook city demographics are not available through Meta's API for this Page."
+    : breakdownMessage ||
+      "No city breakdown data available yet"}
+</p>
               </div>
             )}
           </div>
+        </div>
         </div>
       </main>
     </div>

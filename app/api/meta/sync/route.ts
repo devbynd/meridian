@@ -104,7 +104,9 @@ async function saveAgeGenderBreakdowns(
       return 0;
     }
 
-    warnings.push(getMetaErrorMessage(response, fallbackMessage));
+warnings.push(
+  `${fallbackMessage}: ${getMetaErrorMessage(response, fallbackMessage)}`
+);
     return 0;
   }
 
@@ -200,8 +202,10 @@ async function saveCityBreakdowns(
       return 0;
     }
 
-    warnings.push(getMetaErrorMessage(response, fallbackMessage));
-    return 0;
+warnings.push(
+  `${fallbackMessage}: ${getMetaErrorMessage(response, fallbackMessage)}`
+);    
+return 0;
   }
 
   let saved = 0;
@@ -466,6 +470,39 @@ const graphAccessToken = accessToken;
     },
   ];
 
+  const fbInsightsMetrics = [
+  "page_post_engagements",
+  "page_follows",
+  "page_views_total",
+  "page_impressions_unique",
+].join(",");
+
+const fbInsightsRes = await fetch(
+  `${BASE_URL}/${asset.assetId}/insights?metric=${fbInsightsMetrics}&period=day&since=${since}&until=${until}&access_token=${accessToken}`
+);
+
+const fbInsightsJson = await fbInsightsRes.json();
+
+if (!fbInsightsJson?.error) {
+  for (const insight of fbInsightsJson.data || []) {
+    for (const value of insight.values || []) {
+      const metricDate = new Date(value.end_time);
+      metricDate.setHours(0, 0, 0, 0);
+
+      records.push({
+        assetId: asset.assetId,
+        metricName: insight.name,
+        date: metricDate,
+        value: Number(value.value || 0),
+      });
+    }
+  }
+} else {
+  warnings.push(
+    fbInsightsJson.error.message || "Facebook daily insights were not available."
+  );
+}
+
   for (const record of records) {
     await prisma.dailyMetric.upsert({
       where: {
@@ -482,47 +519,26 @@ const graphAccessToken = accessToken;
     });
   }
 
-  const ageGenderRes = await fetch(
-    buildInsightsUrl(
-      asset.assetId,
-      {
-        metric: "page_follows_by_age_gender,page_fans_gender_age",
-        period: "lifetime",
-      },
-      graphAccessToken
-    )
-  );
 
-  const cityRes = await fetch(
-    buildInsightsUrl(
-      asset.assetId,
-      {
-        metric: "page_follows_city,page_fans_city",
-        period: "lifetime",
-      },
-      graphAccessToken
-    )
-  );
+  // const ageGenderJson = (await ageGenderRes.json()) as MetaInsightsResponse;
+  // const cityJson = (await cityRes.json()) as MetaInsightsResponse;
 
-  const ageGenderJson = (await ageGenderRes.json()) as MetaInsightsResponse;
-  const cityJson = (await cityRes.json()) as MetaInsightsResponse;
-
-  await saveAgeGenderBreakdowns(
-    ageGenderJson,
-    asset.assetId,
-    recordDate,
-    warnings,
-    "Facebook age and gender breakdown data was not available.",
-    true
-  );
-  await saveCityBreakdowns(
-    cityJson,
-    asset.assetId,
-    recordDate,
-    warnings,
-    "Facebook city breakdown data was not available.",
-    true
-  );
+  // await saveAgeGenderBreakdowns(
+  //   ageGenderJson,
+  //   asset.assetId,
+  //   recordDate,
+  //   warnings,
+  //   "Facebook age and gender breakdown data was not available.",
+  //   true
+  // );
+  // await saveCityBreakdowns(
+  //   cityJson,
+  //   asset.assetId,
+  //   recordDate,
+  //   warnings,
+  //   "Facebook city breakdown data was not available.",
+  //   true
+  // );
 
   await prisma.syncLog.update({
     where: { id: syncLog.id },

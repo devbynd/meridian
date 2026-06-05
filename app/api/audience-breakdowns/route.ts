@@ -85,10 +85,12 @@ export async function GET(request: Request) {
         ageGenderBreakdown: [],
         topCities: [],
         message:
-          "No stored audience breakdown data is available yet. Meta may withhold demographic and city data until the audience is large enough for each breakdown.",
+          "Facebook city demographics are not available through Meta's API for this Page.",
         error: null,
       });
     }
+
+    
 
     const ageGenderRows = latestAudienceDate
       ? await prisma.audienceBreakdown.findMany({

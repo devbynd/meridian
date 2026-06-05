@@ -116,6 +116,7 @@ const availablePlatforms = Array.from(
     return Response.json({
       page: page?.error ? null : page,
       posts: Array.isArray(postsData?.data) ? postsData.data : [],
+      availablePlatforms,
       error: page?.error?.message || postsData?.error?.message || null,
     });
   } catch (error) {

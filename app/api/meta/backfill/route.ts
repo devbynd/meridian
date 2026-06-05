@@ -195,11 +195,12 @@ export async function POST(request: Request) {
       });
     }
 
-    const metrics = [
-      "page_post_engagements",
-      "page_follows",
-      "page_views_total",
-    ].join(",");
+const metrics = [
+  "page_post_engagements",
+  "page_follows",
+  "page_views_total",
+  "page_impressions_unique",
+].join(",");
 
     let totalSaved = 0;
     let chunkStart = new Date(startDate);
