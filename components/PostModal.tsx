@@ -42,12 +42,11 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
   const currentMedia = mediaItems[currentIndex];
 
   const reactions = [
-    { emoji: "👍", label: "Like", count: 124 },
-    { emoji: "❤️", label: "Love", count: 45 },
-    { emoji: "😂", label: "Haha", count: 12 },
+    { emoji: "👍", label: "Like"},
+    { emoji: "❤️", label: "Love"},
+    { emoji: "😂", label: "Haha"},
   ];
 
-  const totalReactions = reactions.reduce((sum, r) => sum + r.count, 0);
 
   const goPrev = () => {
     setCurrentIndex((prev) => (prev === 0 ? mediaItems.length - 1 : prev - 1));
@@ -194,7 +193,6 @@ React.useEffect(() => {
                   </div>
                 ))}
               </div>
-              <span className="text-gray-700 font-medium ml-1">{totalReactions}</span>
             </div>
 
             <div className="flex gap-3 text-gray-600">
