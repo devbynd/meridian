@@ -39,6 +39,8 @@ const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
       .split("T")[0]
   );
   const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
+  const [appliedStartDate, setAppliedStartDate] = useState(startDate);
+const [appliedEndDate, setAppliedEndDate] = useState(endDate);
 
   const [datePreset, setDatePreset] = useState<
   "last7" | "last30" | "thisMonth" | "allTime" | "custom"
@@ -72,7 +74,7 @@ useEffect(() => {
     ).then((res) => res.json()),
 
     fetch(
-      `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
+      `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${appliedStartDate}&end=${appliedEndDate}`
     ).then((res) => res.json()),
   ])
     .then(([pageRes, metricsData]) => {
@@ -91,7 +93,7 @@ useEffect(() => {
       setChartData([]);
       setLoading(false);
     });
-}, [status, clientId, platform, startDate, endDate]);
+}, [status, clientId, platform, appliedStartDate, appliedEndDate]);
 
 useEffect(() => {
   if (
@@ -253,7 +255,16 @@ const totalFollows =
   )}
 </div>
 </div>
-
+<p className="text-sm text-[var(--text-muted)] mb-4">
+  Showing performance from{" "}
+  <span className="font-semibold text-[var(--text-main)]">
+    {appliedStartDate}
+  </span>{" "}
+  to{" "}
+  <span className="font-semibold text-[var(--text-main)]">
+    {appliedEndDate}
+  </span>
+</p>
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
 <p className="text-xs font-semibold text-[var(--text-main)]">Date Range:</p>
           <div className="flex items-center gap-2">
@@ -276,14 +287,20 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
           </div>
 
         <div className="flex flex-wrap gap-2 lg:ml-auto">
+ <div className="flex flex-wrap gap-2 lg:ml-auto">
   <button
     onClick={() => {
       const end = new Date();
       const start = new Date();
       start.setDate(start.getDate() - 7);
 
-      setStartDate(start.toISOString().split("T")[0]);
-      setEndDate(end.toISOString().split("T")[0]);
+      const startValue = start.toISOString().split("T")[0];
+      const endValue = end.toISOString().split("T")[0];
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
       setDatePreset("last7");
     }}
     className={presetButtonClass("last7")}
@@ -297,8 +314,13 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
       const start = new Date();
       start.setDate(start.getDate() - 30);
 
-      setStartDate(start.toISOString().split("T")[0]);
-      setEndDate(end.toISOString().split("T")[0]);
+      const startValue = start.toISOString().split("T")[0];
+      const endValue = end.toISOString().split("T")[0];
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
       setDatePreset("last30");
     }}
     className={presetButtonClass("last30")}
@@ -309,14 +331,15 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
   <button
     onClick={() => {
       const end = new Date();
-      const start = new Date(
-        end.getFullYear(),
-        end.getMonth(),
-        1
-      );
+      const start = new Date(end.getFullYear(), end.getMonth(), 1);
 
-      setStartDate(start.toISOString().split("T")[0]);
-      setEndDate(end.toISOString().split("T")[0]);
+      const startValue = start.toISOString().split("T")[0];
+      const endValue = end.toISOString().split("T")[0];
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
       setDatePreset("thisMonth");
     }}
     className={presetButtonClass("thisMonth")}
@@ -326,14 +349,31 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
 
   <button
     onClick={() => {
-      setStartDate("2025-01-01");
-      setEndDate(new Date().toISOString().split("T")[0]);
+      const startValue = "2025-01-01";
+      const endValue = new Date().toISOString().split("T")[0];
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
       setDatePreset("allTime");
     }}
     className={presetButtonClass("allTime")}
   >
     All Time
   </button>
+
+  <button
+    onClick={() => {
+      setAppliedStartDate(startDate);
+      setAppliedEndDate(endDate);
+      setDatePreset("custom");
+    }}
+    className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
+  >
+    Apply
+  </button>
+</div>
 </div>
         </div>
 

@@ -74,7 +74,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
         type="button"
         onClick={onToggle}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        className="absolute -right-3 top-6 w-7 h-7 rounded-md border border-gray-200 bg-white shadow-md flex items-center justify-center text-[var(--text-muted)] hover:text-gray-800 hover:scale-105 transition z-50"
+        className="absolute -right-3 top-6 w-7 h-7 rounded-md border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--app-bg)] hover:scale-105 transition z-50"
       >
         {collapsed ? (
           <ChevronRight className="w-4 h-4" />

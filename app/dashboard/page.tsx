@@ -40,8 +40,18 @@ function DashboardPageContent() {
   const [chartData, setChartData] = useState<any[]>([]);
   const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
 
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+const [startDate, setStartDate] = useState(
+  new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+    .toISOString()
+    .split("T")[0]
+);
+
+const [endDate, setEndDate] = useState(
+  new Date().toISOString().split("T")[0]
+);
+
+const [appliedStartDate, setAppliedStartDate] = useState(startDate);
+const [appliedEndDate, setAppliedEndDate] = useState(endDate);
   const [selectedPost, setSelectedPost] = useState<any>(null);
   const [platform, setPlatform] = useState<Platform>("facebook");
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
@@ -93,10 +103,10 @@ function DashboardPageContent() {
       platform,
     });
 
-    if (startDate && endDate) {
-      metricsParams.set("start", startDate);
-      metricsParams.set("end", endDate);
-    }
+   if (appliedStartDate && appliedEndDate) {
+  metricsParams.set("start", appliedStartDate);
+  metricsParams.set("end", appliedEndDate);
+}
 
     const metricsUrl = `/api/meta/metrics?${metricsParams.toString()}`;
 
@@ -105,10 +115,14 @@ function DashboardPageContent() {
       fetch(metricsUrl).then(readJsonSafe),
     ];
 
-    if (platform === "instagram" && startDate && endDate) {
+    if (
+  platform === "instagram" &&
+  appliedStartDate &&
+  appliedEndDate
+) {
       requests.push(
         fetch(
-          `/api/meta/instagram-period-totals?clientId=${clientId}&start=${startDate}&end=${endDate}`
+          `/api/meta/instagram-period-totals?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}`
         ).then(readJsonSafe)
       );
     }
@@ -132,11 +146,10 @@ setAvailablePlatforms((prev) =>
         setInstagramPeriodTotals(null);
         setLoading(false);
       });
-  }, [status, startDate, endDate, platform, clientId]);
+}, [status, clientId, platform, appliedStartDate, appliedEndDate]);
 
   const isInstagram = platform === "instagram";
-  const isFiltered = Boolean(startDate && endDate);
-
+const isFiltered = Boolean(appliedStartDate && appliedEndDate);
   const engagementKey = isInstagram ? "accounts_engaged" : "page_post_engagements";
   const viewsKey = isInstagram ? "reach" : "page_views_total";
   const followersKey = isInstagram ? "follower_count" : "page_follows";
@@ -562,61 +575,89 @@ if (status === "loading" || loading) {
     onChange={(e) => setEndDate(e.target.value)}
     className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
   />
+</div><div className="flex gap-2 ml-auto">
+  <button
+    onClick={() => {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(start.getDate() - 7);
+
+      const startValue = start.toISOString().split("T")[0];
+      const endValue = end.toISOString().split("T")[0];
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
+    }}
+    className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
+  >
+    Last 7 days
+  </button>
+
+  <button
+    onClick={() => {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(start.getDate() - 30);
+
+      const startValue = start.toISOString().split("T")[0];
+      const endValue = end.toISOString().split("T")[0];
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
+    }}
+    className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
+  >
+    Last 30 days
+  </button>
+
+  <button
+    onClick={() => {
+      const end = new Date();
+      const start = new Date(end.getFullYear(), end.getMonth(), 1);
+
+      const startValue = start.toISOString().split("T")[0];
+      const endValue = end.toISOString().split("T")[0];
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
+    }}
+    className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
+  >
+    This month
+  </button>
+
+  <button
+    onClick={() => {
+      setStartDate("");
+      setEndDate("");
+      setAppliedStartDate("");
+      setAppliedEndDate("");
+    }}
+    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+      !appliedStartDate && !appliedEndDate
+        ? "bg-[var(--primary)] text-white border-red-500"
+        : "border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
+    }`}
+  >
+    All time
+  </button>
+
+  <button
+    onClick={() => {
+      setAppliedStartDate(startDate);
+      setAppliedEndDate(endDate);
+    }}
+    className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
+  >
+    Apply
+  </button>
 </div>
-
-          <div className="flex gap-2 ml-auto">
-            <button
-              onClick={() => {
-                const end = new Date();
-                const start = new Date();
-                start.setDate(start.getDate() - 7);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
-            >
-              Last 7 days
-            </button>
-
-            <button
-              onClick={() => {
-                const end = new Date();
-                const start = new Date();
-                start.setDate(start.getDate() - 30);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
-            >
-              Last 30 days
-            </button>
-
-            <button
-              onClick={() => {
-                const end = new Date();
-                const start = new Date(end.getFullYear(), end.getMonth(), 1);
-                setStartDate(start.toISOString().split("T")[0]);
-                setEndDate(end.toISOString().split("T")[0]);
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
-            >
-              This month
-            </button>
-
-            <button
-              onClick={() => {
-                setStartDate("");
-                setEndDate("");
-              }}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-                !startDate && !endDate
-                  ? "bg-[var(--primary)] text-white border-red-500"
-                  : "border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
-              }`}
-            >
-              All time
-            </button>
-          </div>
         </div>
 
 <div ref={reportRef}>
@@ -624,10 +665,12 @@ if (status === "loading" || loading) {
         {pageData && (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
             <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                Page Name
-              </p>
-              <p className="text-xl font-black text-[var(--text-main)]">{pageData.name}</p>
+           <p
+  className="text-xl font-black text-[var(--text-main)] line-clamp-2 break-words"
+  title={pageData.name}
+>
+  {pageData.name}
+</p>
             </div>
 
             <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">

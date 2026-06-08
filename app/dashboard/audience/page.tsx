@@ -60,6 +60,9 @@ function AudiencePageContent() {
   );
   const [endDate, setEndDate] = useState(formatDateLocal(new Date()));
 
+  const [appliedStartDate, setAppliedStartDate] = useState(startDate);
+const [appliedEndDate, setAppliedEndDate] = useState(endDate);
+
   const [datePreset, setDatePreset] = useState< "last7" | "last30" | "thisMonth" | "allTime" | "custom" >("thisMonth");
 
 const presetButtonClass = (preset: typeof datePreset) =>
@@ -86,7 +89,7 @@ const presetButtonClass = (preset: typeof datePreset) =>
 
     setLoading(true);
 
-    if (new Date(startDate) > new Date(endDate)) {
+    if (new Date(appliedStartDate) > new Date(appliedEndDate)) {
       setChartData([]);
       setLoading(false);
       return;
@@ -98,8 +101,8 @@ const presetButtonClass = (preset: typeof datePreset) =>
      const [pageRes, metricsRes, breakdownRes] = await Promise.all([
   fetch(`/api/meta/page?clientId=${clientId}&platform=${platform}`),
   fetch(
-    `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${startDate}&end=${endDate}`
-  ),
+  `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${appliedStartDate}&end=${appliedEndDate}`
+),
   fetch(`/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`),
 ]);
 
@@ -142,7 +145,7 @@ const breakdownData = await breakdownRes.json();
   return () => {
     cancelled = true;
   };
-}, [status, clientId, platform, startDate, endDate]);
+}, [status, clientId, platform, appliedStartDate, appliedEndDate]);
 
 useEffect(() => {
   if (
@@ -293,7 +296,16 @@ return {
   )}
 </div>
 </div>
-
+<p className="text-sm text-[var(--text-muted)] mb-4">
+  Showing audience data from{" "}
+  <span className="font-semibold text-[var(--text-main)]">
+    {appliedStartDate}
+  </span>{" "}
+  to{" "}
+  <span className="font-semibold text-[var(--text-main)]">
+    {appliedEndDate}
+  </span>
+</p>
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
           <p className="text-xs font-semibold text-[var(--text-main)]">Date Range:</p>
 
@@ -316,15 +328,22 @@ onChange={(e) => {
 }}className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"               />
           </div>
 
-          <div className="flex gap-2 ml-auto">
+          <div className="flex flex-wrap gap-2 ml-auto">
             <button
               onClick={() => {
                 const end = new Date();
                 const start = new Date();
                 start.setDate(start.getDate() - 7);
-                setStartDate(formatDateLocal(start));
-                setEndDate(formatDateLocal(end));
-                setDatePreset("last7");
+              const startValue = formatDateLocal(start);
+const endValue = formatDateLocal(end);
+
+setStartDate(startValue);
+setEndDate(endValue);
+
+setAppliedStartDate(startValue);
+setAppliedEndDate(endValue);
+
+setDatePreset("last7");
               }}
               className={presetButtonClass("last7")}
               
@@ -337,9 +356,16 @@ onChange={(e) => {
                 const end = new Date();
                 const start = new Date();
                 start.setDate(start.getDate() - 30);
-                setStartDate(formatDateLocal(start));
-                setEndDate(formatDateLocal(end));
-                setDatePreset("last30");
+              const startValue = formatDateLocal(start);
+const endValue = formatDateLocal(end);
+
+setStartDate(startValue);
+setEndDate(endValue);
+
+setAppliedStartDate(startValue);
+setAppliedEndDate(endValue);
+
+setDatePreset("last30");
               }}
                 className={presetButtonClass("last30")}
             >
@@ -350,25 +376,47 @@ onChange={(e) => {
               onClick={() => {
                 const end = new Date();
                 const start = new Date(end.getFullYear(), end.getMonth(), 1);
-                setStartDate(formatDateLocal(start));
-                setEndDate(formatDateLocal(end));
-                setDatePreset("thisMonth");
+               const startValue = formatDateLocal(start);
+const endValue = formatDateLocal(end);
+
+setStartDate(startValue);
+setEndDate(endValue);
+
+setAppliedStartDate(startValue);
+setAppliedEndDate(endValue);
+
+setDatePreset("thisMonth");
               }}
               className={presetButtonClass("thisMonth")}
             >
               This month
             </button>
-
-            
-         <button
+<button
   onClick={() => {
-    setStartDate("2025-01-01");
-    setEndDate(formatDateLocal(new Date()));
+    const startValue = "2025-01-01";
+    const endValue = formatDateLocal(new Date());
+
+    setStartDate(startValue);
+    setEndDate(endValue);
+
+    setAppliedStartDate(startValue);
+    setAppliedEndDate(endValue);
+
     setDatePreset("allTime");
   }}
   className={presetButtonClass("allTime")}
 >
-  All time
+  All Time
+</button>
+<button
+  onClick={() => {
+    setAppliedStartDate(startDate);
+    setAppliedEndDate(endDate);
+    setDatePreset("custom");
+  }}
+  className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
+>
+  Apply
 </button>
           </div>
         </div>
@@ -566,11 +614,7 @@ onChange={(e) => {
 export default function AudiencePage() {
   return (
     <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
-          <div className="text-sm text-[var(--text-muted)]">Loading audience...</div>
-        </div>
-      }
+      fallback={<AudienceSkeleton />}
     >
       <AudiencePageContent />
     </Suspense>
