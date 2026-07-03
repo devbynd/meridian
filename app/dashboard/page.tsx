@@ -39,6 +39,7 @@ function DashboardPageContent() {
   const [syncMessage, setSyncMessage] = useState("");
   const [chartData, setChartData] = useState<any[]>([]);
   const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
+  
 
 const [startDate, setStartDate] = useState(
   new Date(new Date().getFullYear(), new Date().getMonth(), 1)
@@ -71,6 +72,23 @@ const [appliedEndDate, setAppliedEndDate] = useState(endDate);
       return {};
     }
   };
+
+  
+  const formatDisplayDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+};
+
+const formatChartDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+};
+
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -537,22 +555,16 @@ if (status === "loading" || loading) {
         )}
 
         <div className="mb-6">
-          <p className="text-xs text-[var(--text-muted)]">
-            {isFiltered ? (
-              <>
-                Showing performance from{" "}
-                <span className="font-semibold text-[var(--text-main)]">{startDate}</span>{" "}
-                to{" "}
-                <span className="font-semibold text-[var(--text-main)]">{endDate}</span>
-              </>
-            ) : (
-              <>
-                Showing{" "}
-                <span className="font-semibold text-[var(--text-main)]">all time</span>{" "}
-                totals
-              </>
-            )}
-          </p>
+         <p className="text-sm text-[var(--text-muted)] mb-4">
+  Showing performance from{" "}
+  <span className="font-semibold text-[var(--text-main)]">
+    {formatDisplayDate(appliedStartDate)}
+  </span>{" "}
+  to{" "}
+  <span className="font-semibold text-[var(--text-main)]">
+    {formatDisplayDate(appliedEndDate)}
+  </span>
+</p>
         </div>
 
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
@@ -626,27 +638,27 @@ if (status === "loading" || loading) {
       setEndDate(endValue);
       setAppliedStartDate(startValue);
       setAppliedEndDate(endValue);
+      
     }}
     className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
   >
     This month
   </button>
 
-  <button
-    onClick={() => {
-      setStartDate("");
-      setEndDate("");
-      setAppliedStartDate("");
-      setAppliedEndDate("");
-    }}
-    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
-      !appliedStartDate && !appliedEndDate
-        ? "bg-[var(--primary)] text-white border-red-500"
-        : "border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
-    }`}
-  >
-    All time
-  </button>
+ <button
+  onClick={() => {
+    const startValue = "2025-01-01";
+    const endValue = new Date().toISOString().split("T")[0];
+
+    setStartDate(startValue);
+    setEndDate(endValue);
+    setAppliedStartDate(startValue);
+    setAppliedEndDate(endValue);
+  }}
+  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white"
+>
+  All time
+</button>
 
   <button
     onClick={() => {
@@ -758,7 +770,11 @@ if (status === "loading" || loading) {
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                  <XAxis
+  dataKey="date"
+  tick={{ fontSize: 10 }}
+  tickFormatter={formatChartDate}
+/>
                   <YAxis
                     tick={{ fontSize: 10 }}
                     domain={[
@@ -769,7 +785,9 @@ if (status === "loading" || loading) {
                       },
                     ]}
                   />
-                  <Tooltip />
+                  <Tooltip
+  labelFormatter={(label) => formatDisplayDate(String(label))}
+/>
                   <Legend />
                   <Line
                     type="monotone"
@@ -812,9 +830,15 @@ if (status === "loading" || loading) {
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                  <XAxis
+  dataKey="date"
+  tick={{ fontSize: 10 }}
+  tickFormatter={formatChartDate}
+/>
                   <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip />
+                  <Tooltip
+  labelFormatter={(label) => formatDisplayDate(String(label))}
+/>
                   <Legend />
                   <Line
                     type="monotone"
@@ -842,7 +866,7 @@ if (status === "loading" || loading) {
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
           <h3 className="text-sm font-black text-[var(--text-main)] mb-4">Recent Posts</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {posts.slice(0, 9).map((post) => (
+            {posts.slice(0, 12).map((post) => (
               <FacebookPostCard
                 key={post.id}
                 post={post}
@@ -870,9 +894,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-white">
-          <div className="text-sm text-[var(--text-muted)]">Loading dashboard...</div>
-        </div>
+        <DashboardSkeleton/>
       }
     >
       <DashboardPageContent />

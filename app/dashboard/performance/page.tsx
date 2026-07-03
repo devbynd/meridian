@@ -53,6 +53,23 @@ const presetButtonClass = (preset: typeof datePreset) =>
       : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
   }`;
 
+  
+  const formatDisplayDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+};
+
+const formatChartDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+};
+
+
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
@@ -258,11 +275,10 @@ const totalFollows =
 <p className="text-sm text-[var(--text-muted)] mb-4">
   Showing performance from{" "}
   <span className="font-semibold text-[var(--text-main)]">
-    {appliedStartDate}
-  </span>{" "}
+{formatDisplayDate(appliedStartDate)}  </span>{" "}
   to{" "}
   <span className="font-semibold text-[var(--text-main)]">
-    {appliedEndDate}
+    {formatDisplayDate(appliedEndDate)}
   </span>
 </p>
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
@@ -452,9 +468,15 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                <XAxis
+  dataKey="date"
+  tick={{ fontSize: 10 }}
+  tickFormatter={formatChartDate}
+/>
                 <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip />
+                <Tooltip
+  labelFormatter={(label) => formatDisplayDate(String(label))}
+/>
                 <Legend />
                 <Bar
                   dataKey={metricConfig.engagementKey}
@@ -482,9 +504,15 @@ className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--tex
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                <XAxis
+  dataKey="date"
+  tick={{ fontSize: 10 }}
+  tickFormatter={formatChartDate}
+/>
                 <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip />
+                <Tooltip
+  labelFormatter={(label) => formatDisplayDate(String(label))}
+/>
                 <Legend />
                 <Line
                   type="monotone"

@@ -72,6 +72,33 @@ const presetButtonClass = (preset: typeof datePreset) =>
       : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
   }`;
 
+  const formatDisplayDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+};
+const [pageData, setPageData] = useState<any>(null);
+
+const formatChartDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+};
+
+const formatGenderLabel = (label?: string) => {
+  if (!label) return "";
+
+  const [gender, age] = label.split(".");
+
+  const genderText =
+    gender === "M" ? "Male" : gender === "F" ? "Female" : "Unknown";
+
+  return `${genderText} ${age || ""}`;
+};
+
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
@@ -107,6 +134,7 @@ const presetButtonClass = (preset: typeof datePreset) =>
 ]);
 
      const pageData = await pageRes.json();
+     setPageData(pageData?.page || pageData);
 const metricsData = await metricsRes.json();
 const breakdownData = await breakdownRes.json();
 
@@ -175,28 +203,13 @@ useEffect(() => {
 };
   }, [platform]);
 
-  const latestFollowers =
-    chartData.length > 0
-      ? Number(chartData[chartData.length - 1]?.[audienceConfig.totalFollowersKey] || 0)
-      : 0;
 
-  const firstGrowthValue =
-    chartData.length > 0 ? Number(chartData[0]?.[audienceConfig.growthKey] || 0) : 0;
+  const currentFollowers = pageData?.followers_count ?? pageData?.followers ?? null;
 
-  const lastGrowthValue =
-    chartData.length > 0
-      ? Number(chartData[chartData.length - 1]?.[audienceConfig.growthKey] || 0)
-      : 0;
-
-const totalNewFollows =
-  chartData.length > 1
-    ? Math.max(0, lastGrowthValue - firstGrowthValue)
-    : 0;
-
- 
-    
-const avgDailyGrowth =
-  chartData.length > 1 ? Math.round(totalNewFollows / (chartData.length - 1)) : 0;
+const latestFollowers =
+  currentFollowers !== null && currentFollowers !== undefined
+    ? Number(currentFollowers)
+    : null;
 
 const followerGrowthData = Array.isArray(chartData)
   ? chartData.map((d, i) => {
@@ -205,14 +218,25 @@ const followerGrowthData = Array.isArray(chartData)
       const previousValue = prev
         ? Number(prev[audienceConfig.growthKey] || 0)
         : 0;
-const diff = i > 0 ? currentValue - previousValue : 0;
-      
-return {
+
+      const diff = i > 0 ? currentValue - previousValue : 0;
+
+      return {
         ...d,
         daily_growth: diff > 0 ? diff : 0,
       };
     })
   : [];
+
+const totalGrowthFromChart = followerGrowthData.reduce(
+  (sum, d) => sum + Number(d.daily_growth || 0),
+  0
+);
+
+const avgGrowthFromChart =
+  followerGrowthData.length > 0
+    ? Math.round(totalGrowthFromChart / followerGrowthData.length)
+    : 0;
 
   if (status === "loading" || loading) {
      return <AudienceSkeleton />;
@@ -299,11 +323,11 @@ return {
 <p className="text-sm text-[var(--text-muted)] mb-4">
   Showing audience data from{" "}
   <span className="font-semibold text-[var(--text-main)]">
-    {appliedStartDate}
+    {formatDisplayDate(appliedStartDate)}
   </span>{" "}
   to{" "}
   <span className="font-semibold text-[var(--text-main)]">
-    {appliedEndDate}
+    {formatDisplayDate(appliedEndDate)}
   </span>
 </p>
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
@@ -427,8 +451,7 @@ setDatePreset("thisMonth");
               Total {audienceConfig.totalFollowersLabel}
             </p>
             <p className="text-2xl font-black text-[var(--text-main)]">
-              {latestFollowers.toLocaleString()}
-            </p>
+{latestFollowers !== null ? latestFollowers.toLocaleString() : "N/A"}            </p>
             <p className="text-xs text-[var(--text-muted)] mt-1">Current count</p>
           </div>
 
@@ -437,7 +460,7 @@ setDatePreset("thisMonth");
               New {platform === "instagram" ? "Followers" : "Fans"}
             </p>
             <p className="text-2xl font-black text-[var(--text-main)]">
-              {totalNewFollows.toLocaleString()}
+              {totalGrowthFromChart.toLocaleString()}
             </p>
             <p className="text-xs text-[var(--text-muted)] mt-1">This period</p>
           </div>
@@ -447,7 +470,7 @@ setDatePreset("thisMonth");
               Avg Daily Growth
             </p>
             <p className="text-2xl font-black text-[var(--text-main)]">
-              {avgDailyGrowth.toLocaleString()}
+              {avgGrowthFromChart.toLocaleString()}
             </p>
             <p className="text-xs text-[var(--text-muted)] mt-1">Per day</p>
           </div>
@@ -458,19 +481,19 @@ setDatePreset("thisMonth");
           items={[
             {
               label: "Current Audience",
-              value: latestFollowers.toLocaleString(),
+              value: latestFollowers !== null ? latestFollowers.toLocaleString() : "N/A",
               subtext: `Total ${audienceConfig.totalFollowersLabel.toLowerCase()}`,
             },
             {
               label: "Audience Growth",
-              value: `+${totalNewFollows.toLocaleString()}`,
+              value: `+${totalGrowthFromChart.toLocaleString()}`,
               subtext: `New ${
                 platform === "instagram" ? "followers" : "fans"
               } this period`,
             },
             {
               label: "Avg Daily Growth",
-              value: avgDailyGrowth.toLocaleString(),
+              value: avgGrowthFromChart.toLocaleString(),
               subtext: "Per day",
             },
           ]}
@@ -488,7 +511,11 @@ setDatePreset("thisMonth");
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={followerGrowthData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                <XAxis
+  dataKey="date"
+  tick={{ fontSize: 10 }}
+  tickFormatter={formatChartDate}
+/>
                 <YAxis tick={{ fontSize: 10 }} />
                 <Tooltip />
                 <Legend />
@@ -518,7 +545,11 @@ setDatePreset("thisMonth");
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                <XAxis
+  dataKey="date"
+  tick={{ fontSize: 10 }}
+  tickFormatter={formatChartDate}
+/>
                 <YAxis tick={{ fontSize: 10 }} />
                 <Tooltip />
                 <Legend />
@@ -552,9 +583,14 @@ setDatePreset("thisMonth");
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={ageGenderData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip />
+<XAxis
+  dataKey="label"
+  tick={{ fontSize: 10 }}
+  tickFormatter={formatGenderLabel}
+/>                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip
+  labelFormatter={(label) => formatGenderLabel(String(label))}
+/>
                   <Bar dataKey="value" fill="#6B2D8B" name="Audience" />
                 </BarChart>
               </ResponsiveContainer>
@@ -590,7 +626,7 @@ setDatePreset("thisMonth");
                     tick={{ fontSize: 10 }}
                     width={96}
                   />
-                  <Tooltip />
+                <Tooltip />
                   <Bar dataKey="value" fill="#10B981" name="Audience" />
                 </BarChart>
               </ResponsiveContainer>
