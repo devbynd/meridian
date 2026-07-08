@@ -19,36 +19,37 @@ model User {
 }
 
 model Client {
-  id        String        @id @default(cuid())
-  name      String
-  status    String        @default("active")
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  assets    ClientAsset[]
-  users     UserClient[]
+  id           String        @id @default(cuid())
+  name         String
+  status       String        @default("active")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  assets       ClientAsset[]
+  users        UserClient[]
+  gaProperties GaProperty[]
 }
 
 model ClientAsset {
-  id          String    @id @default(cuid())
-  clientId    String
-  platform    String
-  assetId     String
-  assetName   String
+  id         String    @id @default(cuid())
+  clientId   String
+  platform   String
+  assetId    String
+  assetName  String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
   latestSync DateTime?
-  client      Client    @relation(fields: [clientId], references: [id])
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  syncLogs    SyncLog[]
+  client     Client    @relation(fields: [clientId], references: [id])
+  syncLogs   SyncLog[]
 }
 
 model SyncLog {
-  id          String      @id @default(cuid())
-  assetId     String
-  status      String
-  message     String?
-  startedAt   DateTime
-  finishedAt  DateTime?
-  asset       ClientAsset @relation(fields: [assetId], references: [id])
+  id         String      @id @default(cuid())
+  assetId    String
+  status     String
+  message    String?
+  startedAt  DateTime
+  finishedAt DateTime?
+  asset      ClientAsset @relation(fields: [assetId], references: [id])
 }
 
 model DailyMetric {
@@ -63,23 +64,23 @@ model DailyMetric {
 }
 
 model MetaToken {
-  id            String   @id @default(cuid())
-  assetId       String   @unique
+  id            String    @id @default(cuid())
+  assetId       String    @unique
   pageToken     String
   userToken     String?
   expiresAt     DateTime?
-  lastRefreshed DateTime @default(now())
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  lastRefreshed DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
 model PendingMetaConnection {
-  id          String   @id @default(cuid())
-  clientId    String
-  userToken   String
-  pagesJson   String
-  createdAt   DateTime @default(now())
-  expiresAt   DateTime
+  id        String   @id @default(cuid())
+  clientId  String
+  userToken String
+  pagesJson String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
 }
 
 model AudienceBreakdown {
@@ -110,9 +111,45 @@ model UserClient {
   userId    String
   clientId  String
   createdAt DateTime @default(now())
-
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, clientId], name: "userId_clientId")
+}
+
+model GaProperty {
+  id           String   @id @default(cuid())
+  clientId     String
+  propertyId   String
+  propertyName String?
+  status       String   @default("active")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  client       Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  dailyMetrics GaDailyMetric[]
+
+  @@unique([clientId, propertyId])
+}
+
+model GaDailyMetric {
+  id           String   @id @default(cuid())
+  gaPropertyId String
+  date         DateTime
+
+  source      String?
+  medium      String?
+  landingPage String?
+
+  sessions    Int @default(0)
+  users       Int @default(0)
+  conversions Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  gaProperty GaProperty @relation(fields: [gaPropertyId], references: [id], onDelete: Cascade)
+
+  @@unique([gaPropertyId, date, source, medium, landingPage], name: "gaPropertyId_date_source_medium_landingPage")
+  @@index([gaPropertyId, date])
 }

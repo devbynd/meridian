@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Sidebar from "@/components/sidebar";
@@ -10,6 +10,8 @@ import ConnectionsSkeleton from "@/components/skeletons/ConnectionsSkeleton";
 export default function ConnectionsPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const searchParams = useSearchParams();
+const clientId = searchParams.get("clientId");
   const [connections, setConnections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tokenStatus, setTokenStatus] = useState<any>(null);
@@ -18,6 +20,11 @@ export default function ConnectionsPage() {
   const [pageToken, setPageToken] = useState("");
   const [savingToken, setSavingToken] = useState(false);
   const [tokenMessage, setTokenMessage] = useState("");
+  
+const [gaPropertyId, setGaPropertyId] = useState("");
+const [gaPropertyName, setGaPropertyName] = useState("");
+const [gaLoading, setGaLoading] = useState(false);
+const [gaMessage, setGaMessage] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -29,6 +36,28 @@ export default function ConnectionsPage() {
       checkTokenStatus();
     }
   }, [status]);
+useEffect(() => {
+  if (!clientId) return;
+
+  const loadGaProperty = async () => {
+    try {
+      const res = await fetch(
+        `/api/ga4/property?clientId=${clientId}`
+      );
+
+      const data = await res.json();
+
+      if (data.gaProperties?.length > 0) {
+        setGaPropertyId(data.gaProperties[0].propertyId);
+        setGaPropertyName(data.gaProperties[0].propertyName || "");
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  loadGaProperty();
+}, [clientId]);
 
   const fetchConnections = async () => {
     const res = await fetch("/api/meta/connections");
@@ -84,6 +113,49 @@ export default function ConnectionsPage() {
     }
     setSavingToken(false);
   };
+
+
+  const saveGaProperty = async () => {
+  if (!clientId) {
+    setGaMessage("Please select a client first.");
+    return;
+  }
+
+  if (!gaPropertyId.trim()) {
+    setGaMessage("Please enter a GA4 Property ID.");
+    return;
+  }
+
+  setGaLoading(true);
+  setGaMessage("");
+
+  try {
+    const res = await fetch("/api/ga4/property", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        clientId,
+        propertyId: gaPropertyId.trim(),
+        propertyName: gaPropertyName.trim() || null,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      setGaMessage(data?.error || "Failed to save GA4 property.");
+      return;
+    }
+
+    setGaMessage("GA4 property saved successfully.");
+  } catch {
+    setGaMessage("Failed to save GA4 property.");
+  } finally {
+    setGaLoading(false);
+  }
+};
 
 if (status === "loading" || loading) {
   return <ConnectionsSkeleton />;
@@ -206,6 +278,56 @@ if (status === "loading" || loading) {
             </p>
           </div>
         </div>
+
+        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+  <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+    Google Analytics 4
+  </h3>
+
+  <p className="text-xs text-[var(--text-muted)] mb-4">
+    Connect a GA4 property to track website traffic and AI referral sources.
+  </p>
+
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+    <div>
+      <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+        GA4 Property ID
+      </label>
+      <input
+        type="text"
+        value={gaPropertyId}
+        onChange={(e) => setGaPropertyId(e.target.value)}
+        placeholder="Example: 123456789"
+        className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+      />
+    </div>
+
+    <div>
+      <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+        Property Name
+      </label>
+      <input
+        type="text"
+        value={gaPropertyName}
+        onChange={(e) => setGaPropertyName(e.target.value)}
+        placeholder="Example: BYND Website"
+        className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+      />
+    </div>
+  </div>
+
+  <button
+    onClick={saveGaProperty}
+    disabled={gaLoading}
+    className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+  >
+    {gaLoading ? "Saving..." : "Save GA4 Property"}
+  </button>
+
+  {gaMessage && (
+    <p className="text-xs text-[var(--text-muted)] mt-3">{gaMessage}</p>
+  )}
+</div>
 
         {/* Connected Assets */}
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
