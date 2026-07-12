@@ -22,6 +22,9 @@ type TrafficMetric = {
   sessions?: number;
   users?: number;
   conversions?: number;
+  engagedSessions?: number;
+engagementRate?: number;
+userEngagementDuration?: number;
 };
 
 function TrafficPageContent() {
@@ -81,6 +84,18 @@ const [availableSources, setAvailableSources] = useState<string[]>([]);
     formatDateLocal(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   );
   const [endDate, setEndDate] = useState(formatDateLocal(new Date()));
+
+  const formatDuration = (seconds: number) => {
+  const roundedSeconds = Math.round(seconds);
+  const minutes = Math.floor(roundedSeconds / 60);
+  const remainingSeconds = roundedSeconds % 60;
+
+  if (minutes === 0) {
+    return `${remainingSeconds}s`;
+  }
+
+  return `${minutes}m ${remainingSeconds}s`;
+};
 
   const [appliedStartDate, setAppliedStartDate] = useState(startDate);
   const [appliedEndDate, setAppliedEndDate] = useState(endDate);
@@ -202,6 +217,26 @@ const totalConversions = filteredMetrics.reduce(
   0
 );
 
+const totalEngagedSessions = filteredMetrics.reduce(
+  (sum, item) => sum + Number(item.engagedSessions || 0),
+  0
+);
+
+const overallEngagementRate =
+  totalSessions > 0
+    ? (totalEngagedSessions / totalSessions) * 100
+    : 0;
+
+    const totalUserEngagementDuration = filteredMetrics.reduce(
+  (sum, item) => sum + Number(item.userEngagementDuration || 0),
+  0
+);
+
+const averageEngagementTimePerSession =
+  totalSessions > 0
+    ? totalUserEngagementDuration / totalSessions
+    : 0;
+
  const sourceOptions = availableSources;
 
 
@@ -228,8 +263,14 @@ useEffect(() => {
       (
         acc: Record<
           string,
-          { source: string; sessions: number; users: number; conversions: number }
-        >,
+{
+  source: string;
+  sessions: number;
+  users: number;
+  conversions: number;
+  engagedSessions: number;
+  userEngagementDuration: number;
+}        >,
         item
       ) => {
         const source = item.source || "Unknown";
@@ -240,12 +281,18 @@ useEffect(() => {
             sessions: 0,
             users: 0,
             conversions: 0,
+            engagedSessions: 0,
+            userEngagementDuration: 0,
           };
         }
 
         acc[source].sessions += Number(item.sessions || 0);
         acc[source].users += Number(item.users || 0);
         acc[source].conversions += Number(item.conversions || 0);
+        acc[source].engagedSessions += Number(item.engagedSessions || 0);
+        acc[source].userEngagementDuration += Number(
+  item.userEngagementDuration || 0
+);
 
         return acc;
       },
@@ -282,7 +329,14 @@ useEffect(() => {
       (
         acc: Record<
           string,
-          { landingPage: string; sessions: number; users: number; conversions: number }
+          {
+  landingPage: string;
+  sessions: number;
+  users: number;
+  conversions: number;
+  engagedSessions: number;
+  userEngagementDuration: number;
+}
         >,
         item
       ) => {
@@ -294,13 +348,20 @@ useEffect(() => {
             sessions: 0,
             users: 0,
             conversions: 0,
+            engagedSessions: 0,
+            userEngagementDuration: 0,
           };
         }
 
         acc[landingPage].sessions += Number(item.sessions || 0);
         acc[landingPage].users += Number(item.users || 0);
         acc[landingPage].conversions += Number(item.conversions || 0);
-
+        acc[landingPage].engagedSessions += Number(
+  item.engagedSessions || 0
+);
+acc[landingPage].userEngagementDuration += Number(
+  item.userEngagementDuration || 0
+);
         return acc;
       },
       {}
@@ -575,55 +636,69 @@ useEffect(() => {
             </div>
           ) : (
             <div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Sessions
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {totalSessions.toLocaleString()}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    From selected date range
-                  </p>
-                </div>
+           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
+  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+      Sessions
+    </p>
+    <p className="text-2xl font-black text-[var(--text-main)]">
+      {totalSessions.toLocaleString()}
+    </p>
+    <p className="text-xs text-[var(--text-muted)] mt-1">
+      From selected date range
+    </p>
+  </div>
 
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Users
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {totalUsers.toLocaleString()}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    From selected date range
-                  </p>
-                </div>
+  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+      Users
+    </p>
+    <p className="text-2xl font-black text-[var(--text-main)]">
+      {totalUsers.toLocaleString()}
+    </p>
+    <p className="text-xs text-[var(--text-muted)] mt-1">
+      From selected date range
+    </p>
+  </div>
 
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Key Events
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {totalConversions.toLocaleString()}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    From selected date range
-                  </p>
-                </div>
+  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+      Engaged Sessions
+    </p>
+    <p className="text-2xl font-black text-[var(--text-main)]">
+      {totalEngagedSessions.toLocaleString()}
+    </p>
+    <p className="text-xs text-[var(--text-muted)] mt-1">
+      Sessions with meaningful engagement
+    </p>
+  </div>
 
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Top Traffic Source
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)] truncate">
-                    {topSourceName}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    Highest source in selected date range
-                  </p>
-                </div>
-              </div>
+  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+      Engagement Rate
+    </p>
+    <p className="text-2xl font-black text-[var(--text-main)]">
+      {overallEngagementRate.toFixed(1)}%
+    </p>
+    <p className="text-xs text-[var(--text-muted)] mt-1">
+      Engaged sessions as a share of sessions
+    </p>
+  </div>
+  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+    Avg Engagement Time
+  </p>
+
+  <p className="text-2xl font-black text-[var(--text-main)]">
+    {formatDuration(averageEngagementTimePerSession)}
+  </p>
+
+  <p className="text-xs text-[var(--text-muted)] mt-1">
+    Average engagement time per session
+  </p>
+</div>
+</div>
+
 
               <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
                 <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
@@ -666,97 +741,169 @@ useEffect(() => {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
-                  <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                    Top Sources
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] mb-4">
-                    Traffic sources ranked by sessions
-                  </p>
+           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
+  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+    <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+      Top Sources
+    </h3>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
-                          <th className="text-left py-2 font-semibold">Source</th>
-                          <th className="text-right py-2 font-semibold">Sessions</th>
-                          <th className="text-right py-2 font-semibold">Users</th>
-                          <th className="text-right py-2 font-semibold">Key Events</th>
-                          <th className="text-right py-2 font-semibold">Traffic Share</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {topPlatformsWithShare.slice(0, 8).map((item) => (
-                          <tr
-                            key={item.source}
-                            className="border-b border-[var(--border-soft)] last:border-0"
-                          >
-                            <td className="py-2 text-[var(--text-main)] font-medium">
-                              {item.source}
-                            </td>
-                            <td className="py-2 text-right text-[var(--text-main)]">
-                              {item.sessions.toLocaleString()}
-                            </td>
-                            <td className="py-2 text-right text-[var(--text-main)]">
-                              {item.users.toLocaleString()}
-                            </td>
-                            <td className="py-2 text-right text-[var(--text-main)]">
-                              {item.conversions.toLocaleString()}
-                            </td>
-                            <td className="py-2 text-right text-[var(--text-main)]">
-                              {item.share.toFixed(1)}%
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+    <p className="text-xs text-[var(--text-muted)] mb-4">
+      Traffic sources ranked by sessions
+    </p>
 
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
-                  <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                    Top Landing Pages
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] mb-4">
-                    Pages receiving the most sessions
-                  </p>
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+            <th className="text-left py-2 font-semibold">Source</th>
+            <th className="text-right py-2 font-semibold">Sessions</th>
+            <th className="text-right py-2 font-semibold">Users</th>
+         
+            <th className="text-right py-2 font-semibold">
+              Engaged Sessions
+            </th>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
-                          <th className="text-left py-2 font-semibold">Landing Page</th>
-                          <th className="text-right py-2 font-semibold">Sessions</th>
-                          <th className="text-right py-2 font-semibold">Users</th>
-                          <th className="text-right py-2 font-semibold">Key Events</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {topLandingPages.slice(0, 8).map((item) => (
-                          <tr
-                            key={item.landingPage}
-                            className="border-b border-[var(--border-soft)] last:border-0"
-                          >
-                            <td className="py-2 text-[var(--text-main)] font-medium max-w-[240px] truncate">
-                              {item.landingPage}
-                            </td>
-                            <td className="py-2 text-right text-[var(--text-main)]">
-                              {item.sessions.toLocaleString()}
-                            </td>
-                            <td className="py-2 text-right text-[var(--text-main)]">
-                              {item.users.toLocaleString()}
-                            </td>
-                            <td className="py-2 text-right text-[var(--text-main)]">
-                              {item.conversions.toLocaleString()}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
+              <th className="text-right py-2 font-semibold">
+              Engagement Rate
+            </th>
+
+               <th className="text-right py-2 font-semibold">
+  Avg Engagement Time
+</th>
+          
+            
+            <th className="text-right py-2 font-semibold">
+              Traffic Share
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {topPlatformsWithShare.slice(0, 8).map((item) => (
+            <tr
+              key={item.source}
+              className="border-b border-[var(--border-soft)] last:border-0"
+            >
+              <td className="py-2 text-[var(--text-main)] font-medium">
+                {item.source}
+              </td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.sessions.toLocaleString()}
+              </td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.users.toLocaleString()}
+              </td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.engagedSessions.toLocaleString()}
+              </td>
+              
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.sessions > 0
+                  ? (
+                      (item.engagedSessions / item.sessions) *
+                      100
+                    ).toFixed(1)
+                  : "0.0"}
+                %
+              </td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+  {formatDuration(
+    item.sessions > 0
+      ? item.userEngagementDuration / item.sessions
+      : 0
+  )}
+</td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.share.toFixed(1)}%
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+    <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+      Top Landing Pages
+    </h3>
+
+    <p className="text-xs text-[var(--text-muted)] mb-4">
+      Pages receiving the most sessions
+    </p>
+
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+            <th className="text-left py-2 font-semibold">
+              Landing Page
+            </th>
+            <th className="text-right py-2 font-semibold">Sessions</th>
+            <th className="text-right py-2 font-semibold">Users</th>
+            <th className="text-right py-2 font-semibold">
+              Engaged Sessions
+            </th>
+            <th className="text-right py-2 font-semibold">
+              Engagement Rate
+            </th>
+            <th className="text-right py-2 font-semibold">
+  Avg Engagement Time
+</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {topLandingPages.slice(0, 8).map((item) => (
+            <tr
+              key={item.landingPage}
+              className="border-b border-[var(--border-soft)] last:border-0"
+            >
+              <td className="py-2 text-[var(--text-main)] font-medium max-w-[240px] truncate">
+                {item.landingPage}
+              </td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.sessions.toLocaleString()}
+              </td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.users.toLocaleString()}
+              </td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.engagedSessions.toLocaleString()}
+              </td>
+
+              <td className="py-2 text-right text-[var(--text-main)]">
+                {item.sessions > 0
+                  ? (
+                      (item.engagedSessions / item.sessions) *
+                      100
+                    ).toFixed(1)
+                  : "0.0"}
+                %
+              </td>
+              <td className="py-2 text-right text-[var(--text-main)]">
+  {formatDuration(
+    item.sessions > 0
+      ? item.userEngagementDuration / item.sessions
+      : 0
+  )}
+</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
               {error && <p className="text-sm text-red-500 mt-3">{error}</p>}
             </div>

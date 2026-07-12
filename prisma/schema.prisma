@@ -144,6 +144,9 @@ model GaDailyMetric {
   sessions    Int @default(0)
   users       Int @default(0)
   conversions Int @default(0)
+  engagedSessions Int   @default(0)
+  engagementRate  Float @default(0)
+  userEngagementDuration Float @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

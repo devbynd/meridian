@@ -98,6 +98,10 @@ console.log("ALL GA PROPERTIES:", allGaProperties);
         { name: "sessions" },
         { name: "totalUsers" },
         { name: "conversions" },
+        { name: "engagedSessions" },
+        { name: "engagementRate" },
+          { name: "userEngagementDuration" },
+
       ],
     });
 
@@ -123,6 +127,11 @@ console.log("ALL GA PROPERTIES:", allGaProperties);
       const sessions = Number(row.metricValues?.[0]?.value || 0);
       const users = Number(row.metricValues?.[1]?.value || 0);
       const conversions = Number(row.metricValues?.[2]?.value || 0);
+      const engagedSessions = Number(row.metricValues?.[3]?.value || 0);
+      const engagementRate = Number(row.metricValues?.[4]?.value || 0);
+      const userEngagementDuration = Number(
+  row.metricValues?.[5]?.value || 0
+);
 
       if (!dateValue) continue;
 
@@ -142,6 +151,9 @@ console.log("ALL GA PROPERTIES:", allGaProperties);
           sessions,
           users,
           conversions,
+          engagedSessions,
+          engagementRate,
+          userEngagementDuration,
         },
         create: {
           gaPropertyId: gaProperty.id,
@@ -152,6 +164,9 @@ console.log("ALL GA PROPERTIES:", allGaProperties);
           sessions,
           users,
           conversions,
+          engagedSessions,
+          engagementRate,
+          userEngagementDuration,
         },
       });
 
