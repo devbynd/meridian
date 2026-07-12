@@ -14,16 +14,17 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-type AiMetric = {
+type TrafficMetric = {
   date?: string;
   source?: string;
   landingPage?: string;
+  medium?: string;
   sessions?: number;
   users?: number;
   conversions?: number;
 };
 
-function AiTrafficPageContent() {
+function TrafficPageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -31,9 +32,15 @@ function AiTrafficPageContent() {
   const clientId = searchParams.get("clientId");
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [metrics, setMetrics] = useState<AiMetric[]>([]);
+  const [metrics, setMetrics] = useState<TrafficMetric[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [trafficType, setTrafficType] = useState<
+  "all" | "ai" | "organic" | "social" | "direct" | "referral" | "paid"
+>("all");
+
+const [selectedSource, setSelectedSource] = useState("all");
+const [availableSources, setAvailableSources] = useState<string[]>([]);
 
   const [syncing, setSyncing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
@@ -81,6 +88,7 @@ function AiTrafficPageContent() {
   const [datePreset, setDatePreset] = useState<
     "last7" | "last30" | "thisMonth" | "allTime" | "custom"
   >("thisMonth");
+  
 
   const presetButtonClass = (preset: typeof datePreset) =>
     `px-3 py-1.5 rounded-full text-xs font-semibold transition ${
@@ -93,7 +101,10 @@ function AiTrafficPageContent() {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
 
-  const loadAiTraffic = useCallback(async () => {
+  const [selectedMedium, setSelectedMedium] = useState("all");
+const [availableMediums, setAvailableMediums] = useState<string[]>([]);
+
+  const loadTrafficAcquisition= useCallback(async () => {
     if (status !== "authenticated" || !clientId) {
       setLoading(false);
       return;
@@ -104,29 +115,40 @@ function AiTrafficPageContent() {
 
     try {
       const res = await fetch(
-        `/api/ga4/ai-traffic?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}`
-      );
+`/api/ga4/traffic-acquisition?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}&trafficType=${trafficType}&source=${encodeURIComponent(selectedSource)}&medium=${encodeURIComponent(selectedMedium)}`);
 
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data?.error || "Failed to load AI traffic.");
+        setError(data?.error || "Failed to load Traffic Acquisition.");
         setMetrics([]);
         return;
       }
 
       setMetrics(data.metrics || []);
+      setAvailableSources(data.availableSources || []);
+      setAvailableMediums(data.availableMediums || []);
     } catch {
-      setError("Failed to load AI traffic.");
+      setError("Failed to load Traffic Acquisition.");
       setMetrics([]);
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, appliedStartDate, appliedEndDate]);
+  }, [
+  status,
+  clientId,
+  appliedStartDate,
+  appliedEndDate,
+  trafficType,
+  selectedSource,
+  selectedMedium,
+]);
 
   useEffect(() => {
-    void loadAiTraffic();
-  }, [loadAiTraffic]);
+    void loadTrafficAcquisition();
+  }, [loadTrafficAcquisition]);
+
+  
 
   const refreshAnalytics = async () => {
     if (!clientId) return;
@@ -140,9 +162,11 @@ function AiTrafficPageContent() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          clientId,
-        }),
+       body: JSON.stringify({
+  clientId,
+  start: appliedStartDate,
+  end: appliedEndDate,
+}),
       });
 
       const data = await res.json();
@@ -153,7 +177,7 @@ function AiTrafficPageContent() {
       }
 
       setLastUpdated(data.lastSyncedAt || new Date().toISOString());
-      await loadAiTraffic();
+      await loadTrafficAcquisition();
     } catch {
       setError("Failed to refresh GA4 data.");
     } finally {
@@ -161,23 +185,46 @@ function AiTrafficPageContent() {
     }
   };
 
-  const totalSessions = metrics.reduce(
-    (sum, item) => sum + Number(item.sessions || 0),
-    0
-  );
+const filteredMetrics = metrics;
 
-  const totalUsers = metrics.reduce(
-    (sum, item) => sum + Number(item.users || 0),
-    0
-  );
+const totalSessions = filteredMetrics.reduce(
+  (sum, item) => sum + Number(item.sessions || 0),
+  0
+);
 
-  const totalConversions = metrics.reduce(
-    (sum, item) => sum + Number(item.conversions || 0),
-    0
-  );
+const totalUsers = filteredMetrics.reduce(
+  (sum, item) => sum + Number(item.users || 0),
+  0
+);
+
+const totalConversions = filteredMetrics.reduce(
+  (sum, item) => sum + Number(item.conversions || 0),
+  0
+);
+
+ const sourceOptions = availableSources;
+
+
+useEffect(() => {
+  if (
+    selectedSource !== "all" &&
+    !availableSources.includes(selectedSource)
+  ) {
+    setSelectedSource("all");
+  }
+}, [selectedSource, availableSources]);
+
+useEffect(() => {
+  if (
+    selectedMedium !== "all" &&
+    !availableMediums.includes(selectedMedium)
+  ) {
+    setSelectedMedium("all");
+  }
+}, [selectedMedium, availableMediums]);
 
   const topPlatforms = Object.values(
-    metrics.reduce(
+    filteredMetrics.reduce(
       (
         acc: Record<
           string,
@@ -213,8 +260,8 @@ function AiTrafficPageContent() {
 
   const topSourceName = topPlatforms[0]?.source ?? "N/A";
 
-  const dailyAiSessions = Object.values(
-    metrics.reduce(
+  const dailySessions = Object.values(
+    filteredMetrics.reduce(
       (acc: Record<string, { date: string; sessions: number }>, item) => {
         const date = item.date?.split("T")[0] || "Unknown";
 
@@ -231,7 +278,7 @@ function AiTrafficPageContent() {
   ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   const topLandingPages = Object.values(
-    metrics.reduce(
+    filteredMetrics.reduce(
       (
         acc: Record<
           string,
@@ -259,11 +306,14 @@ function AiTrafficPageContent() {
       {}
     )
   ).sort((a, b) => b.sessions - a.sessions);
+  
+
+  
 
   if (status === "loading") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
-        <div className="text-sm text-[var(--text-muted)]">Loading AI traffic...</div>
+        <div className="text-sm text-[var(--text-muted)]">Loading Traffic Acquisition...</div>
       </div>
     );
   }
@@ -286,14 +336,12 @@ function AiTrafficPageContent() {
               <h1 className="text-lg font-black text-[var(--text-main)]">
                 Dashboard /{" "}
                 <span className="text-[var(--text-muted)] font-normal">
-                  AI Traffic
+                  Traffic Acquisition
                 </span>
               </h1>
 
               <p className="text-xs text-[var(--text-muted)] mt-0.5 max-w-3xl">
-                Monitor website traffic referred by AI platforms using Google Analytics 4.
-                Data includes referrals from ChatGPT, Perplexity, Gemini, Claude,
-                Microsoft Copilot, and other supported AI sources.
+                Analyze where website traffic comes from using Google Analytics 4, including search, social, direct, referral, paid, and AI sources.
               </p>
             </div>
 
@@ -316,7 +364,7 @@ function AiTrafficPageContent() {
           </div>
 
           <p className="text-sm text-[var(--text-muted)] mb-4">
-            Showing AI referral traffic from{" "}
+            Showing traffic acquisition data from{" "}
             <span className="font-semibold text-[var(--text-main)]">
               {formatDisplayDate(appliedStartDate)}
             </span>{" "}
@@ -354,7 +402,75 @@ function AiTrafficPageContent() {
                 className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
               />
             </div>
+<div>
+  <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+    Traffic Type
+  </label>
 
+  <select
+    value={trafficType}
+    onChange={(e) =>
+      setTrafficType(
+        e.target.value as
+          | "all"
+          | "ai"
+          | "organic"
+          | "social"
+          | "direct"
+          | "referral"
+          | "paid"
+      )
+    }
+    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+  >
+    <option value="all">All Traffic</option>
+    <option value="ai">AI Traffic</option>
+    <option value="organic">Organic Search</option>
+    <option value="social">Social</option>
+    <option value="direct">Direct</option>
+    <option value="referral">Referral</option>
+    <option value="paid">Paid</option>
+  </select>
+</div>
+
+<div>
+  <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+    Source
+  </label>
+
+  <select
+    value={selectedSource}
+    onChange={(e) => setSelectedSource(e.target.value)}
+    className="min-w-40 border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+  >
+    <option value="all">All Sources</option>
+
+    {sourceOptions.map((source) => (
+      <option key={source} value={source}>
+        {source}
+      </option>
+    ))}
+  </select>
+</div>
+<div>
+  <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+    Medium
+  </label>
+
+  <select
+    value={selectedMedium}
+    onChange={(e) => setSelectedMedium(e.target.value)}
+    className="min-w-36 border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+  >
+    <option value="all">All Mediums</option>
+
+    {availableMediums.map((medium) => (
+      <option key={medium} value={medium}>
+        {medium}
+      </option>
+    ))}
+  </select>
+</div>
             <div className="flex flex-wrap gap-2 lg:ml-auto">
               <button
                 onClick={() => {
@@ -450,19 +566,19 @@ function AiTrafficPageContent() {
                 No client selected
               </h2>
               <p className="text-sm text-[var(--text-muted)]">
-                Select a client from the sidebar to view AI traffic data.
+                Select a client from the sidebar to view Traffic Acquisition data.
               </p>
             </div>
           ) : loading ? (
             <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
-              <p className="text-sm text-[var(--text-muted)]">Loading AI traffic...</p>
+              <p className="text-sm text-[var(--text-muted)]">Loading Traffic Acquisition...</p>
             </div>
           ) : (
             <div>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
                 <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    AI Referred Sessions
+                    Sessions
                   </p>
                   <p className="text-2xl font-black text-[var(--text-main)]">
                     {totalSessions.toLocaleString()}
@@ -474,7 +590,7 @@ function AiTrafficPageContent() {
 
                 <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    AI Referred Users
+                    Users
                   </p>
                   <p className="text-2xl font-black text-[var(--text-main)]">
                     {totalUsers.toLocaleString()}
@@ -486,7 +602,7 @@ function AiTrafficPageContent() {
 
                 <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    AI Referred Conversions
+                    Key Events
                   </p>
                   <p className="text-2xl font-black text-[var(--text-main)]">
                     {totalConversions.toLocaleString()}
@@ -498,7 +614,7 @@ function AiTrafficPageContent() {
 
                 <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Leading AI Platform
+                    Top Traffic Source
                   </p>
                   <p className="text-2xl font-black text-[var(--text-main)] truncate">
                     {topSourceName}
@@ -511,15 +627,15 @@ function AiTrafficPageContent() {
 
               <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
                 <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                  AI Referral Trend
+                  Traffic Trend
                 </h3>
                 <p className="text-xs text-[var(--text-muted)] mb-4">
-                  Sessions referred by AI platforms over the selected period.
+                  Website sessions over the selected period
                 </p>
 
-                {dailyAiSessions.length > 0 ? (
+                {dailySessions.length > 0 ? (
                   <ResponsiveContainer width="100%" height={260}>
-                    <LineChart data={dailyAiSessions}>
+                    <LineChart data={dailySessions}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                       <XAxis
                         dataKey="date"
@@ -529,7 +645,7 @@ function AiTrafficPageContent() {
                       <YAxis tick={{ fontSize: 10 }} />
                       <Tooltip
                         labelFormatter={(label) => formatDisplayDate(String(label))}
-                        formatter={(value) => [`${value} Sessions`, "AI Referrals"]}
+                        formatter={(value) => [`${Number(value).toLocaleString()} Sessions`, "Traffic"]}
                       />
                       <Line
                         type="monotone"
@@ -544,7 +660,7 @@ function AiTrafficPageContent() {
                 ) : (
                   <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                     <p className="text-xs text-[var(--text-muted)]">
-                      No AI referral data for this date range
+                      No traffic data for this date range
                     </p>
                   </div>
                 )}
@@ -553,21 +669,21 @@ function AiTrafficPageContent() {
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
                 <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
                   <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                    Top AI Platforms
+                    Top Sources
                   </h3>
                   <p className="text-xs text-[var(--text-muted)] mb-4">
-                    AI referral sources ranked by sessions
+                    Traffic sources ranked by sessions
                   </p>
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
-                          <th className="text-left py-2 font-semibold">Platform</th>
+                          <th className="text-left py-2 font-semibold">Source</th>
                           <th className="text-right py-2 font-semibold">Sessions</th>
                           <th className="text-right py-2 font-semibold">Users</th>
-                          <th className="text-right py-2 font-semibold">Conversions</th>
-                          <th className="text-right py-2 font-semibold">% of AI Traffic</th>
+                          <th className="text-right py-2 font-semibold">Key Events</th>
+                          <th className="text-right py-2 font-semibold">Traffic Share</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -600,10 +716,10 @@ function AiTrafficPageContent() {
 
                 <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
                   <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                    Top AI Landing Pages
+                    Top Landing Pages
                   </h3>
                   <p className="text-xs text-[var(--text-muted)] mb-4">
-                    Pages receiving the most AI-referred sessions
+                    Pages receiving the most sessions
                   </p>
 
                   <div className="overflow-x-auto">
@@ -613,7 +729,7 @@ function AiTrafficPageContent() {
                           <th className="text-left py-2 font-semibold">Landing Page</th>
                           <th className="text-right py-2 font-semibold">Sessions</th>
                           <th className="text-right py-2 font-semibold">Users</th>
-                          <th className="text-right py-2 font-semibold">Conversions</th>
+                          <th className="text-right py-2 font-semibold">Key Events</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -652,16 +768,16 @@ function AiTrafficPageContent() {
 }
 
 
-export default function AiTrafficPage() {
+export default function TrafficAcquisitionPage() {
   return (
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
-          <div className="text-sm text-[var(--text-muted)]">Loading AI traffic...</div>
+          <div className="text-sm text-[var(--text-muted)]">Loading Traffic Acquisition...</div>
         </div>
       }
     >
-      <AiTrafficPageContent />
+      <TrafficPageContent />
     </Suspense>
   );
 }

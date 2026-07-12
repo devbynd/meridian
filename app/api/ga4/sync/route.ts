@@ -114,6 +114,12 @@ console.log("ALL GA PROPERTIES:", allGaProperties);
     ? row.dimensionValues?.[3]?.value
     : "Unknown Page";
 
+    console.log({
+  source,
+  medium,
+  landingPage,
+});
+
       const sessions = Number(row.metricValues?.[0]?.value || 0);
       const users = Number(row.metricValues?.[1]?.value || 0);
       const conversions = Number(row.metricValues?.[2]?.value || 0);

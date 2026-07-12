@@ -46,7 +46,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
     { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
     { label: "Performance", href: "/dashboard/performance", icon: BarChart3 },
     { label: "Audience", href: "/dashboard/audience", icon: Users },
-    { label: "AI Traffic", href: "/dashboard/ai-traffic", icon: BarChart3 },
+    { label: "Traffic Acquisition", href: "/dashboard/traffic-acquisition", icon: BarChart3 },
     { label: "Connections", href: "/dashboard/connections", icon: Link2 },
     { label: "Sync Logs", href: "/dashboard/sync-logs", icon: RefreshCcw },
   ];
