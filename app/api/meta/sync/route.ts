@@ -442,6 +442,9 @@ const graphAccessToken = accessToken;
 
   const pageJson = await pageRes.json();
 
+
+  console.log("FACEBOOK PAGE RESPONSE:", pageJson);
+
   if (pageJson?.error) {
     throw new Error(pageJson.error.message);
   }
@@ -472,9 +475,8 @@ const graphAccessToken = accessToken;
 
   const fbInsightsMetrics = [
   "page_post_engagements",
-  "page_follows",
+  "page_daily_follows",
   "page_views_total",
-  "page_impressions_unique",
 ].join(",");
 
 const fbInsightsRes = await fetch(
@@ -482,6 +484,7 @@ const fbInsightsRes = await fetch(
 );
 
 const fbInsightsJson = await fbInsightsRes.json();
+
 
 if (!fbInsightsJson?.error) {
   for (const insight of fbInsightsJson.data || []) {

@@ -123,6 +123,7 @@ model GaProperty {
   propertyId   String
   propertyName String?
   status       String   @default("active")
+  lastSyncedAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

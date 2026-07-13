@@ -119,6 +119,10 @@ const [availableSources, setAvailableSources] = useState<string[]>([]);
   const [selectedMedium, setSelectedMedium] = useState("all");
 const [availableMediums, setAvailableMediums] = useState<string[]>([]);
 
+const [trendMetric, setTrendMetric] = useState<
+  "sessions" | "users" | "engagedSessions" | "engagementRate" | "avgEngagementTime"
+>("sessions");
+
   const loadTrafficAcquisition= useCallback(async () => {
     if (status !== "authenticated" || !clientId) {
       setLoading(false);
@@ -143,6 +147,7 @@ const [availableMediums, setAvailableMediums] = useState<string[]>([]);
       setMetrics(data.metrics || []);
       setAvailableSources(data.availableSources || []);
       setAvailableMediums(data.availableMediums || []);
+      setLastUpdated(data.lastSyncedAt || null);
     } catch {
       setError("Failed to load Traffic Acquisition.");
       setMetrics([]);
@@ -239,6 +244,14 @@ const averageEngagementTimePerSession =
 
  const sourceOptions = availableSources;
 
+ const trendMetricLabel = {
+  sessions: "sessions",
+  users: "users",
+  engagedSessions: "engaged sessions",
+  engagementRate: "engagement rate",
+  avgEngagementTime: "average engagement time",
+}[trendMetric];
+
 
 useEffect(() => {
   if (
@@ -258,7 +271,7 @@ useEffect(() => {
   }
 }, [selectedMedium, availableMediums]);
 
-  const topPlatforms = Object.values(
+  const topSources = Object.values(
     filteredMetrics.reduce(
       (
         acc: Record<
@@ -300,29 +313,67 @@ useEffect(() => {
     )
   ).sort((a, b) => b.sessions - a.sessions);
 
-  const topPlatformsWithShare = topPlatforms.map((platform) => ({
+  const topSourcesWithShare = topSources.map((platform) => ({
     ...platform,
     share: totalSessions > 0 ? (platform.sessions / totalSessions) * 100 : 0,
   }));
 
-  const topSourceName = topPlatforms[0]?.source ?? "N/A";
+  const topSourceName = topSources[0]?.source ?? "N/A";
 
-  const dailySessions = Object.values(
-    filteredMetrics.reduce(
-      (acc: Record<string, { date: string; sessions: number }>, item) => {
-        const date = item.date?.split("T")[0] || "Unknown";
-
-        if (!acc[date]) {
-          acc[date] = { date, sessions: 0 };
+  const dailyTrendData = Object.values(
+  filteredMetrics.reduce(
+    (
+      acc: Record<
+        string,
+        {
+          date: string;
+          sessions: number;
+          users: number;
+          engagedSessions: number;
+          userEngagementDuration: number;
         }
+      >,
+      item
+    ) => {
+      const date = item.date?.split("T")[0] || "Unknown";
 
-        acc[date].sessions += Number(item.sessions || 0);
+      if (!acc[date]) {
+        acc[date] = {
+          date,
+          sessions: 0,
+          users: 0,
+          engagedSessions: 0,
+          userEngagementDuration: 0,
+        };
+      }
 
-        return acc;
-      },
-      {}
-    )
-  ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      acc[date].sessions += Number(item.sessions || 0);
+      acc[date].users += Number(item.users || 0);
+      acc[date].engagedSessions += Number(item.engagedSessions || 0);
+      acc[date].userEngagementDuration += Number(
+        item.userEngagementDuration || 0
+      );
+
+      return acc;
+    },
+    {}
+  )
+)
+  .map((item) => ({
+    ...item,
+    engagementRate:
+      item.sessions > 0
+        ? (item.engagedSessions / item.sessions) * 100
+        : 0,
+    avgEngagementTime:
+      item.sessions > 0
+        ? item.userEngagementDuration / item.sessions
+        : 0,
+  }))
+  .sort(
+    (a, b) =>
+      new Date(a.date).getTime() - new Date(b.date).getTime()
+  );
 
   const topLandingPages = Object.values(
     filteredMetrics.reduce(
@@ -379,6 +430,8 @@ acc[landingPage].userEngagementDuration += Number(
     );
   }
 
+  
+
   return (
     <div className="flex min-h-screen bg-[var(--app-bg)]">
       <Sidebar
@@ -434,193 +487,204 @@ acc[landingPage].userEngagementDuration += Number(
               {formatDisplayDate(appliedEndDate)}
             </span>
           </p>
+{/* Date Range Card */}
+<div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-4 mb-4">
+  <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <p className="text-xs font-semibold text-[var(--text-main)]">
+        Date Range:
+      </p>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
-            <p className="text-xs font-semibold text-[var(--text-main)]">
-              Date Range:
-            </p>
+      <div className="flex items-center gap-2">
+        <input
+          type="date"
+          value={startDate}
+          onChange={(e) => {
+            setStartDate(e.target.value);
+            setDatePreset("custom");
+          }}
+          className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        />
 
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  setDatePreset("custom");
-                }}
-                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-              />
+        <span className="text-xs text-[var(--text-muted)]">to</span>
 
-              <span className="text-xs text-[var(--text-muted)]">to</span>
+        <input
+          type="date"
+          value={endDate}
+          onChange={(e) => {
+            setEndDate(e.target.value);
+            setDatePreset("custom");
+          }}
+          className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        />
+      </div>
+    </div>
 
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
-                  setDatePreset("custom");
-                }}
-                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-              />
-            </div>
-<div>
-  <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
-    Traffic Type
-  </label>
+    <div className="flex flex-wrap gap-2 lg:ml-auto">
+      <button
+        onClick={() => {
+          const end = new Date();
+          const start = new Date();
+          start.setDate(start.getDate() - 7);
 
-  <select
-    value={trafficType}
-    onChange={(e) =>
-      setTrafficType(
-        e.target.value as
-          | "all"
-          | "ai"
-          | "organic"
-          | "social"
-          | "direct"
-          | "referral"
-          | "paid"
-      )
-    }
-    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-  >
-    <option value="all">All Traffic</option>
-    <option value="ai">AI Traffic</option>
-    <option value="organic">Organic Search</option>
-    <option value="social">Social</option>
-    <option value="direct">Direct</option>
-    <option value="referral">Referral</option>
-    <option value="paid">Paid</option>
-  </select>
+          const startValue = formatDateLocal(start);
+          const endValue = formatDateLocal(end);
+
+          setStartDate(startValue);
+          setEndDate(endValue);
+          setAppliedStartDate(startValue);
+          setAppliedEndDate(endValue);
+          setDatePreset("last7");
+        }}
+        className={presetButtonClass("last7")}
+      >
+        Last 7 days
+      </button>
+
+      <button
+        onClick={() => {
+          const end = new Date();
+          const start = new Date();
+          start.setDate(start.getDate() - 30);
+
+          const startValue = formatDateLocal(start);
+          const endValue = formatDateLocal(end);
+
+          setStartDate(startValue);
+          setEndDate(endValue);
+          setAppliedStartDate(startValue);
+          setAppliedEndDate(endValue);
+          setDatePreset("last30");
+        }}
+        className={presetButtonClass("last30")}
+      >
+        Last 30 days
+      </button>
+
+      <button
+        onClick={() => {
+          const end = new Date();
+          const start = new Date(end.getFullYear(), end.getMonth(), 1);
+
+          const startValue = formatDateLocal(start);
+          const endValue = formatDateLocal(end);
+
+          setStartDate(startValue);
+          setEndDate(endValue);
+          setAppliedStartDate(startValue);
+          setAppliedEndDate(endValue);
+          setDatePreset("thisMonth");
+        }}
+        className={presetButtonClass("thisMonth")}
+      >
+        This month
+      </button>
+
+      <button
+        onClick={() => {
+          const startValue = "2025-01-01";
+          const endValue = formatDateLocal(new Date());
+
+          setStartDate(startValue);
+          setEndDate(endValue);
+          setAppliedStartDate(startValue);
+          setAppliedEndDate(endValue);
+          setDatePreset("allTime");
+        }}
+        className={presetButtonClass("allTime")}
+      >
+        All time
+      </button>
+
+      <button
+        onClick={() => {
+          setAppliedStartDate(startDate);
+          setAppliedEndDate(endDate);
+          setDatePreset("custom");
+        }}
+        className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
+      >
+        Apply
+      </button>
+    </div>
+  </div>
 </div>
 
-<div>
-  <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
-    Source
-  </label>
+{/* Traffic Filters Card */}
+<div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-4 mb-6">
+  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <div>
+      <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+        Traffic Type
+      </label>
 
-  <select
-    value={selectedSource}
-    onChange={(e) => setSelectedSource(e.target.value)}
-    className="min-w-40 border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-  >
-    <option value="all">All Sources</option>
+      <select
+        value={trafficType}
+        onChange={(e) =>
+          setTrafficType(
+            e.target.value as
+              | "all"
+              | "ai"
+              | "organic"
+              | "social"
+              | "direct"
+              | "referral"
+              | "paid"
+          )
+        }
+        className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+      >
+        <option value="all">All Traffic</option>
+        <option value="ai">AI Traffic</option>
+        <option value="organic">Organic Search</option>
+        <option value="social">Social</option>
+        <option value="direct">Direct</option>
+        <option value="referral">Referral</option>
+        <option value="paid">Paid</option>
+      </select>
+    </div>
 
-    {sourceOptions.map((source) => (
-      <option key={source} value={source}>
-        {source}
-      </option>
-    ))}
-  </select>
+    <div>
+      <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+        Source
+      </label>
+
+      <select
+        value={selectedSource}
+        onChange={(e) => setSelectedSource(e.target.value)}
+        className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+      >
+        <option value="all">All Sources</option>
+
+        {sourceOptions.map((source) => (
+          <option key={source} value={source}>
+            {source}
+          </option>
+        ))}
+      </select>
+    </div>
+
+    <div>
+      <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
+        Medium
+      </label>
+
+      <select
+        value={selectedMedium}
+        onChange={(e) => setSelectedMedium(e.target.value)}
+        className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+      >
+        <option value="all">All Mediums</option>
+
+        {availableMediums.map((medium) => (
+          <option key={medium} value={medium}>
+            {medium}
+          </option>
+        ))}
+      </select>
+    </div>
+  </div>
 </div>
-<div>
-  <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
-    Medium
-  </label>
-
-  <select
-    value={selectedMedium}
-    onChange={(e) => setSelectedMedium(e.target.value)}
-    className="min-w-36 border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-  >
-    <option value="all">All Mediums</option>
-
-    {availableMediums.map((medium) => (
-      <option key={medium} value={medium}>
-        {medium}
-      </option>
-    ))}
-  </select>
-</div>
-            <div className="flex flex-wrap gap-2 lg:ml-auto">
-              <button
-                onClick={() => {
-                  const end = new Date();
-                  const start = new Date();
-                  start.setDate(start.getDate() - 7);
-
-                  const startValue = formatDateLocal(start);
-                  const endValue = formatDateLocal(end);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("last7");
-                }}
-                className={presetButtonClass("last7")}
-              >
-                Last 7 days
-              </button>
-
-              <button
-                onClick={() => {
-                  const end = new Date();
-                  const start = new Date();
-                  start.setDate(start.getDate() - 30);
-
-                  const startValue = formatDateLocal(start);
-                  const endValue = formatDateLocal(end);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("last30");
-                }}
-                className={presetButtonClass("last30")}
-              >
-                Last 30 days
-              </button>
-
-              <button
-                onClick={() => {
-                  const end = new Date();
-                  const start = new Date(end.getFullYear(), end.getMonth(), 1);
-
-                  const startValue = formatDateLocal(start);
-                  const endValue = formatDateLocal(end);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("thisMonth");
-                }}
-                className={presetButtonClass("thisMonth")}
-              >
-                This month
-              </button>
-
-              <button
-                onClick={() => {
-                  const startValue = "2025-01-01";
-                  const endValue = formatDateLocal(new Date());
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("allTime");
-                }}
-                className={presetButtonClass("allTime")}
-              >
-                All time
-              </button>
-
-              <button
-                onClick={() => {
-                  setAppliedStartDate(startDate);
-                  setAppliedEndDate(endDate);
-                  setDatePreset("custom");
-                }}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
           {!clientId ? (
             <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
               <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
@@ -701,16 +765,42 @@ acc[landingPage].userEngagementDuration += Number(
 
 
               <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
-                <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                  Traffic Trend
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mb-4">
-                  Website sessions over the selected period
-                </p>
+               <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
+  <div>
+    <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+      Traffic Trend
+    </h3>
 
-                {dailySessions.length > 0 ? (
+    <p className="text-xs text-[var(--text-muted)]">
+      Daily {trendMetricLabel} over the selected period
+    </p>
+  </div>
+
+  <select
+    value={trendMetric}
+    onChange={(e) =>
+      setTrendMetric(
+        e.target.value as
+          | "sessions"
+          | "users"
+          | "engagedSessions"
+          | "engagementRate"
+          | "avgEngagementTime"
+      )
+    }
+    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+  >
+    <option value="sessions">Sessions</option>
+    <option value="users">Users</option>
+    <option value="engagedSessions">Engaged Sessions</option>
+    <option value="engagementRate">Engagement Rate</option>
+    <option value="avgEngagementTime">Avg Engagement Time</option>
+  </select>
+</div>
+
+                {dailyTrendData.length > 0 ? (
                   <ResponsiveContainer width="100%" height={260}>
-                    <LineChart data={dailySessions}>
+                    <LineChart data={dailyTrendData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                       <XAxis
                         dataKey="date"
@@ -718,18 +808,40 @@ acc[landingPage].userEngagementDuration += Number(
                         tickFormatter={formatChartDate}
                       />
                       <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip
-                        labelFormatter={(label) => formatDisplayDate(String(label))}
-                        formatter={(value) => [`${Number(value).toLocaleString()} Sessions`, "Traffic"]}
-                      />
+                   <Tooltip
+  labelFormatter={(label) => formatDisplayDate(String(label))}
+  formatter={(value) => {
+    const numericValue = Number(value || 0);
+
+    if (trendMetric === "engagementRate") {
+      return [`${numericValue.toFixed(1)}%`, "Engagement Rate"];
+    }
+
+    if (trendMetric === "avgEngagementTime") {
+      return [formatDuration(numericValue), "Avg Engagement Time"];
+    }
+
+    const labels = {
+      sessions: "Sessions",
+      users: "Users",
+      engagedSessions: "Engaged Sessions",
+    };
+
+
+    return [
+      numericValue.toLocaleString(),
+      labels[trendMetric as keyof typeof labels],
+    ];
+  }}
+/>
                       <Line
-                        type="monotone"
-                        dataKey="sessions"
-                        stroke="#1a73e8"
-                        strokeWidth={2.5}
-                        dot={false}
-                        activeDot={{ r: 4 }}
-                      />
+  type="monotone"
+  dataKey={trendMetric}
+  stroke="#1a73e8"
+  strokeWidth={2.5}
+  dot={false}
+  activeDot={{ r: 4 }}
+/>
                     </LineChart>
                   </ResponsiveContainer>
                 ) : (
@@ -741,7 +853,7 @@ acc[landingPage].userEngagementDuration += Number(
                 )}
               </div>
 
-           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
+<div className="space-y-4 mb-6">  
   <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
     <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
       Top Sources
@@ -752,12 +864,11 @@ acc[landingPage].userEngagementDuration += Number(
     </p>
 
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
+<table className="w-full min-w-[760px] text-sm">        <thead>
           <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
             <th className="text-left py-2 font-semibold">Source</th>
-            <th className="text-right py-2 font-semibold">Sessions</th>
-            <th className="text-right py-2 font-semibold">Users</th>
+          <th className="text-right py-2 px-3 font-semibold">Sessions</th>
+<th className="text-right py-2 px-3 font-semibold">Users</th>
          
             <th className="text-right py-2 font-semibold">
               Engaged Sessions
@@ -778,53 +889,60 @@ acc[landingPage].userEngagementDuration += Number(
           </tr>
         </thead>
 
-        <tbody>
-          {topPlatformsWithShare.slice(0, 8).map((item) => (
-            <tr
-              key={item.source}
-              className="border-b border-[var(--border-soft)] last:border-0"
-            >
-              <td className="py-2 text-[var(--text-main)] font-medium">
-                {item.source}
-              </td>
+       <tbody>
+  {topSourcesWithShare.length > 0 ? (
+    topSourcesWithShare.slice(0, 8).map((item) => (
+      <tr
+        key={item.source}
+        className="border-b border-[var(--border-soft)] last:border-0"
+      >
+        <td className="py-2 text-[var(--text-main)] font-medium">
+          {item.source}
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.sessions.toLocaleString()}
-              </td>
+        <td className="py-2 px-3 text-right text-[var(--text-main)]">
+          {item.sessions.toLocaleString()}
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.users.toLocaleString()}
-              </td>
+        <td className="py-2 px-3 text-right text-[var(--text-main)]">
+          {item.users.toLocaleString()}
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.engagedSessions.toLocaleString()}
-              </td>
-              
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {item.engagedSessions.toLocaleString()}
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.sessions > 0
-                  ? (
-                      (item.engagedSessions / item.sessions) *
-                      100
-                    ).toFixed(1)
-                  : "0.0"}
-                %
-              </td>
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {item.sessions > 0
+            ? ((item.engagedSessions / item.sessions) * 100).toFixed(1)
+            : "0.0"}
+          %
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-  {formatDuration(
-    item.sessions > 0
-      ? item.userEngagementDuration / item.sessions
-      : 0
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {formatDuration(
+            item.sessions > 0
+              ? item.userEngagementDuration / item.sessions
+              : 0
+          )}
+        </td>
+
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {item.share.toFixed(1)}%
+        </td>
+      </tr>
+    ))
+  ) : (
+    <tr>
+      <td
+        colSpan={7}
+        className="py-10 text-center text-xs text-[var(--text-muted)]"
+      >
+        No source data for the selected filters
+      </td>
+    </tr>
   )}
-</td>
-
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.share.toFixed(1)}%
-              </td>
-            </tr>
-          ))}
-        </tbody>
+</tbody>
       </table>
     </div>
   </div>
@@ -858,48 +976,56 @@ acc[landingPage].userEngagementDuration += Number(
 </th>
           </tr>
         </thead>
+<tbody>
+  {topLandingPages.length > 0 ? (
+    topLandingPages.slice(0, 8).map((item) => (
+      <tr
+        key={item.landingPage}
+        className="border-b border-[var(--border-soft)] last:border-0"
+      >
+        <td className="py-2 text-[var(--text-main)] font-medium max-w-[240px] truncate">
+          {item.landingPage}
+        </td>
 
-        <tbody>
-          {topLandingPages.slice(0, 8).map((item) => (
-            <tr
-              key={item.landingPage}
-              className="border-b border-[var(--border-soft)] last:border-0"
-            >
-              <td className="py-2 text-[var(--text-main)] font-medium max-w-[240px] truncate">
-                {item.landingPage}
-              </td>
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {item.sessions.toLocaleString()}
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.sessions.toLocaleString()}
-              </td>
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {item.users.toLocaleString()}
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.users.toLocaleString()}
-              </td>
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {item.engagedSessions.toLocaleString()}
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.engagedSessions.toLocaleString()}
-              </td>
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {item.sessions > 0
+            ? ((item.engagedSessions / item.sessions) * 100).toFixed(1)
+            : "0.0"}
+          %
+        </td>
 
-              <td className="py-2 text-right text-[var(--text-main)]">
-                {item.sessions > 0
-                  ? (
-                      (item.engagedSessions / item.sessions) *
-                      100
-                    ).toFixed(1)
-                  : "0.0"}
-                %
-              </td>
-              <td className="py-2 text-right text-[var(--text-main)]">
-  {formatDuration(
-    item.sessions > 0
-      ? item.userEngagementDuration / item.sessions
-      : 0
+        <td className="py-2 text-right text-[var(--text-main)]">
+          {formatDuration(
+            item.sessions > 0
+              ? item.userEngagementDuration / item.sessions
+              : 0
+          )}
+        </td>
+      </tr>
+    ))
+  ) : (
+    <tr>
+      <td
+        colSpan={6}
+        className="py-10 text-center text-xs text-[var(--text-muted)]"
+      >
+        No landing page data for the selected filters
+      </td>
+    </tr>
   )}
-</td>
-            </tr>
-          ))}
-        </tbody>
+</tbody>
       </table>
     </div>
   </div>
@@ -913,6 +1039,7 @@ acc[landingPage].userEngagementDuration += Number(
     </div>
   );
 }
+
 
 
 export default function TrafficAcquisitionPage() {

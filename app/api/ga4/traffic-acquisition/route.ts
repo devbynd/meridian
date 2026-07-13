@@ -233,6 +233,7 @@ return Response.json({
   availableMediums: availableMediumRows
     .map((item) => item.medium)
     .filter(Boolean),
+  lastSyncedAt: gaProperty.lastSyncedAt,
 });
 
   } catch (error) {

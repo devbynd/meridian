@@ -104,22 +104,26 @@ export async function POST(req: Request) {
         });
       }
 
+      const tokenExpiry = new Date();
+tokenExpiry.setDate(tokenExpiry.getDate() + 60);
       await prisma.metaToken.upsert({
-        where: {
-          assetId: asset.assetId,
-        },
-        update: {
-          pageToken: asset.pageToken,
-          userToken: pending.userToken,
-          lastRefreshed: new Date(),
-        },
-        create: {
-          assetId: asset.assetId,
-          pageToken: asset.pageToken,
-          userToken: pending.userToken,
-          lastRefreshed: new Date(),
-        },
-      });
+  where: {
+    assetId: asset.assetId,
+  },
+  update: {
+    pageToken: asset.pageToken,
+    userToken: pending.userToken,
+    expiresAt: tokenExpiry,
+    lastRefreshed: new Date(),
+  },
+  create: {
+    assetId: asset.assetId,
+    pageToken: asset.pageToken,
+    userToken: pending.userToken,
+    expiresAt: tokenExpiry,
+    lastRefreshed: new Date(),
+  },
+});
     }
 
     await prisma.pendingMetaConnection.delete({

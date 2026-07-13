@@ -4,10 +4,6 @@ import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 const prisma = new PrismaClient();
 const analyticsDataClient = new BetaAnalyticsDataClient();
-console.log(
-  "GOOGLE_APPLICATION_CREDENTIALS:",
-  process.env.GOOGLE_APPLICATION_CREDENTIALS
-);
 
 const AI_SOURCES = [
   "chatgpt",
@@ -48,7 +44,7 @@ export async function POST(request: Request) {
 
    const body = await request.json();
 
-console.log("RAW BODY:", body);
+
 
 const { clientId, start = "30daysAgo", end = "today" } = body;
 
@@ -64,8 +60,7 @@ const { clientId, start = "30daysAgo", end = "today" } = body;
 
     console.log("GA4 SYNC CLIENT ID RECEIVED:", clientId);
 
-const allGaProperties = await prisma.gaProperty.findMany();
-console.log("ALL GA PROPERTIES:", allGaProperties);
+
     const gaProperty = await prisma.gaProperty.findFirst({
       where: {
         clientId,
@@ -80,35 +75,53 @@ console.log("ALL GA PROPERTIES:", allGaProperties);
       );
     }
 
-    const [report] = await analyticsDataClient.runReport({
-      property: `properties/${gaProperty.propertyId}`,
-      dateRanges: [
-        {
-          startDate: start,
-          endDate: end,
-        },
-      ],
-      dimensions: [
-        { name: "date" },
-        { name: "sessionSource" },
-        { name: "sessionMedium" },
-        { name: "pagePathPlusQueryString" },
-      ],
-      metrics: [
-        { name: "sessions" },
-        { name: "totalUsers" },
-        { name: "conversions" },
-        { name: "engagedSessions" },
-        { name: "engagementRate" },
-          { name: "userEngagementDuration" },
+   const allRows = [];
+let offset = 0;
+const limit = 10000;
 
-      ],
-    });
+while (true) {
+  const [report] = await analyticsDataClient.runReport({
+    property: `properties/${gaProperty.propertyId}`,
+    dateRanges: [
+      {
+        startDate: start,
+        endDate: end,
+      },
+    ],
+    dimensions: [
+      { name: "date" },
+      { name: "sessionSource" },
+      { name: "sessionMedium" },
+      { name: "pagePathPlusQueryString" },
+    ],
+    metrics: [
+      { name: "sessions" },
+      { name: "totalUsers" },
+      { name: "conversions" },
+      { name: "engagedSessions" },
+      { name: "engagementRate" },
+      { name: "userEngagementDuration" },
+    ],
+    limit,
+    offset,
+  });
+
+  const rows = report.rows || [];
+
+  allRows.push(...rows);
+
+  if (rows.length < limit) {
+    break;
+  }
+
+  offset += limit;
+}
+  
 
     let saved = 0;
     let aiRows = 0;
 
-    for (const row of report.rows || []) {
+    for (const row of allRows) {
       const dateValue = row.dimensionValues?.[0]?.value || "";
       const source = row.dimensionValues?.[1]?.value || "(not set)";
       const medium = row.dimensionValues?.[2]?.value || "(not set)";
@@ -117,12 +130,6 @@ console.log("ALL GA PROPERTIES:", allGaProperties);
   row.dimensionValues?.[3]?.value !== "(not set)"
     ? row.dimensionValues?.[3]?.value
     : "Unknown Page";
-
-    console.log({
-  source,
-  medium,
-  landingPage,
-});
 
       const sessions = Number(row.metricValues?.[0]?.value || 0);
       const users = Number(row.metricValues?.[1]?.value || 0);
@@ -177,13 +184,28 @@ console.log("ALL GA PROPERTIES:", allGaProperties);
       }
     }
 
+    const lastSyncedAt = new Date();
+
+await prisma.gaProperty.update({
+  where: {
+    id: gaProperty.id,
+  },
+  data: {
+    lastSyncedAt,
+  },
+});
+
     return Response.json({
       success: true,
       message: `GA4 sync completed. Saved ${saved} rows.`,
       saved,
       aiRows,
       propertyId: gaProperty.propertyId,
+      lastSyncedAt,
     });
+
+    
+  
   } catch (error) {
     return Response.json(
       {
