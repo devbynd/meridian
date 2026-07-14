@@ -129,6 +129,7 @@ model GaProperty {
 
   client       Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
   dailyMetrics GaDailyMetric[]
+  syncLogs GaSyncLog[]
 
   @@unique([clientId, propertyId])
 }
@@ -156,4 +157,16 @@ model GaDailyMetric {
 
   @@unique([gaPropertyId, date, source, medium, landingPage], name: "gaPropertyId_date_source_medium_landingPage")
   @@index([gaPropertyId, date])
+}
+model GaSyncLog {
+  id           String   @id @default(cuid())
+  gaPropertyId String
+  status       String
+  message      String?
+  startedAt    DateTime
+  finishedAt   DateTime?
+
+  gaProperty GaProperty @relation(fields: [gaPropertyId], references: [id], onDelete: Cascade)
+
+  @@index([gaPropertyId, startedAt])
 }

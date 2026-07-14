@@ -35,6 +35,7 @@ function parseGaDate(dateString: string) {
 }
 
 export async function POST(request: Request) {
+  let syncLogId: string | null = null;
   try {
     const user = await getCurrentUser();
 
@@ -58,8 +59,7 @@ const { clientId, start = "30daysAgo", end = "today" } = body;
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    console.log("GA4 SYNC CLIENT ID RECEIVED:", clientId);
-
+    
 
     const gaProperty = await prisma.gaProperty.findFirst({
       where: {
@@ -74,6 +74,17 @@ const { clientId, start = "30daysAgo", end = "today" } = body;
         { status: 404 }
       );
     }
+
+    const syncLog = await prisma.gaSyncLog.create({
+  data: {
+    gaPropertyId: gaProperty.id,
+    status: "running",
+    message: "GA4 sync started",
+    startedAt: new Date(),
+  },
+});
+
+syncLogId = syncLog.id;
 
    const allRows = [];
 let offset = 0;
@@ -195,6 +206,17 @@ await prisma.gaProperty.update({
   },
 });
 
+await prisma.gaSyncLog.update({
+  where: {
+    id: syncLog.id,
+  },
+  data: {
+    status: "success",
+    message: `GA4 sync completed. Saved ${saved} rows.`,
+    finishedAt: new Date(),
+  },
+});
+
     return Response.json({
       success: true,
       message: `GA4 sync completed. Saved ${saved} rows.`,
@@ -206,12 +228,26 @@ await prisma.gaProperty.update({
 
     
   
-  } catch (error) {
-    return Response.json(
-      {
-        error: error instanceof Error ? error.message : "GA4 sync failed",
+} catch (error) {
+  if (syncLogId) {
+    await prisma.gaSyncLog.update({
+      where: {
+        id: syncLogId,
       },
-      { status: 500 }
-    );
+      data: {
+        status: "failed",
+        message:
+          error instanceof Error ? error.message : "GA4 sync failed",
+        finishedAt: new Date(),
+      },
+    });
   }
+
+  return Response.json(
+    {
+      error: error instanceof Error ? error.message : "GA4 sync failed",
+    },
+    { status: 500 }
+  );
+}
 }

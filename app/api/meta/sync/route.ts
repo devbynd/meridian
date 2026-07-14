@@ -288,6 +288,7 @@ function buildInsightsUrl(
 }
 
 export async function POST(request: Request) {
+  
   let syncLogId: string | null = null;
 
   try {
@@ -804,4 +805,5 @@ return Response.json({ error: "Invalid platform" }, { status: 400 });
     { status: 500 }
   );
 }
+
 }

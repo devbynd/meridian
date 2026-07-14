@@ -170,7 +170,7 @@ setAvailablePlatforms((prev) =>
 const isFiltered = Boolean(appliedStartDate && appliedEndDate);
   const engagementKey = isInstagram ? "accounts_engaged" : "page_post_engagements";
   const viewsKey = isInstagram ? "reach" : "page_views_total";
-  const followersKey = isInstagram ? "follower_count" : "page_follows";
+  const followersKey = isInstagram ? "follower_count" : "followers_count";
 
   const insights = useMemo(() => {
     if (!chartData.length) return null;
@@ -334,11 +334,11 @@ if (status === "loading" || loading) {
   const canShowInstagramFollowerChart =
     !isInstagram || !isFiltered || diffDays <= 30;
 
-  const followerPeriodTotal =
-    chartData.length > 1
-      ? Number(chartData[chartData.length - 1]?.[followersKey] || 0) -
-        Number(chartData[0]?.[followersKey] || 0)
-      : 0;
+ const followerPeriodTotal = Math.max(
+  0,
+  Number(chartData[chartData.length - 1]?.[followersKey] || 0) -
+    Number(chartData[0]?.[followersKey] || 0)
+);
 
   const viewsPeriodTotal = chartData.reduce(
     (sum: number, d: any) => sum + Number(d[viewsKey] || 0),
