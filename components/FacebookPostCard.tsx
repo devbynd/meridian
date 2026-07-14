@@ -11,27 +11,19 @@ interface FacebookPostCardProps {
 export default function FacebookPostCard({ post, pageData, onOpen }: FacebookPostCardProps) {
   const [expandedCaption, setExpandedCaption] = useState(false);
 
-  // Get media from attachments
   const attachment = post.attachments?.data?.[0];
   const mediaUrl = attachment?.media?.image?.src || attachment?.media?.source || post.picture;
   const isVideo = attachment?.type?.includes("video") || false;
 
-  // Static sample reactions
-  const reactions = [
-    { emoji: "👍", label: "Like"},
-    { emoji: "❤️", label: "Love"},
-    { emoji: "😂", label: "Haha"},
-  ];
+  // Real counts from the API
+  const totalReactions = post.reactions?.summary?.total_count || 0;
+  const commentsCount = post.comments?.summary?.total_count || 0;
+  const sharesCount = post.shares?.count || 0;
 
-
-
-  // Check if caption is longer than 3 lines (roughly 150 characters)
   const isLongCaption = post.message?.length > 150;
 
   return (
-    <div 
-      className="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow mb-3 cursor-pointer hover:border-gray-300 flex flex-col"
-    >
+    <div className="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow mb-3 cursor-pointer hover:border-gray-300 flex flex-col">
       {/* Post Header */}
       <div className="px-3 py-2 flex items-center justify-between border-b border-gray-100">
         <div className="flex items-center gap-2">
@@ -67,9 +59,9 @@ export default function FacebookPostCard({ post, pageData, onOpen }: FacebookPos
         )}
       </div>
 
-      {/* Media Assets - Compact */}
+      {/* Media */}
       {mediaUrl && (
-        <div 
+        <div
           className="bg-gray-100 flex items-center justify-center h-40 overflow-hidden"
           onClick={() => onOpen(post)}
         >
@@ -80,34 +72,31 @@ export default function FacebookPostCard({ post, pageData, onOpen }: FacebookPos
               className="w-full h-full object-cover"
             />
           ) : (
-            <img
-              src={mediaUrl}
-              alt="Post media"
-              className="w-full h-full object-cover"
-            />
+            <img src={mediaUrl} alt="Post media" className="w-full h-full object-cover" />
           )}
         </div>
       )}
 
-      {/* Reactions & Stats Row */}
-      <div className="px-3 py-2 border-t border-gray-100 border-b flex items-center justify-between text-xs text-gray-600">
-        <div className="flex items-center gap-1">
-          <div className="flex items-center">
-            {reactions.map((reaction, idx) => (
-              <div
-                key={idx}
-                className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center -mr-2 border-2 border-white text-sm"
-              >
-                {reaction.emoji}
-              </div>
-            ))}
-          </div>
+    {/* Reactions & Stats Row */}
+<div className="px-3 py-2 border-t border-gray-100 border-b flex items-center justify-between text-xs text-gray-600">
+  <div className="flex items-center gap-1">
+    <div className="flex items-center">
+      {["👍", "❤️", "😂"].map((emoji, idx) => (
+        <div
+          key={idx}
+          className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center -mr-1.5 border-2 border-white text-[10px]"
+        >
+          {emoji}
         </div>
-        <div className="flex gap-3 text-gray-600">
-          <span>Comments</span>
-          <span>Shares</span>
-        </div>
-      </div>
+      ))}
+    </div>
+    <span className="ml-2">{totalReactions.toLocaleString()}</span>
+  </div>
+  <div className="flex gap-3 text-gray-600">
+    <span>{commentsCount.toLocaleString()} comment{commentsCount === 1 ? "" : "s"}</span>
+    <span>{sharesCount.toLocaleString()} share{sharesCount === 1 ? "" : "s"}</span>
+  </div>
+</div>
     </div>
   );
 }

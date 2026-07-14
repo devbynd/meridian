@@ -63,8 +63,20 @@ export async function getPagePosts(pageId: string, accessToken?: string) {
     };
   }
 
+  
+
+  const fields = [
+  "id",
+  "message",
+  "created_time",
+  "picture",
+  "reactions.limit(0).summary(true)",
+  "comments.limit(0).summary(true)",
+  "shares",
+  "attachments{media,type,target,url,subattachments{media,type,target,url}}",
+].join(",");
   const res = await fetch(
-    `${BASE_URL}/${pageId}/posts?fields=id,message,created_time,picture,attachments{media,type,target,url,subattachments{media,type,target,url}}&access_token=${token}`,
+    `${BASE_URL}/${pageId}/posts?fields=${fields}&access_token=${token}`,
     { cache: "no-store" }
   );
 

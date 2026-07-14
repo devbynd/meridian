@@ -41,12 +41,10 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
 
   const currentMedia = mediaItems[currentIndex];
 
-  const reactions = [
-    { emoji: "👍", label: "Like"},
-    { emoji: "❤️", label: "Love"},
-    { emoji: "😂", label: "Haha"},
-  ];
-
+  // Real counts from the API
+  const totalReactions = post.reactions?.summary?.total_count || 0;
+  const commentsCount = post.comments?.summary?.total_count || 0;
+  const sharesCount = post.shares?.count || 0;
 
   const goPrev = () => {
     setCurrentIndex((prev) => (prev === 0 ? mediaItems.length - 1 : prev - 1));
@@ -79,9 +77,9 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
   };
 
   const isVideo = currentMedia?.type?.includes("video");
-React.useEffect(() => {
-  if (isOpen) setCurrentIndex(0);
-}, [isOpen, post?.id]);
+  React.useEffect(() => {
+    if (isOpen) setCurrentIndex(0);
+  }, [isOpen, post?.id]);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -184,20 +182,21 @@ React.useEffect(() => {
           <div className="px-3 py-3 border-t border-gray-100 border-b flex items-center justify-between text-xs text-gray-600 mb-4">
             <div className="flex items-center gap-1">
               <div className="flex items-center">
-                {reactions.map((reaction, idx) => (
+                {["👍", "❤️", "😂"].map((emoji, idx) => (
                   <div
                     key={idx}
                     className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center -mr-2 border-2 border-white text-sm"
                   >
-                    {reaction.emoji}
+                    {emoji}
                   </div>
                 ))}
               </div>
+              <span className="ml-2">{totalReactions.toLocaleString()}</span>
             </div>
 
             <div className="flex gap-3 text-gray-600">
-              <span>0 Comments</span>
-              <span>0 Shares</span>
+              <span>{commentsCount.toLocaleString()} comment{commentsCount === 1 ? "" : "s"}</span>
+              <span>{sharesCount.toLocaleString()} share{sharesCount === 1 ? "" : "s"}</span>
             </div>
           </div>
         </div>

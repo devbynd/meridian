@@ -42,12 +42,20 @@ export async function GET(request: Request) {
       orderBy: { createdAt: "asc" },
     });
 
-    const instagramAsset = assets.find((asset) => asset.platform === "instagram");
-    const facebookAsset = assets.find((asset) => asset.platform === "facebook");
+   const selectedAsset = assets.find(
+  (asset) => asset.platform === platform
+);
 
-    const fallbackAssets = [instagramAsset, facebookAsset, ...assets].filter(
-      Boolean
-    ) as typeof assets;
+if (!selectedAsset) {
+  return Response.json({
+    ageGenderBreakdown: [],
+    topCities: [],
+    message: `No ${platform} asset found.`,
+    error: null,
+  });
+}
+
+const fallbackAssets = [selectedAsset];
 
     let audienceAssetId: string | null = null;
     let cityAssetId: string | null = null;
@@ -79,16 +87,17 @@ export async function GET(request: Request) {
         break;
       }
     }
-
-    if (!audienceAssetId && !cityAssetId) {
-      return Response.json({
-        ageGenderBreakdown: [],
-        topCities: [],
-        message:
-          "Facebook city demographics are not available through Meta's API for this Page.",
-        error: null,
-      });
-    }
+if (!audienceAssetId && !cityAssetId) {
+  return Response.json({
+    ageGenderBreakdown: [],
+    topCities: [],
+    message:
+      platform === "instagram"
+        ? "No Instagram audience breakdown data available yet."
+        : "Facebook audience demographics are not available through Meta's API for this Page.",
+    error: null,
+  });
+}
 
     
 

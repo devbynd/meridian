@@ -189,6 +189,63 @@ warnings.push(
   return saved;
 }
 
+async function saveInstagramDemographicBreakdown(
+  response: MetaInsightsResponse,
+  assetId: string,
+  date: Date,
+  type: "age" | "gender",
+  warnings: string[]
+) {
+  if (response?.error) {
+    warnings.push(
+      getMetaErrorMessage(
+        response,
+        `Instagram ${type} demographic data was not available.`
+      )
+    );
+
+    return 0;
+  }
+
+  let saved = 0;
+
+  for (const metric of response.data || []) {
+    for (const breakdown of metric.total_value?.breakdowns || []) {
+      for (const result of breakdown.results || []) {
+        const label = result.dimension_values?.[0];
+        const value = getResultValue(result);
+
+        if (!label) continue;
+
+        const ageGroup = type === "age" ? label : "ALL";
+        const gender = type === "gender" ? label : "ALL";
+
+        await prisma.audienceBreakdown.upsert({
+          where: {
+            assetId_date_ageGroup_gender: {
+              assetId,
+              date,
+              ageGroup,
+              gender,
+            },
+          },
+          update: { value },
+          create: {
+            assetId,
+            date,
+            ageGroup,
+            gender,
+            value,
+          },
+        });
+
+        saved++;
+      }
+    }
+  }
+
+  return saved;
+}
 async function saveCityBreakdowns(
   response: MetaInsightsResponse,
   assetId: string,
@@ -630,7 +687,7 @@ if (!fbInsightsJson?.error) {
 const breakdownDate = new Date();
 breakdownDate.setHours(0, 0, 0, 0);
 
-const followerAgeGenderRes = await fetch(
+const followerAgeRes = await fetch(
   buildInsightsUrl(
     asset.assetId,
     {
@@ -638,7 +695,21 @@ const followerAgeGenderRes = await fetch(
       period: "lifetime",
       metric_type: "total_value",
       timeframe: "last_90_days",
-      breakdown: "age,gender",
+      breakdown: "age",
+    },
+    graphAccessToken
+  )
+);
+
+const followerGenderRes = await fetch(
+  buildInsightsUrl(
+    asset.assetId,
+    {
+      metric: "follower_demographics",
+      period: "lifetime",
+      metric_type: "total_value",
+      timeframe: "last_90_days",
+      breakdown: "gender",
     },
     graphAccessToken
   )
@@ -657,19 +728,15 @@ const followerCityRes = await fetch(
     graphAccessToken
   )
 );
+const followerAgeJson =
+  (await followerAgeRes.json()) as MetaInsightsResponse;
 
-const followerAgeGenderJson =
-  (await followerAgeGenderRes.json()) as MetaInsightsResponse;
+const followerGenderJson =
+  (await followerGenderRes.json()) as MetaInsightsResponse;
 const followerCityJson =
   (await followerCityRes.json()) as MetaInsightsResponse;
 
-let ageGenderRows = await saveAgeGenderBreakdowns(
-  followerAgeGenderJson,
-  asset.assetId,
-  breakdownDate,
-  warnings,
-  "Instagram follower age and gender breakdown data was not available."
-);
+let ageGenderRows = 0;
 let cityRows = await saveCityBreakdowns(
   followerCityJson,
   asset.assetId,
@@ -686,7 +753,7 @@ if (ageGenderRows === 0) {
         metric: "engaged_audience_demographics,reached_audience_demographics",
         period: "lifetime",
         metric_type: "total_value",
-        timeframe: "last_90_days",
+        timeframe: "this_month",
         breakdown: "age,gender",
       },
       graphAccessToken
@@ -712,7 +779,7 @@ if (cityRows === 0) {
         metric: "engaged_audience_demographics,reached_audience_demographics",
         period: "lifetime",
         metric_type: "total_value",
-        timeframe: "last_90_days",
+        timeframe: "this_month",
         breakdown: "city",
       },
       graphAccessToken

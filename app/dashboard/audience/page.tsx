@@ -184,6 +184,11 @@ useEffect(() => {
   }
 }, [availablePlatforms, platform]);
 
+useEffect(() => {
+  setAgeGenderData([]);
+  setTopCitiesData([]);
+}, [platform]);
+
 
   const audienceConfig = useMemo(() => {
     if (platform === "instagram") {
@@ -569,7 +574,7 @@ setDatePreset("thisMonth");
             </div>
           )}
         </div>
-
+{platform === "instagram" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="bg-[var(--app-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
             <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
@@ -639,12 +644,15 @@ setDatePreset("thisMonth");
       "No city breakdown data available yet"}
 </p>
               </div>
+              
             )}
           </div>
         </div>
+)}
         </div>
       </main>
     </div>
+    
   );
 }
 export default function AudiencePage() {
