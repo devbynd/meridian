@@ -4,7 +4,7 @@ export function getMetaAuthUrl(clientId: string) {
   const params = new URLSearchParams({
     client_id: process.env.META_APP_ID!,
     redirect_uri: process.env.META_REDIRECT_URI!,
-    scope: "business_management,pages_show_list,pages_read_engagement,pages_read_user_content,instagram_basic,instagram_manage_insights",
+    scope: "business_management,pages_show_list,pages_read_engagement,pages_read_user_content,instagram_basic,instagram_manage_insights, ads_read",
     response_type: "code",
     state: clientId,
   });

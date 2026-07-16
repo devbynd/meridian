@@ -26,6 +26,11 @@ const [gaPropertyName, setGaPropertyName] = useState("");
 const [gaLoading, setGaLoading] = useState(false);
 const [gaMessage, setGaMessage] = useState("");
 
+const [adAccountId, setAdAccountId] = useState("");
+const [adAccountName, setAdAccountName] = useState("");
+const [adsLoading, setAdsLoading] = useState(false);
+const [adsMessage, setAdsMessage] = useState("");
+
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
@@ -57,6 +62,26 @@ useEffect(() => {
   };
 
   loadGaProperty();
+}, [clientId]);
+
+useEffect(() => {
+  if (!clientId) return;
+
+  const loadAdAccount = async () => {
+    try {
+      const res = await fetch(`/api/meta/ads/connect?clientId=${clientId}`);
+      const data = await res.json();
+
+      if (data.asset) {
+        setAdAccountId(data.asset.assetId);
+        setAdAccountName(data.asset.assetName || "");
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  loadAdAccount();
 }, [clientId]);
 
   const fetchConnections = async () => {
@@ -154,6 +179,46 @@ useEffect(() => {
     setGaMessage("Failed to save GA4 property.");
   } finally {
     setGaLoading(false);
+  }
+};
+
+const saveAdAccount = async () => {
+  if (!clientId) {
+    setAdsMessage("Please select a client first.");
+    return;
+  }
+
+  if (!adAccountId.trim()) {
+    setAdsMessage("Please enter an Ad Account ID.");
+    return;
+  }
+
+  setAdsLoading(true);
+  setAdsMessage("");
+
+  try {
+    const res = await fetch("/api/meta/ads/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientId,
+        adAccountId: adAccountId.trim(),
+        adAccountName: adAccountName.trim() || null,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      setAdsMessage(data?.error || "Failed to save Ad Account.");
+      return;
+    }
+
+    setAdsMessage("Ad Account saved successfully.");
+  } catch {
+    setAdsMessage("Failed to save Ad Account.");
+  } finally {
+    setAdsLoading(false);
   }
 };
 
@@ -326,6 +391,56 @@ if (status === "loading" || loading) {
 
   {gaMessage && (
     <p className="text-xs text-[var(--text-muted)] mt-3">{gaMessage}</p>
+  )}
+</div>
+
+<div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+  <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+    Meta Ads
+  </h3>
+
+  <p className="text-xs text-[var(--text-muted)] mb-4">
+    Connect an ad account to track spend, reach, and clicks.
+  </p>
+
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+    <div>
+      <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+        Ad Account ID
+      </label>
+      <input
+        type="text"
+        value={adAccountId}
+        onChange={(e) => setAdAccountId(e.target.value)}
+        placeholder="Example: act_1234567890"
+        className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+      />
+    </div>
+
+    <div>
+      <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+        Account Name
+      </label>
+      <input
+        type="text"
+        value={adAccountName}
+        onChange={(e) => setAdAccountName(e.target.value)}
+        placeholder="Example: BYND Ads Account"
+        className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+      />
+    </div>
+  </div>
+
+  <button
+    onClick={saveAdAccount}
+    disabled={adsLoading}
+    className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+  >
+    {adsLoading ? "Saving..." : "Save Ad Account"}
+  </button>
+
+  {adsMessage && (
+    <p className="text-xs text-[var(--text-muted)] mt-3">{adsMessage}</p>
   )}
 </div>
 

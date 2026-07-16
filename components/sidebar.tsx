@@ -17,7 +17,9 @@ import {
   ChevronRight,
   Building2,
   LogOut,
-   Brain, 
+   Brain,
+     Megaphone,
+ 
 } from "lucide-react";
 
 interface SidebarProps {
@@ -47,6 +49,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
     { label: "Performance", href: "/dashboard/performance", icon: BarChart3 },
     { label: "Audience", href: "/dashboard/audience", icon: Users },
     { label: "Traffic Acquisition", href: "/dashboard/traffic-acquisition", icon: BarChart3 },
+      { label: "Ads", href: "/dashboard/ads", icon: Megaphone },
     { label: "Connections", href: "/dashboard/connections", icon: Link2 },
     { label: "Sync Logs", href: "/dashboard/sync-logs", icon: RefreshCcw },
   ];

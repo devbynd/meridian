@@ -35,6 +35,7 @@ model ClientAsset {
   platform   String
   assetId    String
   assetName  String
+  currency   String?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   latestSync DateTime?
@@ -118,18 +119,18 @@ model UserClient {
 }
 
 model GaProperty {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   clientId     String
   propertyId   String
   propertyName String?
-  status       String   @default("active")
+  status       String    @default("active")
   lastSyncedAt DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   client       Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
   dailyMetrics GaDailyMetric[]
-  syncLogs GaSyncLog[]
+  syncLogs     GaSyncLog[]
 
   @@unique([clientId, propertyId])
 }
@@ -143,11 +144,11 @@ model GaDailyMetric {
   medium      String?
   landingPage String?
 
-  sessions    Int @default(0)
-  users       Int @default(0)
-  conversions Int @default(0)
-  engagedSessions Int   @default(0)
-  engagementRate  Float @default(0)
+  sessions               Int   @default(0)
+  users                  Int   @default(0)
+  conversions            Int   @default(0)
+  engagedSessions        Int   @default(0)
+  engagementRate         Float @default(0)
   userEngagementDuration Float @default(0)
 
   createdAt DateTime @default(now())
@@ -158,8 +159,9 @@ model GaDailyMetric {
   @@unique([gaPropertyId, date, source, medium, landingPage], name: "gaPropertyId_date_source_medium_landingPage")
   @@index([gaPropertyId, date])
 }
+
 model GaSyncLog {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   gaPropertyId String
   status       String
   message      String?
@@ -169,4 +171,131 @@ model GaSyncLog {
   gaProperty GaProperty @relation(fields: [gaPropertyId], references: [id], onDelete: Cascade)
 
   @@index([gaPropertyId, startedAt])
+}
+
+model AdCampaignMetric {
+  id      String   @id @default(cuid())
+  assetId String
+  date    DateTime
+
+  campaignId   String
+  campaignName String
+  status       String?
+  objective    String?
+  platform     String?
+
+  dailyBudget    Float?
+  lifetimeBudget Float?
+
+  spend       Float @default(0)
+  impressions Float @default(0)
+  clicks      Float @default(0)
+  reach       Float @default(0)
+  ctr         Float @default(0)
+  cpc         Float @default(0)
+  cpm         Float @default(0)
+  frequency   Float @default(0)
+  linkClicks  Float @default(0)
+
+  messagingConversationsStarted Float @default(0)
+  newMessagingContacts          Float @default(0)
+
+  results       Float   @default(0)
+  resultType    String?
+  costPerResult Float   @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([assetId, date, campaignId], name: "assetId_date_campaignId")
+  @@index([assetId, date])
+  @@index([campaignId])
+  @@index([status])
+}
+
+model AdSetMetric {
+  id      String   @id @default(cuid())
+  assetId String
+  date    DateTime
+
+  campaignId   String
+  campaignName String?
+
+  adSetId   String
+  adSetName String
+  status    String?
+  platform  String?
+
+  dailyBudget    Float?
+  lifetimeBudget Float?
+
+  spend       Float @default(0)
+  impressions Float @default(0)
+  clicks      Float @default(0)
+  reach       Float @default(0)
+  ctr         Float @default(0)
+  cpc         Float @default(0)
+  cpm         Float @default(0)
+  frequency   Float @default(0)
+  linkClicks  Float @default(0)
+
+  messagingConversationsStarted Float @default(0)
+  newMessagingContacts          Float @default(0)
+
+  results       Float   @default(0)
+  resultType    String?
+  costPerResult Float   @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([assetId, date, adSetId], name: "assetId_date_adSetId")
+  @@index([assetId, date])
+  @@index([campaignId])
+  @@index([adSetId])
+  @@index([status])
+}
+
+model AdMetric {
+  id      String   @id @default(cuid())
+  assetId String
+  date    DateTime
+
+  campaignId   String
+  campaignName String?
+
+  adSetId   String
+  adSetName String?
+
+  adId     String
+  adName   String
+  status   String?
+  platform String?
+
+  spend       Float @default(0)
+  impressions Float @default(0)
+  clicks      Float @default(0)
+  reach       Float @default(0)
+  ctr         Float @default(0)
+  cpc         Float @default(0)
+  cpm         Float @default(0)
+  frequency   Float @default(0)
+  linkClicks  Float @default(0)
+
+  messagingConversationsStarted Float @default(0)
+  newMessagingContacts          Float @default(0)
+
+  results       Float   @default(0)
+  resultType    String?
+  costPerResult Float   @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([assetId, date, adId], name: "assetId_date_adId")
+  @@index([assetId, date])
+  @@index([campaignId])
+  @@index([adSetId])
+  @@index([adId])
+  @@index([status])
 }
