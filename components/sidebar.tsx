@@ -44,10 +44,23 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       .catch(() => setClients([]));
   }, []);
 
-  const navItems = [
-    { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Performance", href: "/dashboard/performance", icon: BarChart3 },
-    { label: "Audience", href: "/dashboard/audience", icon: Users },
+  const navItems: Array<{
+    label: string;
+    href: string;
+    icon: typeof LayoutDashboard;
+    activePaths?: string[];
+  }> = [
+    {
+      label: "Analytics",
+      href: "/dashboard",
+      icon: LayoutDashboard,
+      activePaths: [
+        "/dashboard",
+        "/dashboard/performance",
+        "/dashboard/audience",
+        "/dashboard/report",
+      ],
+    },
     { label: "Traffic Acquisition", href: "/dashboard/traffic-acquisition", icon: BarChart3 },
       { label: "Ads", href: "/dashboard/ads", icon: Megaphone },
     { label: "Connections", href: "/dashboard/connections", icon: Link2 },
@@ -211,7 +224,9 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
         <div className="space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href;
+            const isActive = item.activePaths
+              ? item.activePaths.includes(pathname)
+              : pathname === item.href;
 
             return (
               <Link

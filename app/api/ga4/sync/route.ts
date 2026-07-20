@@ -1,253 +1,190 @@
-import { PrismaClient } from "@prisma/client";
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
+import { PrismaClient } from "@prisma/client";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 const prisma = new PrismaClient();
 const analyticsDataClient = new BetaAnalyticsDataClient();
 
-const AI_SOURCES = [
-  "chatgpt",
-  "openai",
-  "perplexity",
-  "gemini",
-  "bard",
-  "claude",
-  "copilot",
-  "bing",
-  "you.com",
-  "poe",
-];
-
-function isAiSource(source: string) {
-  const normalized = source.toLowerCase();
-  return AI_SOURCES.some((aiSource) => normalized.includes(aiSource));
+function isDate(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-function parseGaDate(dateString: string) {
-  const year = dateString.slice(0, 4);
-  const month = dateString.slice(4, 6);
-  const day = dateString.slice(6, 8);
+function parseGaDate(value: string) {
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(4, 6));
+  const day = Number(value.slice(6, 8));
+  return new Date(Date.UTC(year, month - 1, day));
+}
 
-  const date = new Date(`${year}-${month}-${day}`);
-  date.setHours(0, 0, 0, 0);
-
-  return date;
+function chunks<T>(items: T[], size: number) {
+  const result: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    result.push(items.slice(index, index + size));
+  }
+  return result;
 }
 
 export async function POST(request: Request) {
   let syncLogId: string | null = null;
+
   try {
     const user = await getCurrentUser();
-
     if (!user) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-   const body = await request.json();
-
-
-
-const { clientId, start = "30daysAgo", end = "today" } = body;
+    const body = await request.json().catch(() => ({}));
+    const clientId = body.clientId;
+    const start = body.start;
+    const end = body.end;
 
     if (!clientId) {
       return Response.json({ error: "clientId is required" }, { status: 400 });
     }
+    if (!isDate(start) || !isDate(end) || start > end) {
+      return Response.json({ error: "Invalid date range" }, { status: 400 });
+    }
 
     const allowed = await canAccessClient(clientId);
-
     if (!allowed) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    
-
     const gaProperty = await prisma.gaProperty.findFirst({
-      where: {
-        clientId,
-        status: "active",
-      },
+      where: { clientId, status: "active" },
+      orderBy: { updatedAt: "desc" },
     });
-
     if (!gaProperty) {
       return Response.json(
-        { error: "No GA4 property connected for this client" },
-        { status: 404 }
+        { error: "No active GA4 property connected for this client" },
+        { status: 404 },
       );
     }
 
     const syncLog = await prisma.gaSyncLog.create({
-  data: {
-    gaPropertyId: gaProperty.id,
-    status: "running",
-    message: "GA4 sync started",
-    startedAt: new Date(),
-  },
-});
-
-syncLogId = syncLog.id;
-
-   const allRows = [];
-let offset = 0;
-const limit = 10000;
-
-while (true) {
-  const [report] = await analyticsDataClient.runReport({
-    property: `properties/${gaProperty.propertyId}`,
-    dateRanges: [
-      {
-        startDate: start,
-        endDate: end,
+      data: {
+        gaPropertyId: gaProperty.id,
+        status: "running",
+        message: `GA4 sync started for ${start} to ${end}`,
+        startedAt: new Date(),
       },
-    ],
-    dimensions: [
-      { name: "date" },
-      { name: "sessionSource" },
-      { name: "sessionMedium" },
-      { name: "pagePathPlusQueryString" },
-    ],
-    metrics: [
-      { name: "sessions" },
-      { name: "totalUsers" },
-      { name: "conversions" },
-      { name: "engagedSessions" },
-      { name: "engagementRate" },
-      { name: "userEngagementDuration" },
-    ],
-    limit,
-    offset,
-  });
+    });
+    syncLogId = syncLog.id;
 
-  const rows = report.rows || [];
+    const allRows: any[] = [];
+    const limit = 10_000;
+    let offset = 0;
 
-  allRows.push(...rows);
+    while (true) {
+      const [report] = await analyticsDataClient.runReport({
+        property: `properties/${gaProperty.propertyId}`,
+        dateRanges: [{ startDate: start, endDate: end }],
+        dimensions: [
+          { name: "date" },
+          { name: "sessionSource" },
+          { name: "sessionMedium" },
+          { name: "landingPagePlusQueryString" },
+        ],
+        metrics: [
+          { name: "sessions" },
+          { name: "totalUsers" },
+          { name: "keyEvents" },
+          { name: "engagedSessions" },
+          { name: "engagementRate" },
+          { name: "userEngagementDuration" },
+        ],
+        limit,
+        offset,
+      });
 
-  if (rows.length < limit) {
-    break;
-  }
+      const rows = report.rows || [];
+      allRows.push(...rows);
+      offset += rows.length;
 
-  offset += limit;
-}
-  
+      if (!rows.length || offset >= Number(report.rowCount || 0)) break;
+    }
 
-    let saved = 0;
-    let aiRows = 0;
-
-    for (const row of allRows) {
+    const records = allRows.flatMap((row) => {
       const dateValue = row.dimensionValues?.[0]?.value || "";
-      const source = row.dimensionValues?.[1]?.value || "(not set)";
-      const medium = row.dimensionValues?.[2]?.value || "(not set)";
-      const landingPage =
-  row.dimensionValues?.[3]?.value &&
-  row.dimensionValues?.[3]?.value !== "(not set)"
-    ? row.dimensionValues?.[3]?.value
-    : "Unknown Page";
+      if (!/^\d{8}$/.test(dateValue)) return [];
 
-      const sessions = Number(row.metricValues?.[0]?.value || 0);
-      const users = Number(row.metricValues?.[1]?.value || 0);
-      const conversions = Number(row.metricValues?.[2]?.value || 0);
-      const engagedSessions = Number(row.metricValues?.[3]?.value || 0);
-      const engagementRate = Number(row.metricValues?.[4]?.value || 0);
-      const userEngagementDuration = Number(
-  row.metricValues?.[5]?.value || 0
-);
-
-      if (!dateValue) continue;
-
-      const date = parseGaDate(dateValue);
-
-      await prisma.gaDailyMetric.upsert({
-        where: {
-          gaPropertyId_date_source_medium_landingPage: {
-            gaPropertyId: gaProperty.id,
-            date,
-            source,
-            medium,
-            landingPage,
-          },
-        },
-        update: {
-          sessions,
-          users,
-          conversions,
-          engagedSessions,
-          engagementRate,
-          userEngagementDuration,
-        },
-        create: {
+      const landingPageValue = row.dimensionValues?.[3]?.value;
+      return [
+        {
           gaPropertyId: gaProperty.id,
-          date,
-          source,
-          medium,
-          landingPage,
-          sessions,
-          users,
-          conversions,
-          engagedSessions,
-          engagementRate,
-          userEngagementDuration,
+          date: parseGaDate(dateValue),
+          source: row.dimensionValues?.[1]?.value || "(not set)",
+          medium: row.dimensionValues?.[2]?.value || "(not set)",
+          landingPage:
+            landingPageValue && landingPageValue !== "(not set)"
+              ? landingPageValue
+              : "Unknown Page",
+          sessions: Number(row.metricValues?.[0]?.value || 0),
+          users: Number(row.metricValues?.[1]?.value || 0),
+          conversions: Number(row.metricValues?.[2]?.value || 0),
+          engagedSessions: Number(row.metricValues?.[3]?.value || 0),
+          engagementRate: Number(row.metricValues?.[4]?.value || 0),
+          userEngagementDuration: Number(row.metricValues?.[5]?.value || 0),
+        },
+      ];
+    });
+
+    const lastSyncedAt = new Date();
+    const startUtc = new Date(`${start}T00:00:00.000Z`);
+    const endUtc = new Date(`${end}T23:59:59.999Z`);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.gaDailyMetric.deleteMany({
+        where: {
+          gaPropertyId: gaProperty.id,
+          date: { gte: startUtc, lte: endUtc },
         },
       });
 
-      saved++;
-
-      if (isAiSource(source)) {
-        aiRows++;
+      for (const batch of chunks(records, 1_000)) {
+        await tx.gaDailyMetric.createMany({ data: batch });
       }
-    }
 
-    const lastSyncedAt = new Date();
+      await tx.gaProperty.update({
+        where: { id: gaProperty.id },
+        data: { lastSyncedAt },
+      });
 
-await prisma.gaProperty.update({
-  where: {
-    id: gaProperty.id,
-  },
-  data: {
-    lastSyncedAt,
-  },
-});
-
-await prisma.gaSyncLog.update({
-  where: {
-    id: syncLog.id,
-  },
-  data: {
-    status: "success",
-    message: `GA4 sync completed. Saved ${saved} rows.`,
-    finishedAt: new Date(),
-  },
-});
+      await tx.gaSyncLog.update({
+        where: { id: syncLog.id },
+        data: {
+          status: "success",
+          message: `GA4 sync completed. Saved ${records.length} rows.`,
+          finishedAt: lastSyncedAt,
+        },
+      });
+    });
 
     return Response.json({
       success: true,
-      message: `GA4 sync completed. Saved ${saved} rows.`,
-      saved,
-      aiRows,
+      message: `GA4 sync completed. Saved ${records.length} rows.`,
+      saved: records.length,
       propertyId: gaProperty.propertyId,
       lastSyncedAt,
     });
+  } catch (error) {
+    if (syncLogId) {
+      await prisma.gaSyncLog
+        .update({
+          where: { id: syncLogId },
+          data: {
+            status: "failed",
+            message: error instanceof Error ? error.message : "GA4 sync failed",
+            finishedAt: new Date(),
+          },
+        })
+        .catch(() => undefined);
+    }
 
-    
-  
-} catch (error) {
-  if (syncLogId) {
-    await prisma.gaSyncLog.update({
-      where: {
-        id: syncLogId,
-      },
-      data: {
-        status: "failed",
-        message:
-          error instanceof Error ? error.message : "GA4 sync failed",
-        finishedAt: new Date(),
-      },
-    });
+    console.error("GA4 SYNC ERROR:", error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "GA4 sync failed" },
+      { status: 500 },
+    );
   }
-
-  return Response.json(
-    {
-      error: error instanceof Error ? error.message : "GA4 sync failed",
-    },
-    { status: 500 }
-  );
-}
 }

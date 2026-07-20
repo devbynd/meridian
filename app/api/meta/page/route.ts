@@ -8,6 +8,77 @@ import {
 } from "@/lib/meta/facebook";
 
 const prisma = new PrismaClient();
+const BASE_URL = "https://graph.facebook.com/v25.0";
+
+function parseDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function addUtcDays(date: Date, days: number) {
+  const copy = new Date(date);
+  copy.setUTCDate(copy.getUTCDate() + days);
+  return copy;
+}
+
+function formatDate(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+async function countFacebookPosts(
+  pageId: string,
+  accessToken: string,
+  start: string,
+  end: string,
+) {
+  const startDate = parseDate(start);
+  const endDate = parseDate(end);
+  if (!startDate || !endDate || startDate > endDate) {
+    return { count: null, complete: false, error: "Invalid post date range." };
+  }
+
+  const params = new URLSearchParams({
+    fields: "id,created_time",
+    since: start,
+    until: formatDate(addUtcDays(endDate, 1)),
+    limit: "100",
+    access_token: accessToken,
+  });
+
+  let nextUrl: string | null =
+    `${BASE_URL}/${pageId}/posts?${params.toString()}`;
+  let count = 0;
+  let pageCount = 0;
+
+  while (nextUrl && pageCount < 100) {
+    const response = await fetch(nextUrl, { cache: "no-store" });
+    const data = await response.json();
+
+    if (!response.ok || data?.error) {
+      return {
+        count: null,
+        complete: false,
+        error:
+          data?.error?.message ||
+          "Facebook posts could not be counted for this range.",
+      };
+    }
+
+    count += Array.isArray(data?.data) ? data.data.length : 0;
+    nextUrl = data?.paging?.next || null;
+    pageCount += 1;
+  }
+
+  return {
+    count,
+    complete: !nextUrl,
+    error: nextUrl
+      ? "Post counting reached its pagination safety limit."
+      : null,
+  };
+}
 
 export async function GET(request: Request) {
   try {
@@ -16,54 +87,56 @@ export async function GET(request: Request) {
     if (!user) {
       return Response.json(
         { page: null, posts: [], error: "Unauthorized" },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
     const { searchParams } = new URL(request.url);
     const platform = (searchParams.get("platform") || "facebook").toLowerCase();
     const clientId = searchParams.get("clientId");
+    const start = searchParams.get("start");
+    const end = searchParams.get("end");
 
     if (!clientId) {
       return Response.json(
         { page: null, posts: [], error: "clientId is required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const allowed = await canAccessClient(clientId);
-
-    if (!allowed) {
+    if ((start && !end) || (!start && end)) {
       return Response.json(
-        { page: null, posts: [], error: "Forbidden" },
-        { status: 403 }
+        { page: null, posts: [], error: "Both start and end are required" },
+        { status: 400 },
       );
     }
 
     if (!["facebook", "instagram"].includes(platform)) {
       return Response.json(
         { page: null, posts: [], error: "Invalid platform" },
-        { status: 400 }
+        { status: 400 },
+      );
+    }
+
+    const allowed = await canAccessClient(clientId);
+    if (!allowed) {
+      return Response.json(
+        { page: null, posts: [], error: "Forbidden" },
+        { status: 403 },
       );
     }
 
     const connectedAssets = await prisma.clientAsset.findMany({
-  where: {
-    clientId,
-  },
-  select: {
-    platform: true,
-  },
-});
+      where: { clientId },
+      select: { platform: true },
+    });
+    const availablePlatforms = Array.from(
+      new Set(connectedAssets.map((asset) => asset.platform)),
+    );
 
-const availablePlatforms = Array.from(
-  new Set(connectedAssets.map((asset) => asset.platform))
-);
     const asset = await prisma.clientAsset.findFirst({
-      where: {
-        clientId,
-        platform,
-      },
+      where: { clientId, platform },
+      orderBy: { createdAt: "desc" },
     });
 
     if (!asset) {
@@ -74,18 +147,27 @@ const availablePlatforms = Array.from(
           availablePlatforms,
           error: `No ${platform} asset connected for this client`,
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
-    const tokenRecord = await prisma.metaToken.findUnique({
-      where: {
-        assetId: asset.assetId,
-      },
+    let tokenRecord = await prisma.metaToken.findUnique({
+      where: { assetId: asset.assetId },
     });
 
-    const accessToken = tokenRecord?.pageToken;
+    if (!tokenRecord && platform === "instagram") {
+      const facebookAsset = await prisma.clientAsset.findFirst({
+        where: { clientId, platform: "facebook" },
+        orderBy: { createdAt: "desc" },
+      });
+      if (facebookAsset) {
+        tokenRecord = await prisma.metaToken.findUnique({
+          where: { assetId: facebookAsset.assetId },
+        });
+      }
+    }
 
+    const accessToken = tokenRecord?.pageToken;
     if (!accessToken) {
       return Response.json(
         {
@@ -94,7 +176,7 @@ const availablePlatforms = Array.from(
           availablePlatforms,
           error: `No stored token found for this ${platform} asset. Please reconnect Facebook.`,
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -105,17 +187,27 @@ const availablePlatforms = Array.from(
       return Response.json({
         page: page?.error ? null : page,
         posts: Array.isArray(postsData?.data) ? postsData.data : [],
+        periodPostCount: null,
+        periodPostCountComplete: false,
         availablePlatforms,
         error: page?.error?.message || postsData?.error?.message || null,
       });
     }
 
-    const page = await getPageBasicInfo(asset.assetId, accessToken);
-    const postsData = await getPagePosts(asset.assetId, accessToken);
+    const [page, postsData, postCountResult] = await Promise.all([
+      getPageBasicInfo(asset.assetId, accessToken),
+      getPagePosts(asset.assetId, accessToken),
+      start && end
+        ? countFacebookPosts(asset.assetId, accessToken, start, end)
+        : Promise.resolve({ count: null, complete: false, error: null }),
+    ]);
 
     return Response.json({
       page: page?.error ? null : page,
       posts: Array.isArray(postsData?.data) ? postsData.data : [],
+      periodPostCount: postCountResult.count,
+      periodPostCountComplete: postCountResult.complete,
+      periodPostCountError: postCountResult.error,
       availablePlatforms,
       error: page?.error?.message || postsData?.error?.message || null,
     });
@@ -127,7 +219,7 @@ const availablePlatforms = Array.from(
         error:
           error instanceof Error ? error.message : "Failed to load page data",
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

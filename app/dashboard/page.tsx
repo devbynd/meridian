@@ -14,81 +14,161 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
+  BarChart,
+  Bar,
 } from "recharts";
 import Sidebar from "@/components/sidebar";
 import FacebookPostCard from "@/components/FacebookPostCard";
 import PostModal from "@/components/PostModal";
 import InsightsSummary from "@/components/insights-summary";
+import AnalyticsViewTabs from "@/components/analytics-view-tabs";
 import { useRef } from "react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 
 type Platform = "facebook" | "instagram";
 
+type MetricCoverage = {
+  availableFrom: string;
+  availableTo: string;
+  points: number;
+};
+
+const formatDateLocal = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const parseDateLocal = (value: string) => {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+};
+
+const getPresetRange = (days: number) => {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - (days - 1));
+  return { start: formatDateLocal(start), end: formatDateLocal(end) };
+};
+
 function DashboardPageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
 
-
   const clientId = searchParams.get("clientId");
+  const requestedPlatform = searchParams.get("platform");
+  const requestedStart = searchParams.get("start");
+  const requestedEnd = searchParams.get("end");
+  const initialPlatform: Platform =
+    requestedPlatform === "instagram" ? "instagram" : "facebook";
+  const initialStartDate =
+    requestedStart && /^\d{4}-\d{2}-\d{2}$/.test(requestedStart)
+      ? requestedStart
+      : formatDateLocal(
+          new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+        );
+  const initialEndDate =
+    requestedEnd && /^\d{4}-\d{2}-\d{2}$/.test(requestedEnd)
+      ? requestedEnd
+      : formatDateLocal(new Date());
   const [pageData, setPageData] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
+  const [periodPostCount, setPeriodPostCount] = useState<number | null>(null);
+  const [periodPostCountComplete, setPeriodPostCountComplete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [syncMessage, setSyncMessage] = useState("");
+  const [dateError, setDateError] = useState("");
+  const [dataVersion, setDataVersion] = useState(0);
   const [chartData, setChartData] = useState<any[]>([]);
+  const [coverageByMetric, setCoverageByMetric] = useState<
+    Record<string, MetricCoverage>
+  >({});
+  const [availabilityByMetric, setAvailabilityByMetric] = useState<
+    Record<string, MetricCoverage>
+  >({});
+  const [earliestAvailableDate, setEarliestAvailableDate] = useState<
+    string | null
+  >(null);
+  const [latestAvailableDate, setLatestAvailableDate] = useState<string | null>(
+    null,
+  );
   const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
-  
 
-const [startDate, setStartDate] = useState(
-  new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-    .toISOString()
-    .split("T")[0]
-);
+  const [startDate, setStartDate] = useState(initialStartDate);
 
-const [endDate, setEndDate] = useState(
-  new Date().toISOString().split("T")[0]
-);
+  const [endDate, setEndDate] = useState(initialEndDate);
 
-const [appliedStartDate, setAppliedStartDate] = useState(startDate);
-const [appliedEndDate, setAppliedEndDate] = useState(endDate);
+  const [appliedStartDate, setAppliedStartDate] = useState(startDate);
+  const [appliedEndDate, setAppliedEndDate] = useState(endDate);
+  const [datePreset, setDatePreset] = useState<
+    "last7" | "last30" | "thisMonth" | "allTime" | "custom"
+  >("thisMonth");
   const [selectedPost, setSelectedPost] = useState<any>(null);
-  const [platform, setPlatform] = useState<Platform>("facebook");
+  const [platform, setPlatform] = useState<Platform>(initialPlatform);
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
-  
- 
-  
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
+  const presetButtonClass = (preset: typeof datePreset) =>
+    `px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+      datePreset === preset
+        ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+        : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+    }`;
+
   const readJsonSafe = async (res: Response) => {
     const text = await res.text();
-    if (!text) return {};
+    if (!text) {
+      throw new Error(`Request failed with status ${res.status}`);
+    }
 
+    let data: any;
     try {
-      return JSON.parse(text);
+      data = JSON.parse(text);
     } catch {
-      return {};
+      throw new Error("The server returned an invalid response.");
+    }
+
+    if (!res.ok) {
+      throw new Error(
+        data?.error || `Request failed with status ${res.status}`,
+      );
+    }
+
+    return data;
+  };
+
+  const readJsonOptional = async (res: Response) => {
+    try {
+      return await readJsonSafe(res);
+    } catch (error) {
+      return {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Optional totals are unavailable.",
+      };
     }
   };
 
-  
   const formatDisplayDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-};
+    return parseDateLocal(dateString).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  };
 
-const formatChartDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-};
-
+  const formatChartDate = (dateString: string) => {
+    return parseDateLocal(dateString).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+  };
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -101,30 +181,42 @@ const formatChartDate = (dateString: string) => {
   }, [status, clientId]);
 
   useEffect(() => {
-  if (
-    availablePlatforms.length > 0 &&
-    !availablePlatforms.includes(platform)
-  ) {
-    setPlatform(availablePlatforms[0] as "facebook" | "instagram");
-  }
-}, [availablePlatforms, platform]);
+    if (
+      availablePlatforms.length > 0 &&
+      !availablePlatforms.includes(platform)
+    ) {
+      const nextPlatform = availablePlatforms.find(
+        (value): value is Platform =>
+          value === "facebook" || value === "instagram",
+      );
+      if (nextPlatform) setPlatform(nextPlatform);
+    }
+  }, [availablePlatforms, platform]);
 
   useEffect(() => {
     if (status !== "authenticated" || !clientId) return;
 
     setLoading(true);
+    setEarliestAvailableDate(null);
+    setLatestAvailableDate(null);
 
-    const pageUrl = `/api/meta/page?clientId=${clientId}&platform=${platform}`;
+    const pageParams = new URLSearchParams({
+      clientId,
+      platform,
+      start: appliedStartDate,
+      end: appliedEndDate,
+    });
+    const pageUrl = `/api/meta/page?${pageParams.toString()}`;
 
     const metricsParams = new URLSearchParams({
       clientId,
       platform,
     });
 
-   if (appliedStartDate && appliedEndDate) {
-  metricsParams.set("start", appliedStartDate);
-  metricsParams.set("end", appliedEndDate);
-}
+    if (appliedStartDate && appliedEndDate) {
+      metricsParams.set("start", appliedStartDate);
+      metricsParams.set("end", appliedEndDate);
+    }
 
     const metricsUrl = `/api/meta/metrics?${metricsParams.toString()}`;
 
@@ -133,15 +225,11 @@ const formatChartDate = (dateString: string) => {
       fetch(metricsUrl).then(readJsonSafe),
     ];
 
-    if (
-  platform === "instagram" &&
-  appliedStartDate &&
-  appliedEndDate
-) {
+    if (platform === "instagram" && appliedStartDate && appliedEndDate) {
       requests.push(
         fetch(
-          `/api/meta/instagram-period-totals?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}`
-        ).then(readJsonSafe)
+          `/api/meta/instagram-period-totals?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}`,
+        ).then(readJsonOptional),
       );
     }
 
@@ -151,91 +239,255 @@ const formatChartDate = (dateString: string) => {
 
         setPageData(pageRes?.page || null);
         setPosts(Array.isArray(pageRes?.posts) ? pageRes.posts : []);
-setAvailablePlatforms((prev) =>
-  pageRes?.availablePlatforms?.length ? pageRes.availablePlatforms : prev
-);        setChartData(metricsRes?.metrics || []);
-        setInstagramPeriodTotals(igTotalsRes || null);
+        setPeriodPostCount(
+          typeof pageRes?.periodPostCount === "number"
+            ? pageRes.periodPostCount
+            : null,
+        );
+        setPeriodPostCountComplete(pageRes?.periodPostCountComplete === true);
+        setAvailablePlatforms((prev) => {
+          const supported = (pageRes?.availablePlatforms || []).filter(
+            (value: string): value is Platform =>
+              value === "facebook" || value === "instagram",
+          );
+          return supported.length ? supported : prev;
+        });
+        setChartData(
+          [...(metricsRes?.metrics || [])].sort(
+            (a, b) =>
+              parseDateLocal(String(a.date)).getTime() -
+              parseDateLocal(String(b.date)).getTime(),
+          ),
+        );
+        setCoverageByMetric(metricsRes?.coverageByMetric || {});
+        setAvailabilityByMetric(metricsRes?.availabilityByMetric || {});
+
+        const relevantMetrics =
+          platform === "instagram"
+            ? ["accounts_engaged", "reach", "follower_count"]
+            : [
+                "page_post_engagements",
+                "page_views_total",
+                "page_daily_follows",
+              ];
+        const relevantAvailability = relevantMetrics
+          .map((metricName) => metricsRes?.availabilityByMetric?.[metricName])
+          .filter(
+            (coverage: any) => coverage?.availableFrom && coverage?.availableTo,
+          );
+        const availableFromDates = relevantAvailability.map(
+          (coverage: any) => coverage.availableFrom as string,
+        );
+        const availableToDates = relevantAvailability.map(
+          (coverage: any) => coverage.availableTo as string,
+        );
+
+        setEarliestAvailableDate(
+          availableFromDates.length
+            ? availableFromDates.sort()[0]
+            : metricsRes?.availableFrom || null,
+        );
+        setLatestAvailableDate(
+          availableToDates.length
+            ? availableToDates.sort().at(-1) || null
+            : metricsRes?.availableTo || null,
+        );
+        setInstagramPeriodTotals(
+          igTotalsRes && !igTotalsRes.error ? igTotalsRes : null,
+        );
+        const warnings = [
+          pageRes?.error,
+          pageRes?.periodPostCountError,
+          igTotalsRes?.error,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        if (warnings) console.warn("Analytics data warning:", warnings);
         setLoading(false);
       })
-      .catch(() => {
+      .catch((error) => {
         setPageData(null);
         setPosts([]);
+        setPeriodPostCount(null);
+        setPeriodPostCountComplete(false);
         setChartData([]);
+        setCoverageByMetric({});
+        setAvailabilityByMetric({});
+        setEarliestAvailableDate(null);
+        setLatestAvailableDate(null);
         setInstagramPeriodTotals(null);
+        console.error("Failed to load dashboard data:", error);
         setLoading(false);
       });
-}, [status, clientId, platform, appliedStartDate, appliedEndDate]);
+  }, [
+    status,
+    clientId,
+    platform,
+    appliedStartDate,
+    appliedEndDate,
+    dataVersion,
+  ]);
 
   const isInstagram = platform === "instagram";
-const isFiltered = Boolean(appliedStartDate && appliedEndDate);
-  const engagementKey = isInstagram ? "accounts_engaged" : "page_post_engagements";
+  const engagementKey = isInstagram
+    ? "accounts_engaged"
+    : "page_post_engagements";
   const viewsKey = isInstagram ? "reach" : "page_views_total";
-  const followersKey = isInstagram ? "follower_count" : "followers_count";
+  const followersKey = isInstagram ? "follower_count" : "page_daily_follows";
+  const instagramDailyMetrics = Array.isArray(
+    instagramPeriodTotals?.dailyMetrics,
+  )
+    ? instagramPeriodTotals.dailyMetrics
+    : [];
+  const effectiveChartData =
+    isInstagram && instagramDailyMetrics.length > 0
+      ? instagramDailyMetrics
+      : chartData;
+
+  const engagementCoverage = coverageByMetric[engagementKey] || null;
+  const viewsCoverage = coverageByMetric[viewsKey] || null;
+  const followerCoverage = coverageByMetric[followersKey] || null;
+  const viewsAvailability = availabilityByMetric[viewsKey] || null;
+  const followerAvailability = availabilityByMetric[followersKey] || null;
+
+  const selectedRangeDays =
+    Math.floor(
+      (parseDateLocal(appliedEndDate).getTime() -
+        parseDateLocal(appliedStartDate).getTime()) /
+        (1000 * 60 * 60 * 24),
+    ) + 1;
+
+  const coverageIsComplete = (coverage: MetricCoverage | null) =>
+    Boolean(
+      coverage &&
+        coverage.availableFrom <= appliedStartDate &&
+        coverage.availableTo >= appliedEndDate &&
+        coverage.points >= selectedRangeDays,
+    );
+
+  const metricCoverageLabel = (
+    selectedCoverage: MetricCoverage | null,
+    availability: MetricCoverage | null,
+  ) => {
+    if (!availability) return "No stored data yet";
+
+    if (!selectedCoverage) {
+      return `No data in this range. Stored data covers ${formatDisplayDate(
+        availability.availableFrom,
+      )} to ${formatDisplayDate(availability.availableTo)}`;
+    }
+
+    return coverageIsComplete(selectedCoverage)
+      ? "Complete for selected date range"
+      : `Available ${formatDisplayDate(
+          selectedCoverage.availableFrom,
+        )} to ${formatDisplayDate(selectedCoverage.availableTo)}`;
+  };
+
+  // Total Followers is a current snapshot and is intentionally independent
+  // from the selected date range on every analytics view.
+  const totalFollowers = Math.max(
+    0,
+    Number(pageData?.followers_count ?? pageData?.fan_count ?? 0),
+  );
+
+  const engagementChartData = effectiveChartData.filter(
+    (row) => row[engagementKey] !== undefined || row[viewsKey] !== undefined,
+  );
+  const followerChartData = effectiveChartData
+    .filter(
+      (row) => row[followersKey] !== undefined && row[followersKey] !== null,
+    )
+    .map((row) => ({
+      ...row,
+      [followersKey]: Math.max(0, Number(row[followersKey]) || 0),
+    }));
+  const hasFollowerActivity = followerChartData.some(
+    (row) => Number(row[followersKey]) !== 0,
+  );
+
+  // New Followers is always the sum of the exact nonnegative values plotted
+  // in Daily New Followers. It never uses a cumulative follower total.
+  const followerPeriodTotal = followerChartData.reduce(
+    (sum: number, row: any) => sum + Number(row[followersKey] || 0),
+    0,
+  );
 
   const insights = useMemo(() => {
-    if (!chartData.length) return null;
+    if (!effectiveChartData.length) return null;
 
-    const first = chartData[0];
-    const last = chartData[chartData.length - 1];
+    const engagementRows = engagementChartData.filter(
+      (row) => row[engagementKey] !== undefined && row[engagementKey] !== null,
+    );
+    const splitIndex = Math.max(1, Math.floor(engagementRows.length / 2));
+    const firstHalf = engagementRows.slice(0, splitIndex);
+    const secondHalf = engagementRows.slice(splitIndex);
+    const average = (rows: any[]) =>
+      rows.length
+        ? rows.reduce((sum, row) => sum + Number(row[engagementKey] || 0), 0) /
+          rows.length
+        : 0;
+    const engagementStart = average(firstHalf);
+    const engagementEnd = average(secondHalf);
 
-    const followerStart = Number(first?.[followersKey] || 0);
-    const followerEnd = Number(last?.[followersKey] || 0);
-
-    const growth = followerEnd - followerStart;
-    const growthPct =
-      followerStart > 0 ? ((growth / followerStart) * 100).toFixed(1) : "0";
-
-    const engagementStart = Number(first?.[engagementKey] || 0);
-    const engagementEnd = Number(last?.[engagementKey] || 0);
-
-    let engagementTrend = "stable";
-    if (engagementEnd > engagementStart) engagementTrend = "increasing";
-    if (engagementEnd < engagementStart) engagementTrend = "decreasing";
+    let engagementTrend = "Insufficient data";
+    if (engagementRows.length >= 4 && firstHalf.length && secondHalf.length) {
+      const changePercent =
+        engagementStart > 0
+          ? ((engagementEnd - engagementStart) / engagementStart) * 100
+          : engagementEnd > 0
+            ? 100
+            : 0;
+      engagementTrend = "stable";
+      if (changePercent > 5) engagementTrend = "increasing";
+      if (changePercent < -5) engagementTrend = "decreasing";
+    }
 
     return {
-      growth,
-      growthPct,
+      growth: Math.max(0, followerPeriodTotal),
+      growthSubtext: "Within the selected period",
       engagementTrend,
     };
-  }, [chartData, followersKey, engagementKey]);
+  }, [
+    effectiveChartData,
+    engagementChartData,
+    engagementKey,
+    followerPeriodTotal,
+  ]);
 
   if (status === "authenticated" && !clientId) {
     return (
       <div className="flex min-h-screen bg-[var(--app-bg)]">
-  <Sidebar
-    collapsed={sidebarCollapsed}
-    onToggle={() => setSidebarCollapsed((prev) => !prev)}
-  />
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          onToggle={() => setSidebarCollapsed((prev) => !prev)}
+        />
 
+        <main
+          className={`flex-1 transition-all duration-300 ml-0 ${
+            sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          }`}
+        >
+          <div className="p-4 sm:p-6">
+            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+              <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
+                No client selected
+              </h2>
 
-<main
-  className={`flex-1 transition-all duration-300 ml-0 ${
-    sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
-  }`}
->
-
-<div className="p-4 sm:p-6">    
-  <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
-      <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
-        No client selected
-      </h2>
-
-      <p className="text-sm text-[var(--text-muted)]">
-        Select a client from the sidebar to view their dashboard.
-      </p>
-    </div>
-  </div>
-  
-</main>
+              <p className="text-sm text-[var(--text-muted)]">
+                Select a client from the sidebar to view their dashboard.
+              </p>
+            </div>
+          </div>
+        </main>
       </div>
     );
   }
-if (status === "loading" || loading) {
-  return <DashboardSkeleton />;
-}
+  if (status === "loading" || loading) {
+    return <DashboardSkeleton />;
+  }
   const handleSync = async () => {
     setSyncing(true);
-    setSyncMessage("");
 
     try {
       const res = await fetch("/api/meta/sync", {
@@ -246,10 +498,13 @@ if (status === "loading" || loading) {
         body: JSON.stringify({ clientId, platform }),
       });
 
-      const data = await res.json();
-      setSyncMessage(data.message || data.error || "Sync complete!");
-    } catch {
-      setSyncMessage("Sync failed. Please try again.");
+      const data = await readJsonSafe(res);
+      if (!res.ok || data.error) {
+        console.error("Meta sync failed:", data.error || data);
+      }
+      setDataVersion((version) => version + 1);
+    } catch (error) {
+      console.error("Meta sync failed:", error);
     } finally {
       setSyncing(false);
     }
@@ -257,7 +512,6 @@ if (status === "loading" || loading) {
 
   const handleBackfill = async () => {
     setSyncing(true);
-    setSyncMessage("");
 
     try {
       let requests: Promise<Response>[] = [];
@@ -272,8 +526,8 @@ if (status === "loading" || loading) {
             body: JSON.stringify({
               clientId,
               platform: "facebook",
-              start: "2025-01-01",
-              end: "2026-04-30",
+              start: appliedStartDate,
+              end: appliedEndDate,
             }),
           }),
         ];
@@ -284,7 +538,7 @@ if (status === "loading" || loading) {
         end.setDate(end.getDate() - 1);
 
         const start = new Date(end);
-        start.setDate(start.getDate() - 29);
+        start.setDate(start.getDate() - 89);
 
         requests = [
           fetch("/api/meta/backfill", {
@@ -295,61 +549,116 @@ if (status === "loading" || loading) {
             body: JSON.stringify({
               clientId,
               platform: "instagram",
-              start: start.toISOString().split("T")[0],
-              end: end.toISOString().split("T")[0],
+              start: formatDateLocal(start),
+              end: formatDateLocal(end),
             }),
           }),
         ];
       }
 
       const responses = await Promise.all(requests);
-      const results = await Promise.all(responses.map((res) => res.json()));
-
-      const messages = results.map((r) => r.message || r.error || "Done");
-      setSyncMessage(messages.join(" | "));
-    } catch {
-      setSyncMessage("Backfill failed. Please try again.");
+      const results = await Promise.all(responses.map(readJsonSafe));
+      results.forEach((result, index) => {
+        if (!responses[index]?.ok || result.error) {
+          console.error("Meta backfill failed:", result.error || result);
+        }
+      });
+      setDataVersion((version) => version + 1);
+    } catch (error) {
+      console.error("Meta backfill failed:", error);
     } finally {
       setSyncing(false);
     }
   };
 
-  const selectedStart = startDate ? new Date(startDate) : null;
-  const selectedEnd = endDate ? new Date(endDate) : null;
+  const handleAllTime = async () => {
+    if (syncing) return;
+    setDateError("");
+    setDatePreset("allTime");
 
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
+    if (platform !== "instagram") {
+      if (!earliestAvailableDate || !latestAvailableDate) return;
+      setStartDate(earliestAvailableDate);
+      setEndDate(latestAvailableDate);
+      setAppliedStartDate(earliestAvailableDate);
+      setAppliedEndDate(latestAvailableDate);
+      return;
+    }
 
-  const effectiveEnd =
-    isInstagram && selectedEnd
-      ? new Date(Math.min(selectedEnd.getTime(), yesterday.getTime()))
-      : selectedEnd;
+    const completedEnd = new Date();
+    completedEnd.setDate(completedEnd.getDate() - 1);
+    const maximumStart = new Date(completedEnd);
+    maximumStart.setDate(maximumStart.getDate() - 89);
 
-  const diffDays =
-    selectedStart && effectiveEnd
-      ? (effectiveEnd.getTime() - selectedStart.getTime()) /
-        (1000 * 60 * 60 * 24)
-      : 0;
+    const startValue = formatDateLocal(maximumStart);
+    const endValue = formatDateLocal(completedEnd);
+
+    setStartDate(startValue);
+    setEndDate(endValue);
+    setAppliedStartDate(startValue);
+    setAppliedEndDate(endValue);
+
+    const maximumHistoryIsStored = Boolean(
+      earliestAvailableDate &&
+        latestAvailableDate &&
+        earliestAvailableDate <= startValue &&
+        latestAvailableDate >= endValue,
+    );
+    if (maximumHistoryIsStored) return;
+
+    setSyncing(true);
+    try {
+      const response = await fetch("/api/meta/backfill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId,
+          platform: "instagram",
+          start: startValue,
+          end: endValue,
+        }),
+      });
+      await readJsonSafe(response);
+      setDataVersion((version) => version + 1);
+    } catch (error) {
+      console.error("Instagram history backfill failed:", error);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const selectedStart = appliedStartDate
+    ? parseDateLocal(appliedStartDate)
+    : null;
+  const selectedEnd = appliedEndDate ? parseDateLocal(appliedEndDate) : null;
+  if (selectedEnd) selectedEnd.setHours(23, 59, 59, 999);
 
   const canShowInstagramFollowerChart =
-    !isInstagram || !isFiltered || diffDays <= 30;
+    !isInstagram ||
+    instagramDailyMetrics.length > 0 ||
+    followerChartData.length > 0;
 
- const followerPeriodTotal = Math.max(
-  0,
-  Number(chartData[chartData.length - 1]?.[followersKey] || 0) -
-    Number(chartData[0]?.[followersKey] || 0)
-);
-
-  const viewsPeriodTotal = chartData.reduce(
-    (sum: number, d: any) => sum + Number(d[viewsKey] || 0),
-    0
+  const viewsPeriodTotal = viewsCoverage
+    ? chartData.reduce(
+        (sum: number, d: any) => sum + Number(d[viewsKey] || 0),
+        0,
+      )
+    : null;
+  const instagramReachTotal = Math.max(
+    0,
+    typeof instagramPeriodTotals?.reach === "number"
+      ? instagramPeriodTotals.reach
+      : effectiveChartData.reduce(
+          (sum: number, row: any) => sum + Number(row.reach || 0),
+          0,
+        ),
   );
 
   const filteredPostsCount =
-    isFiltered && selectedStart && selectedEnd
+    selectedStart && selectedEnd
       ? posts.filter((post) => {
           const created = new Date(
-            post.created_time || post.timestamp || post.created_at || ""
+            post.created_time || post.timestamp || post.created_at || "",
           );
 
           return (
@@ -358,39 +667,46 @@ if (status === "loading" || loading) {
             created <= selectedEnd
           );
         }).length
-      : isInstagram
-      ? pageData?.media_count || 0
-      : posts.length;
+      : 0;
 
-  const postsCardLabel = isFiltered
-    ? "Published in selected date range"
-    : "All time";
+  const totalPostsForPeriod =
+    platform === "facebook" && periodPostCount !== null
+      ? periodPostCount
+      : filteredPostsCount;
 
- const handleExportPDF = async () => {
-  if (!reportRef.current) return;
+  const postsCardLabel =
+    platform === "facebook" && periodPostCount !== null
+      ? periodPostCountComplete
+        ? "All published posts in selected date range"
+        : "Posts counted up to the pagination limit"
+      : "Published among recently loaded posts";
 
-  const target = reportRef.current;
+  const handleExportPDF = async () => {
+    if (!reportRef.current) return;
 
-  const originalStyles = target.getAttribute("style");
+    const target = reportRef.current;
 
-  target.setAttribute(
-    "style",
-    `
+    const originalStyles = target.getAttribute("style");
+
+    target.setAttribute(
+      "style",
+      `
       background-color: #ffffff !important;
       color: #111827 !important;
       font-family: Arial, sans-serif !important;
-    `
-  );
+    `,
+    );
 
-  const canvas = await html2canvas(target, {
-    scale: 2,
-    useCORS: true,
-    backgroundColor: "#ffffff",
-    ignoreElements: (element) => element.classList?.contains("no-export"),
-    onclone: (clonedDocument) => {
-      const style = clonedDocument.createElement("style");
+    const canvas = await html2canvas(target, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+      ignoreElements: (element: Element) =>
+        element.classList?.contains("no-export"),
+      onclone: (clonedDocument: Document) => {
+        const style = clonedDocument.createElement("style");
 
-      style.innerHTML = `
+        style.innerHTML = `
         * {
           color: #111827 !important;
           border-color: #e5e7eb !important;
@@ -420,40 +736,40 @@ if (status === "loading" || loading) {
         }
       `;
 
-      clonedDocument.head.appendChild(style);
-    },
-  });
+        clonedDocument.head.appendChild(style);
+      },
+    });
 
-  if (originalStyles) {
-    target.setAttribute("style", originalStyles);
-  } else {
-    target.removeAttribute("style");
-  }
+    if (originalStyles) {
+      target.setAttribute("style", originalStyles);
+    } else {
+      target.removeAttribute("style");
+    }
 
-  const imgData = canvas.toDataURL("image/png");
+    const imgData = canvas.toDataURL("image/png");
 
-  const pdf = new jsPDF("p", "mm", "a4");
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const pageHeight = pdf.internal.pageSize.getHeight();
+    const pdf = new jsPDF("p", "mm", "a4");
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
 
-  const imgWidth = pageWidth;
-  const imgHeight = (canvas.height * imgWidth) / canvas.width;
+    const imgWidth = pageWidth;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
-  let heightLeft = imgHeight;
-  let position = 0;
+    let heightLeft = imgHeight;
+    let position = 0;
 
-  pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
-  heightLeft -= pageHeight;
-
-  while (heightLeft > 0) {
-    position = heightLeft - imgHeight;
-    pdf.addPage();
     pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
     heightLeft -= pageHeight;
-  }
 
-  pdf.save(`BYND-${pageData?.name || "Report"}-${platform}.pdf`);
-};
+    while (heightLeft > 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+
+    pdf.save(`BYND-${pageData?.name || "Report"}-${platform}.pdf`);
+  };
   return (
     <div className="flex min-h-screen bg-[var(--app-bg)]">
       <Sidebar
@@ -461,430 +777,499 @@ if (status === "loading" || loading) {
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-    <main
-  className={`flex-1 transition-all duration-300 ml-0 ${
-    sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
-  }`}
->
-<div className="p-4 sm:p-6">        
-  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between mb-6">
-          <div>
-            <h1 className="text-lg font-black text-[var(--text-main)]">
-              Dashboard /{" "}
-              <span className="text-[var(--text-muted)] font-normal">
-                {pageData?.name || "Client"}
+      <main
+        className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
+          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+        }`}
+      >
+        <div className="p-4 sm:p-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between mb-6">
+            <div>
+              <h1 className="text-lg font-black text-[var(--text-main)]">
+                Dashboard /{" "}
+                <span className="text-[var(--text-muted)] font-normal">
+                  {pageData?.name || "Client"}
+                </span>
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {(availablePlatforms.length === 0 ||
+                availablePlatforms.includes("facebook")) && (
+                <button
+                  onClick={() => setPlatform("facebook")}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                    platform === "facebook"
+                      ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+                      : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+                  }`}
+                >
+                  Facebook
+                </button>
+              )}
+
+              {(availablePlatforms.length === 0 ||
+                availablePlatforms.includes("instagram")) && (
+                <button
+                  onClick={() => setPlatform("instagram")}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                    platform === "instagram"
+                      ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
+                      : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
+                  }`}
+                >
+                  Instagram
+                </button>
+              )}
+
+              <button
+                onClick={handleSync}
+                disabled={syncing}
+                className="px-4 py-1.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition disabled:opacity-50"
+              >
+                {syncing ? "Syncing..." : "Sync Now"}
+              </button>
+
+              <button
+                onClick={() => {
+                  const params = new URLSearchParams({
+                    clientId: clientId || "",
+                    platform,
+                    start: startDate,
+                    end: endDate,
+                  });
+
+                  window.open(
+                    `/dashboard/report?${params.toString()}`,
+                    "_blank",
+                  );
+                }}
+                className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
+              >
+                Export Full Report
+              </button>
+
+              <button
+                onClick={handleBackfill}
+                disabled={syncing}
+                className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
+              >
+                {syncing ? "Loading..." : "Backfill History"}
+              </button>
+            </div>
+          </div>
+
+          <AnalyticsViewTabs
+            active="overview"
+            platform={platform}
+            start={appliedStartDate}
+            end={appliedEndDate}
+          />
+
+          <div className="mb-6">
+            <p className="text-sm text-[var(--text-muted)] mb-4">
+              Showing performance from{" "}
+              <span className="font-semibold text-[var(--text-main)]">
+                {formatDisplayDate(appliedStartDate)}
+              </span>{" "}
+              to{" "}
+              <span className="font-semibold text-[var(--text-main)]">
+                {formatDisplayDate(appliedEndDate)}
               </span>
-            </h1>
-          </div>
-
-        <div className="flex items-center gap-3">
-
-  {(availablePlatforms.length === 0 || availablePlatforms.includes("facebook")) && (
-    <button
-      onClick={() => setPlatform("facebook")}
-      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-        platform === "facebook"
-          ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-          : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-      }`}
-    >
-      Facebook
-    </button>
-  )}
-
-  {(availablePlatforms.length === 0 || availablePlatforms.includes("instagram")) && (
-    <button
-      onClick={() => setPlatform("instagram")}
-      className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-        platform === "instagram"
-          ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-          : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-      }`}
-    >
-      Instagram
-    </button>
-  )}
-
-
-    <button
-      onClick={handleSync}
-      disabled={syncing}
-      className="px-4 py-1.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition disabled:opacity-50"
-    >
-      {syncing ? "Syncing..." : "Sync Now"}
-    </button>
-
-    <button
-      onClick={() => {
-        const params = new URLSearchParams({
-          clientId: clientId || "",
-          platform,
-          start: startDate,
-          end: endDate,
-        });
-
-        window.open(`/dashboard/report?${params.toString()}`, "_blank");
-      }}
-      className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
-    >
-      Export Full Report
-    </button>
-
-    <button
-      onClick={handleBackfill}
-      disabled={syncing}
-      className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
-    >
-      {syncing ? "Loading..." : "Backfill History"}
-    </button>
-  
-</div>
-</div>
-
-        <div className="bg-green-50 border border-green-100 rounded-lg px-4 py-2.5 mb-6 flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-green-400"></div>
-          <p className="text-xs text-green-700">
-            Connected to Meta Graph API. Data pulled successfully.
-          </p>
-        </div>
-
-        {syncMessage && (
-          <div className="bg-blue-50 border border-blue-100 rounded-lg px-4 py-2.5 mb-6">
-            <p className="text-xs text-blue-700">{syncMessage}</p>
-          </div>
-        )}
-
-        <div className="mb-6">
-         <p className="text-sm text-[var(--text-muted)] mb-4">
-  Showing performance from{" "}
-  <span className="font-semibold text-[var(--text-main)]">
-    {formatDisplayDate(appliedStartDate)}
-  </span>{" "}
-  to{" "}
-  <span className="font-semibold text-[var(--text-main)]">
-    {formatDisplayDate(appliedEndDate)}
-  </span>
-</p>
-        </div>
-
-        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
-<p className="text-xs font-semibold text-[var(--text-main)]">Date Range:</p>
-       <div className="flex items-center gap-2">
-  <input
-    type="date"
-    value={startDate}
-    onChange={(e) => setStartDate(e.target.value)}
-    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-  />
-
-  <span className="text-xs text-[var(--text-muted)]">
-    to
-  </span>
-
-  <input
-    type="date"
-    value={endDate}
-    onChange={(e) => setEndDate(e.target.value)}
-    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-  />
-</div><div className="flex gap-2 ml-auto">
-  <button
-    onClick={() => {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(start.getDate() - 7);
-
-      const startValue = start.toISOString().split("T")[0];
-      const endValue = end.toISOString().split("T")[0];
-
-      setStartDate(startValue);
-      setEndDate(endValue);
-      setAppliedStartDate(startValue);
-      setAppliedEndDate(endValue);
-    }}
-    className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
-  >
-    Last 7 days
-  </button>
-
-  <button
-    onClick={() => {
-      const end = new Date();
-      const start = new Date();
-      start.setDate(start.getDate() - 30);
-
-      const startValue = start.toISOString().split("T")[0];
-      const endValue = end.toISOString().split("T")[0];
-
-      setStartDate(startValue);
-      setEndDate(endValue);
-      setAppliedStartDate(startValue);
-      setAppliedEndDate(endValue);
-    }}
-    className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
-  >
-    Last 30 days
-  </button>
-
-  <button
-    onClick={() => {
-      const end = new Date();
-      const start = new Date(end.getFullYear(), end.getMonth(), 1);
-
-      const startValue = start.toISOString().split("T")[0];
-      const endValue = end.toISOString().split("T")[0];
-
-      setStartDate(startValue);
-      setEndDate(endValue);
-      setAppliedStartDate(startValue);
-      setAppliedEndDate(endValue);
-      
-    }}
-    className="px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 text-[var(--text-muted)] hover:bg-[var(--primary-hover)]"
-  >
-    This month
-  </button>
-
- <button
-  onClick={() => {
-    const startValue = "2025-01-01";
-    const endValue = new Date().toISOString().split("T")[0];
-
-    setStartDate(startValue);
-    setEndDate(endValue);
-    setAppliedStartDate(startValue);
-    setAppliedEndDate(endValue);
-  }}
-  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white"
->
-  All time
-</button>
-
-  <button
-    onClick={() => {
-      setAppliedStartDate(startDate);
-      setAppliedEndDate(endDate);
-    }}
-    className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
-  >
-    Apply
-  </button>
-</div>
-        </div>
-
-<div ref={reportRef}>
-
-        {pageData && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-           <p
-  className="text-xl font-black text-[var(--text-main)] line-clamp-2 break-words"
-  title={pageData.name}
->
-  {pageData.name}
-</p>
-            </div>
-
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                Followers
-              </p>
-              <p className="text-xl font-black text-[var(--text-main)]">
-                {(
-                  isFiltered
-                    ? followerPeriodTotal
-                    : pageData.followers_count || 0
-                ).toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                {isFiltered ? "Gained in selected date range" : "Current total"}
-              </p>
-            </div>
-
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                Total Posts
-              </p>
-              <p className="text-xl font-black text-[var(--text-main)]">
-                {Number(filteredPostsCount || 0).toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">{postsCardLabel}</p>
-            </div>
-
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                {platform === "instagram" ? "Reach" : "Page Views"}
-              </p>
-              <p className="text-xl font-black text-[var(--text-main)]">
-                {(
-                  platform === "instagram"
-                    ? isFiltered
-                      ? Number(instagramPeriodTotals?.reach || 0)
-                      : chartData.reduce(
-                          (sum: number, d: any) => sum + Number(d.reach || 0),
-                          0
-                        )
-                    : viewsPeriodTotal
-                ).toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                Within selected date range
-              </p>
-            </div>
-          </div>
-        )}
-
-        {insights && (
-          <InsightsSummary
-            title="Insights Summary"
-            items={[
-              {
-                label: "Audience Growth",
-                value: `${insights.growth >= 0 ? "+" : ""}${insights.growth.toLocaleString()} followers`,
-                subtext: `${insights.growthPct}% increase`,
-              },
-              {
-                label: "Engagement Trend",
-                value: insights.engagementTrend,
-              },
-              {
-                label: "Content Activity",
-                value: `${filteredPostsCount} posts`,
-              },
-            ]}
-          />
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
-            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-              {platform === "instagram"
-                ? "Engagement & Reach"
-                : "Engagement & Page Views"}
-            </h3>
-            <p className="text-xs text-[var(--text-muted)] mb-4">
-              Daily trends within selected date range
             </p>
-
-            {chartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis
-  dataKey="date"
-  tick={{ fontSize: 10 }}
-  tickFormatter={formatChartDate}
-/>
-                  <YAxis
-                    tick={{ fontSize: 10 }}
-                    domain={[
-                      0,
-                      (dataMax: number) => {
-                        if (!dataMax) return 100;
-                        return Math.ceil(dataMax / 100) * 100;
-                      },
-                    ]}
-                  />
-                  <Tooltip
-  labelFormatter={(label) => formatDisplayDate(String(label))}
-/>
-                  <Legend />
-                  <Line
-                    type="monotone"
-                    dataKey={engagementKey}
-                    stroke="#f59e0b"
-                    strokeWidth={2}
-                    dot={false}
-                    name={isInstagram ? "Accounts Engaged" : "Engagements"}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey={viewsKey}
-                    stroke="#10b981"
-                    strokeWidth={2}
-                    dot={false}
-                    name={isInstagram ? "Reach" : "Page Views"}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                <p className="text-xs text-[var(--text-muted)]">
-                  No data yet. Click Sync Now.
-                </p>
-              </div>
-            )}
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
-            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-              {platform === "instagram" ? "Followers Growth" : "Follower Count"}
-            </h3>
-            <p className="text-xs text-[var(--text-muted)] mb-4">
-              {platform === "instagram"
-                ? "Total followers over time within selected date range"
-                : "Daily new followers within selected date range"}
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
+            <p className="text-xs font-semibold text-[var(--text-main)]">
+              Date Range:
             </p>
-
-            {chartData.length > 0 && canShowInstagramFollowerChart ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis
-  dataKey="date"
-  tick={{ fontSize: 10 }}
-  tickFormatter={formatChartDate}
-/>
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip
-  labelFormatter={(label) => formatDisplayDate(String(label))}
-/>
-                  <Legend />
-                  <Line
-                    type="monotone"
-                    dataKey={followersKey}
-                    stroke="#6B2D8B"
-                    strokeWidth={2}
-                    dot={false}
-                    name="Followers"
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                <p className="text-xs text-[var(--text-muted)]">
-                  {platform === "instagram"
-                    ? "Instagram follower growth is only available for the last 30 days."
-                    : "No follower snapshot data yet"}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-  </div>
-
-        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
-          <h3 className="text-sm font-black text-[var(--text-main)] mb-4">Recent Posts</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {posts.slice(0, 12).map((post) => (
-              <FacebookPostCard
-                key={post.id}
-                post={post}
-                pageData={pageData}
-                onOpen={setSelectedPost}
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setDatePreset("custom");
+                }}
+                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
               />
-            ))}
-          </div>
-        </div>
 
-        {selectedPost && (
-          <PostModal
-            post={selectedPost}
-            pageData={pageData}
-            isOpen={!!selectedPost}
-            onClose={() => setSelectedPost(null)}
-          />
-        )}
+              <span className="text-xs text-[var(--text-muted)]">to</span>
+
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setDatePreset("custom");
+                }}
+                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2 lg:ml-auto">
+              <button
+                onClick={() => {
+                  const { start: startValue, end: endValue } =
+                    getPresetRange(7);
+
+                  setStartDate(startValue);
+                  setEndDate(endValue);
+                  setAppliedStartDate(startValue);
+                  setAppliedEndDate(endValue);
+                  setDatePreset("last7");
+                  setDateError("");
+                }}
+                className={presetButtonClass("last7")}
+              >
+                Last 7 days
+              </button>
+
+              <button
+                onClick={() => {
+                  const { start: startValue, end: endValue } =
+                    getPresetRange(30);
+
+                  setStartDate(startValue);
+                  setEndDate(endValue);
+                  setAppliedStartDate(startValue);
+                  setAppliedEndDate(endValue);
+                  setDatePreset("last30");
+                  setDateError("");
+                }}
+                className={presetButtonClass("last30")}
+              >
+                Last 30 days
+              </button>
+
+              <button
+                onClick={() => {
+                  const end = new Date();
+                  const start = new Date(end.getFullYear(), end.getMonth(), 1);
+
+                  const startValue = formatDateLocal(start);
+                  const endValue = formatDateLocal(end);
+
+                  setStartDate(startValue);
+                  setEndDate(endValue);
+                  setAppliedStartDate(startValue);
+                  setAppliedEndDate(endValue);
+                  setDatePreset("thisMonth");
+                  setDateError("");
+                }}
+                className={presetButtonClass("thisMonth")}
+              >
+                This month
+              </button>
+
+              <button
+                disabled={
+                  syncing ||
+                  (platform !== "instagram" &&
+                    (!earliestAvailableDate || !latestAvailableDate))
+                }
+                onClick={handleAllTime}
+                className={`${presetButtonClass("allTime")} disabled:cursor-not-allowed disabled:opacity-50`}
+              >
+                All time
+              </button>
+
+              <button
+                onClick={() => {
+                  if (!startDate || !endDate) {
+                    setDateError("Choose both a start and end date.");
+                    return;
+                  }
+                  if (parseDateLocal(startDate) > parseDateLocal(endDate)) {
+                    setDateError("Start date cannot be later than end date.");
+                    return;
+                  }
+                  setDateError("");
+                  setAppliedStartDate(startDate);
+                  setAppliedEndDate(endDate);
+                  setDatePreset("custom");
+                }}
+                className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+
+          {dateError && (
+            <p className="-mt-4 mb-6 text-xs text-red-600">{dateError}</p>
+          )}
+
+          {datePreset === "allTime" &&
+            earliestAvailableDate &&
+            latestAvailableDate && (
+              <p className="-mt-4 mb-6 text-xs text-[var(--text-muted)]">
+                {platform === "instagram" ? (
+                  <>
+                    Instagram All time is limited to stored data available from{" "}
+                    {formatDisplayDate(earliestAvailableDate)} to{" "}
+                    {formatDisplayDate(latestAvailableDate)}. It does not
+                    represent the account&apos;s lifetime history.
+                  </>
+                ) : (
+                  <>
+                    All time shows stored Facebook data from{" "}
+                    {formatDisplayDate(earliestAvailableDate)} to{" "}
+                    {formatDisplayDate(latestAvailableDate)}. Individual metrics
+                    may have shorter coverage.
+                  </>
+                )}
+              </p>
+            )}
+
+          <div ref={reportRef}>
+            {pageData && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+                    Total Followers
+                  </p>
+                  <p className="text-xl font-black text-[var(--text-main)]">
+                    {totalFollowers.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-1">
+                    Current follower total
+                  </p>
+                </div>
+
+                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+                    New Followers
+                  </p>
+                  <p className="text-xl font-black text-[var(--text-main)]">
+                    {followerPeriodTotal.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-1">
+                    {isInstagram
+                      ? "Within selected date range"
+                      : followerPeriodTotal === 0 && followerChartData.length > 0
+                        ? "Meta reported 0 daily follows in this period"
+                      : metricCoverageLabel(
+                          followerCoverage,
+                          followerAvailability,
+                        )}
+                  </p>
+                </div>
+
+                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+                    Total Posts
+                  </p>
+                  <p className="text-xl font-black text-[var(--text-main)]">
+                    {Number(totalPostsForPeriod || 0).toLocaleString()}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-1">
+                    {postsCardLabel}
+                  </p>
+                </div>
+
+                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
+                    {platform === "instagram" ? "Reach" : "Page Views"}
+                  </p>
+                  <p className="text-xl font-black text-[var(--text-main)]">
+                    {platform === "instagram"
+                      ? instagramReachTotal.toLocaleString()
+                      : viewsPeriodTotal === null
+                        ? "N/A"
+                        : viewsPeriodTotal.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)] mt-1">
+                    {isInstagram
+                      ? "Within selected date range"
+                      : metricCoverageLabel(viewsCoverage, viewsAvailability)}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {insights && (
+              <InsightsSummary
+                title="Insights Summary"
+                items={[
+                  {
+                    label: "Audience Growth",
+                    value:
+                      insights.growth === null
+                        ? "N/A"
+                        : `${insights.growth > 0 ? "+" : ""}${insights.growth.toLocaleString()} followers`,
+                    subtext: insights.growthSubtext,
+                  },
+                  {
+                    label: "Engagement Trend",
+                    value: insights.engagementTrend,
+                  },
+                  {
+                    label: "Content Activity",
+                    value: `${totalPostsForPeriod} posts`,
+                  },
+                ]}
+              />
+            )}
+
+            <div className="grid grid-cols-1 gap-4 mb-6">
+              <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+                <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+                  {platform === "instagram"
+                    ? "Engagement & Reach"
+                    : "Engagement & Page Views"}
+                </h3>
+                <p className="text-xs text-[var(--text-muted)] mb-4">
+                  Recorded days within selected date range
+                </p>
+
+                {engagementChartData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <LineChart data={engagementChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 10 }}
+                        tickFormatter={formatChartDate}
+                        minTickGap={28}
+                      />
+                      <YAxis
+                        yAxisId="left"
+                        tick={{ fontSize: 10 }}
+                        domain={[
+                          0,
+                          (dataMax: number) => {
+                            if (!dataMax) return 1;
+                            return Math.max(1, Math.ceil(dataMax * 1.15));
+                          },
+                        ]}
+                        allowDecimals={false}
+                      />
+                      <YAxis
+                        yAxisId="right"
+                        orientation="right"
+                        tick={{ fontSize: 10 }}
+                        domain={[
+                          0,
+                          (dataMax: number) => {
+                            if (!dataMax) return 1;
+                            return Math.max(1, Math.ceil(dataMax * 1.15));
+                          },
+                        ]}
+                        allowDecimals={false}
+                      />
+                      <Tooltip
+                        labelFormatter={(label: string | number) =>
+                          formatDisplayDate(String(label))
+                        }
+                      />
+                      <Legend />
+                      <Line
+                        type="linear"
+                        yAxisId="left"
+                        dataKey={engagementKey}
+                        stroke="#FF5851"
+                        strokeWidth={2}
+                        dot={
+                          engagementChartData.length <= 31 ? { r: 2 } : false
+                        }
+                        connectNulls={false}
+                        name={isInstagram ? "Accounts Engaged" : "Engagements"}
+                      />
+                      <Line
+                        type="linear"
+                        yAxisId="right"
+                        dataKey={viewsKey}
+                        stroke="#A882DD"
+                        strokeWidth={2}
+                        dot={
+                          engagementChartData.length <= 31 ? { r: 2 } : false
+                        }
+                        connectNulls={false}
+                        name={isInstagram ? "Reach" : "Page Views"}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+                    <p className="text-xs text-[var(--text-muted)]">
+                      No data yet. Click Sync Now.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+                <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+                  Daily New Followers
+                </h3>
+                <p className="text-xs text-[var(--text-muted)] mb-4">
+                  New followers reported for each day in the selected range
+                </p>
+
+                {followerChartData.length > 0 &&
+                hasFollowerActivity &&
+                canShowInstagramFollowerChart ? (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={followerChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 10 }}
+                        tickFormatter={formatChartDate}
+                        minTickGap={28}
+                      />
+                      <YAxis tick={{ fontSize: 10 }} />
+                      <Tooltip
+                        labelFormatter={(label: string | number) =>
+                          formatDisplayDate(String(label))
+                        }
+                      />
+                      <Bar
+                        dataKey={followersKey}
+                        fill="#FF5851"
+                        name="New Followers"
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {!canShowInstagramFollowerChart
+                        ? "Instagram follower growth is only available for the last 30 days."
+                        : followerChartData.length > 0
+                          ? "No new followers were reported in the selected date range."
+                          : "No follower data is stored for the selected date range."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+            <h3 className="text-sm font-black text-[var(--text-main)] mb-4">
+              Recent Posts
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {posts.slice(0, 12).map((post) => (
+                <FacebookPostCard
+                  key={post.id}
+                  post={post}
+                  pageData={pageData}
+                  onOpen={setSelectedPost}
+                />
+              ))}
+            </div>
+          </div>
+
+          {selectedPost && (
+            <PostModal
+              post={selectedPost}
+              pageData={pageData}
+              isOpen={!!selectedPost}
+              onClose={() => setSelectedPost(null)}
+            />
+          )}
         </div>
       </main>
     </div>
@@ -892,11 +1277,7 @@ if (status === "loading" || loading) {
 }
 export default function DashboardPage() {
   return (
-    <Suspense
-      fallback={
-        <DashboardSkeleton/>
-      }
-    >
+    <Suspense fallback={<DashboardSkeleton />}>
       <DashboardPageContent />
     </Suspense>
   );
