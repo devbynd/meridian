@@ -39,6 +39,8 @@ type PostDatum = {
 };
 type AudienceDatum = {
   label?: string;
+  ageGroup?: string;
+  gender?: string;
   city?: string;
   value?: string | number | null;
 };
@@ -46,7 +48,52 @@ type InstagramPeriodTotals = {
   accountsEngaged?: number;
   followerCount?: number;
   reach?: number;
+  dailyMetrics?: MetricDatum[];
 };
+
+const DEFAULT_REPORT_ITEMS = [
+  "overview.totalFollowers",
+  "overview.newFollowers",
+  "overview.totalPosts",
+  "overview.views",
+  "overview.audienceGrowth",
+  "overview.engagementTrend",
+  "overview.contentActivity",
+  "overview.engagementChart",
+  "overview.followersChart",
+  "performance.totalEngagements",
+  "performance.totalViews",
+  "performance.newFollows",
+  "performance.engagementRate",
+  "performance.engagementChart",
+  "performance.viewsChart",
+  "audience.totalFollowers",
+  "audience.newFollowers",
+  "audience.avgDailyGrowth",
+  "audience.dailyFollowersChart",
+  "audience.ageChart",
+  "audience.genderChart",
+  "audience.citiesChart",
+] as const;
+
+function formatReportDate(value: string, includeYear = true) {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(includeYear ? { year: "numeric" as const } : {}),
+  });
+}
+
+const formatChartDate = (value: string | number) =>
+  formatReportDate(String(value), false);
+
+const formatTooltipDate = (value: string | number) =>
+  formatReportDate(String(value), true);
 
 function MetricCard({
   label,
@@ -58,14 +105,8 @@ function MetricCard({
   value: string | number;
 }) {
   return (
-    <div
-      className="border rounded-xl p-5"
-      style={{ borderColor: "#f3f4f6" }}
-    >
-      <p
-        className="text-xs uppercase mb-1"
-        style={{ color: "#9ca3af" }}
-      >
+    <div className="border rounded-xl p-5" style={{ borderColor: "#f3f4f6" }}>
+      <p className="text-xs uppercase mb-1" style={{ color: "#9ca3af" }}>
         {label}
       </p>
 
@@ -84,10 +125,16 @@ function ReportPageContent() {
   const searchParams = useSearchParams();
 
   const clientId = searchParams.get("clientId");
-  const platform =
-    (searchParams.get("platform") as Platform) || "facebook";
+  const platform = (searchParams.get("platform") as Platform) || "facebook";
   const start = searchParams.get("start") || "";
   const end = searchParams.get("end") || "";
+  const includeParam = searchParams.get("include");
+  const includedItems = new Set(
+    includeParam
+      ? includeParam.split(",").filter(Boolean)
+      : DEFAULT_REPORT_ITEMS,
+  );
+  const isIncluded = (itemId: string) => includedItems.has(itemId);
 
   const reportRef = useRef<HTMLDivElement>(null);
 
@@ -128,17 +175,19 @@ function ReportPageContent() {
 
     const requests: Promise<Record<string, unknown>>[] = [
       fetch(`/api/meta/page?clientId=${clientId}&platform=${platform}`).then(
-        readJsonSafe
+        readJsonSafe,
       ),
       fetch(`/api/meta/metrics?${metricsParams.toString()}`).then(readJsonSafe),
-      fetch(`/api/audience-breakdowns?clientId=${clientId}`).then(readJsonSafe),
+      fetch(
+        `/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`,
+      ).then(readJsonSafe),
     ];
 
     if (platform === "instagram" && start && end) {
       requests.push(
         fetch(
-          `/api/meta/instagram-period-totals?clientId=${clientId}&start=${start}&end=${end}`
-        ).then(readJsonSafe)
+          `/api/meta/instagram-period-totals?clientId=${clientId}&start=${start}&end=${end}`,
+        ).then(readJsonSafe),
       );
     }
 
@@ -150,26 +199,26 @@ function ReportPageContent() {
         const sortedMetrics = [...metrics].sort(
           (a, b) =>
             new Date(String(a.date || "")).getTime() -
-            new Date(String(b.date || "")).getTime()
+            new Date(String(b.date || "")).getTime(),
         );
 
         setPageData((pageRes.page as PageData) || null);
         setPosts(
-          Array.isArray(pageRes.posts) ? (pageRes.posts as PostDatum[]) : []
+          Array.isArray(pageRes.posts) ? (pageRes.posts as PostDatum[]) : [],
         );
         setChartData(sortedMetrics as MetricDatum[]);
         setAgeGenderData(
           Array.isArray(audienceRes.ageGenderBreakdown)
             ? (audienceRes.ageGenderBreakdown as AudienceDatum[])
-            : []
+            : [],
         );
         setTopCitiesData(
           Array.isArray(audienceRes.topCities)
             ? (audienceRes.topCities as AudienceDatum[])
-            : []
+            : [],
         );
         setInstagramPeriodTotals(
-          igTotalsRes ? (igTotalsRes as InstagramPeriodTotals) : null
+          igTotalsRes ? (igTotalsRes as InstagramPeriodTotals) : null,
         );
         setLoading(false);
       })
@@ -209,8 +258,7 @@ function ReportPageContent() {
           scale: 1.5,
           useCORS: true,
           backgroundColor: "#ffffff",
-          ignoreElements: (element) =>
-            element.classList?.contains("no-export"),
+          ignoreElements: (element) => element.classList?.contains("no-export"),
           onclone: (clonedDocument) => {
             const style = clonedDocument.createElement("style");
 
@@ -257,7 +305,7 @@ function ReportPageContent() {
             margin,
             y,
             contentWidth,
-            imgHeight
+            imgHeight,
           );
           y += imgHeight + sectionGap;
           return;
@@ -275,7 +323,7 @@ function ReportPageContent() {
             y === margin ? contentHeight : pageHeight - margin - y;
           const sourceHeight = Math.min(
             canvas.height - sourceY,
-            Math.floor((availableHeight * canvas.width) / contentWidth)
+            Math.floor((availableHeight * canvas.width) / contentWidth),
           );
 
           if (sourceHeight <= 0) {
@@ -300,11 +348,10 @@ function ReportPageContent() {
             0,
             0,
             canvas.width,
-            sourceHeight
+            sourceHeight,
           );
 
-          const pageImgHeight =
-            (sourceHeight * contentWidth) / canvas.width;
+          const pageImgHeight = (sourceHeight * contentWidth) / canvas.width;
 
           pdf.addImage(
             pageCanvas.toDataURL("image/png"),
@@ -312,7 +359,7 @@ function ReportPageContent() {
             margin,
             y,
             contentWidth,
-            pageImgHeight
+            pageImgHeight,
           );
 
           sourceY += sourceHeight;
@@ -327,9 +374,7 @@ function ReportPageContent() {
       };
 
       const sections = Array.from(
-        reportRef.current.querySelectorAll<HTMLElement>(
-          "[data-pdf-section]"
-        )
+        reportRef.current.querySelectorAll<HTMLElement>("[data-pdf-section]"),
       );
 
       for (const section of sections) {
@@ -337,14 +382,9 @@ function ReportPageContent() {
         addCanvasToPdf(canvas);
       }
 
-      pdf.save(
-        `BYND-${pageData?.name || "Report"}-${platform}.pdf`
-      );
+      pdf.save(`BYND-${pageData?.name || "Report"}-${platform}.pdf`);
     } catch (error) {
       console.error("PDF export failed:", error);
-      window.alert(
-        "PDF export failed. Please check the browser console for details."
-      );
     } finally {
       setExporting(false);
     }
@@ -359,19 +399,12 @@ function ReportPageContent() {
   }
 
   const engagementKey =
-    platform === "instagram"
-      ? "accounts_engaged"
-      : "page_post_engagements";
+    platform === "instagram" ? "accounts_engaged" : "page_post_engagements";
 
-  const viewsKey =
-    platform === "instagram"
-      ? "reach"
-      : "page_views_total";
+  const viewsKey = platform === "instagram" ? "reach" : "page_views_total";
 
   const followersKey =
-    platform === "instagram"
-      ? "follower_count"
-      : "page_follows";
+    platform === "instagram" ? "follower_count" : "page_daily_follows";
 
   const performanceConfig =
     platform === "instagram"
@@ -386,55 +419,68 @@ function ReportPageContent() {
           viewsLabel: "Page Views",
         };
 
-  const audienceConfig =
-    platform === "instagram"
-      ? {
-          growthKey: "follower_count",
-          growthLabel: "Follower Growth",
-          totalFollowersKey: "follower_count",
-          totalFollowersLabel: "Followers",
-        }
-      : {
-          growthKey: "fan_count",
-          growthLabel: "Fan Growth",
-          totalFollowersKey: "followers_count",
-          totalFollowersLabel: "Followers",
-        };
+  const audienceConfig = {
+    growthKey: followersKey,
+    growthLabel: "Daily New Followers",
+    totalFollowersLabel: "Followers",
+  };
 
   const selectedStart = start ? new Date(start) : null;
   const selectedEnd = end ? new Date(end) : null;
   const isFiltered = Boolean(start && end);
 
-  const firstFollowerValue =
-    chartData.length > 0 ? Number(chartData[0]?.[followersKey] || 0) : 0;
+  const instagramDailyMetrics = Array.isArray(
+    instagramPeriodTotals?.dailyMetrics,
+  )
+    ? instagramPeriodTotals.dailyMetrics
+    : [];
+  const effectiveChartData =
+    platform === "instagram" && instagramDailyMetrics.length > 0
+      ? instagramDailyMetrics
+      : chartData;
 
-  const lastFollowerValue =
-    chartData.length > 0
-      ? Number(chartData[chartData.length - 1]?.[followersKey] || 0)
-      : 0;
+  const followerGrowthData = effectiveChartData
+    .filter(
+      (row) => row[followersKey] !== undefined && row[followersKey] !== null,
+    )
+    .map((row) => ({
+      ...row,
+      daily_growth: Math.max(0, Number(row[followersKey]) || 0),
+    }));
 
-  const followerPeriodTotal =
-    chartData.length > 1 ? lastFollowerValue - firstFollowerValue : 0;
+  const followerPeriodTotal = followerGrowthData.reduce(
+    (sum, row) => sum + Number(row.daily_growth || 0),
+    0,
+  );
 
-  const totalEngagements = chartData.reduce(
+  const storedEngagements = effectiveChartData.reduce(
     (sum, d) => sum + Number(d[engagementKey] || 0),
-    0
+    0,
   );
 
-  const totalViews = chartData.reduce(
+  const storedViews = effectiveChartData.reduce(
     (sum, d) => sum + Number(d[viewsKey] || 0),
-    0
+    0,
   );
 
-  const dashboardFollowers = isFiltered
-    ? followerPeriodTotal
-    : Number(pageData?.followers_count || 0);
+  const totalEngagements =
+    platform === "instagram" && instagramPeriodTotals
+      ? Math.max(0, Number(instagramPeriodTotals.accountsEngaged || 0))
+      : storedEngagements;
+  const totalViews =
+    platform === "instagram" && instagramPeriodTotals
+      ? Math.max(0, Number(instagramPeriodTotals.reach || 0))
+      : storedViews;
+  const totalFollowers = Math.max(
+    0,
+    Number(pageData?.followers_count ?? pageData?.fan_count ?? 0),
+  );
 
   const filteredPostsCount =
     isFiltered && selectedStart && selectedEnd
       ? posts.filter((post) => {
           const created = new Date(
-            post.created_time || post.timestamp || post.created_at || ""
+            post.created_time || post.timestamp || post.created_at || "",
           );
 
           return (
@@ -444,79 +490,84 @@ function ReportPageContent() {
           );
         }).length
       : platform === "instagram"
-      ? Number(pageData?.media_count || 0)
-      : posts.length;
+        ? Number(pageData?.media_count || 0)
+        : posts.length;
 
-  const recentPosts = posts.slice(0, 9);
-
-  const dashboardViews =
-    platform === "instagram" && isFiltered
-      ? Number(instagramPeriodTotals?.reach || 0)
-      : totalViews;
-
-  const avgEngagements =
-    chartData.length > 0 ? Math.round(totalEngagements / chartData.length) : 0;
+  const dashboardViews = totalViews;
 
   const engagementRate =
     totalViews > 0 ? ((totalEngagements / totalViews) * 100).toFixed(1) : "0";
 
-  const firstAudienceGrowthValue =
-    chartData.length > 0
-      ? Number(chartData[0]?.[audienceConfig.growthKey] || 0)
-      : 0;
-
-  const lastAudienceGrowthValue =
-    chartData.length > 0
-      ? Number(
-          chartData[chartData.length - 1]?.[audienceConfig.growthKey] || 0
-        )
-      : 0;
-
-  const latestAudienceFollowers =
-    chartData.length > 0
-      ? Number(
-          chartData[chartData.length - 1]?.[
-            audienceConfig.totalFollowersKey
-          ] || 0
-        )
-      : 0;
-
-  const totalNewFollows = Math.max(
-    0,
-    lastAudienceGrowthValue - firstAudienceGrowthValue
+  const latestAudienceFollowers = totalFollowers;
+  const totalNewFollows = followerPeriodTotal;
+  const avgDailyGrowth = Number(
+    (totalNewFollows / Math.max(1, followerGrowthData.length)).toFixed(1),
   );
 
-  const avgDailyGrowth =
-    chartData.length > 0 ? Math.round(totalNewFollows / chartData.length) : 0;
-
-  const followerGrowthData = chartData.map((d, i) => {
-    const previous = i > 0 ? chartData[i - 1] : null;
-    const currentValue = Number(d[audienceConfig.growthKey] || 0);
-    const previousValue = previous
-      ? Number(previous[audienceConfig.growthKey] || 0)
-      : 0;
-    const dailyGrowth = i > 0 ? currentValue - previousValue : 0;
-
-    return {
-      ...d,
-      daily_growth: dailyGrowth > 0 ? dailyGrowth : 0,
-    };
-  });
+  const combinedAgeGenderData = ageGenderData.filter(
+    (item) => item.ageGroup !== "ALL" && item.gender !== "ALL",
+  );
+  const ageOnlyData = ageGenderData.filter(
+    (item) => item.ageGroup !== "ALL" && item.gender === "ALL",
+  );
+  const genderOnlyData = ageGenderData.filter(
+    (item) => item.ageGroup === "ALL" && item.gender !== "ALL",
+  );
+  const ageDistributionData =
+    ageOnlyData.length > 0
+      ? ageOnlyData
+      : Object.values(
+          combinedAgeGenderData.reduce(
+            (grouped: Record<string, AudienceDatum>, item) => {
+              const ageGroup = String(item.ageGroup || "Unknown");
+              grouped[ageGroup] = {
+                ageGroup,
+                value:
+                  Number(grouped[ageGroup]?.value || 0) +
+                  Number(item.value || 0),
+              };
+              return grouped;
+            },
+            {},
+          ),
+        );
+  const genderDistributionData =
+    genderOnlyData.length > 0
+      ? genderOnlyData
+      : Object.values(
+          combinedAgeGenderData.reduce(
+            (grouped: Record<string, AudienceDatum>, item) => {
+              const gender = String(item.gender || "Unknown");
+              grouped[gender] = {
+                gender,
+                value:
+                  Number(grouped[gender]?.value || 0) + Number(item.value || 0),
+              };
+              return grouped;
+            },
+            {},
+          ),
+        );
 
   const dashboardInsights =
-    chartData.length > 0
+    effectiveChartData.length > 0
       ? (() => {
-          const first = chartData[0];
-          const last = chartData[chartData.length - 1];
-          const followerStart = Number(first?.[followersKey] || 0);
-          const followerEnd = Number(last?.[followersKey] || 0);
-          const growth = followerEnd - followerStart;
-          const growthPct =
-            followerStart > 0
-              ? ((growth / followerStart) * 100).toFixed(1)
-              : "0";
-          const engagementStart = Number(first?.[engagementKey] || 0);
-          const engagementEnd = Number(last?.[engagementKey] || 0);
+          const engagementRows = effectiveChartData.filter(
+            (row) =>
+              row[engagementKey] !== undefined && row[engagementKey] !== null,
+          );
+          const splitIndex = Math.max(1, Math.floor(engagementRows.length / 2));
+          const firstHalf = engagementRows.slice(0, splitIndex);
+          const secondHalf = engagementRows.slice(splitIndex);
+          const average = (rows: MetricDatum[]) =>
+            rows.length
+              ? rows.reduce(
+                  (sum, row) => sum + Number(row[engagementKey] || 0),
+                  0,
+                ) / rows.length
+              : 0;
+          const engagementStart = average(firstHalf);
+          const engagementEnd = average(secondHalf);
           let engagementTrend = "stable";
 
           if (engagementEnd > engagementStart) {
@@ -529,50 +580,44 @@ function ReportPageContent() {
 
           return {
             engagementTrend,
-            growth,
-            growthPct,
+            growth: followerPeriodTotal,
           };
         })()
       : null;
 
   return (
-<div
-  className="min-h-screen p-6"
-  style={{
-    backgroundColor: "#f3f4f6",
-    color: "#111827",
-  }}
-> <div className="max-w-6xl mx-auto mb-4 flex justify-end">
-  <button
-    type="button"
-    onClick={handleExportPDF}
-    disabled={exporting}
-    className="no-export px-4 py-2 rounded-full bg-black text-white text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-  >
-    {exporting ? "Preparing PDF..." : "Download PDF"}
-  </button>
-</div>
-
-     <div
-  ref={reportRef}
-  className="max-w-6xl mx-auto rounded-2xl p-8"
-  style={{
-    backgroundColor: "#ffffff",
-    color: "#111827",
-  }}
->
+    <div
+      className="min-h-screen p-6"
+      style={{
+        backgroundColor: "#f3f4f6",
+        color: "#111827",
+      }}
+    >
+      {" "}
+      <div className="max-w-6xl mx-auto mb-4 flex justify-end">
+        <button
+          type="button"
+          onClick={handleExportPDF}
+          disabled={exporting}
+          className="no-export px-4 py-2 rounded-full bg-black text-white text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {exporting ? "Preparing PDF..." : "Download PDF"}
+        </button>
+      </div>
+      <div
+        ref={reportRef}
+        className="max-w-6xl mx-auto rounded-2xl p-8"
+        style={{
+          backgroundColor: "#ffffff",
+          color: "#111827",
+        }}
+      >
         <div className="mb-10 pb-3" data-pdf-section>
-          <h1
-            className="text-3xl font-black"
-            style={{ color: "#111827" }}
-          >
+          <h1 className="text-3xl font-black" style={{ color: "#111827" }}>
             BYND Digital Report
           </h1>
 
-          <p
-            className="text-sm mt-2"
-            style={{ color: "#6b7280" }}
-          >
+          <p className="text-sm mt-2" style={{ color: "#6b7280" }}>
             {pageData?.name || "Client"}
           </p>
 
@@ -582,389 +627,337 @@ function ReportPageContent() {
           >
             <span>Platform: {platform}</span>
             <span>
-              Date: {start || "All"} to {end || "All"}
+              Date: {start ? formatReportDate(start) : "All"} to{" "}
+              {end ? formatReportDate(end) : "All"}
             </span>
           </div>
         </div>
 
-        {/* DASHBOARD */}
-
-        <div className="mb-10" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            Dashboard Summary
-          </h2>
-
-          <div className="grid grid-cols-4 gap-4">
-            <MetricCard
-              label="Page Name"
-              value={pageData?.name || "Client"}
-            />
-            <MetricCard
-              label="Followers"
-              subtext={
-                isFiltered
-                  ? "Gained in selected date range"
-                  : "Current total"
-              }
-              value={dashboardFollowers.toLocaleString()}
-            />
-            <MetricCard
-              label="Total Posts"
-              subtext={
-                isFiltered
-                  ? "Published in selected date range"
-                  : "All time"
-              }
-              value={filteredPostsCount.toLocaleString()}
-            />
-            <MetricCard
-              label={
-                platform === "instagram" ? "Reach" : "Page Views"
-              }
-              subtext="Within selected date range"
-              value={dashboardViews.toLocaleString()}
-            />
-          </div>
-        </div>
-
-        {dashboardInsights && (
+        {[
+          "overview.totalFollowers",
+          "overview.newFollowers",
+          "overview.totalPosts",
+          "overview.views",
+        ].some(isIncluded) && (
           <div className="mb-10" data-pdf-section>
-            <h2 className="text-lg font-black mb-4">
-              Dashboard Insights
-            </h2>
-
-            <div className="grid grid-cols-3 gap-4">
-              <MetricCard
-                label="Audience Growth"
-                subtext={`${dashboardInsights.growthPct}% increase`}
-                value={`${
-                  dashboardInsights.growth >= 0 ? "+" : ""
-                }${dashboardInsights.growth.toLocaleString()} followers`}
-              />
-              <MetricCard
-                label="Engagement Trend"
-                value={dashboardInsights.engagementTrend}
-              />
-              <MetricCard
-                label="Content Activity"
-                value={`${filteredPostsCount.toLocaleString()} posts`}
-              />
+            <h2 className="text-lg font-black mb-4">Overview KPIs</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {isIncluded("overview.totalFollowers") && (
+                <MetricCard
+                  label="Total Followers"
+                  subtext="Current follower total"
+                  value={totalFollowers.toLocaleString()}
+                />
+              )}
+              {isIncluded("overview.newFollowers") && (
+                <MetricCard
+                  label="New Followers"
+                  subtext="Within selected date range"
+                  value={followerPeriodTotal.toLocaleString()}
+                />
+              )}
+              {isIncluded("overview.totalPosts") && (
+                <MetricCard
+                  label="Total Posts"
+                  subtext="Published in selected date range"
+                  value={filteredPostsCount.toLocaleString()}
+                />
+              )}
+              {isIncluded("overview.views") && (
+                <MetricCard
+                  label={platform === "instagram" ? "Reach" : "Page Views"}
+                  subtext="Within selected date range"
+                  value={dashboardViews.toLocaleString()}
+                />
+              )}
             </div>
           </div>
         )}
 
-        {/* PERFORMANCE */}
+        {dashboardInsights &&
+          [
+            "overview.audienceGrowth",
+            "overview.engagementTrend",
+            "overview.contentActivity",
+          ].some(isIncluded) && (
+            <div className="mb-10" data-pdf-section>
+              <h2 className="text-lg font-black mb-4">Insights Summary</h2>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {isIncluded("overview.audienceGrowth") && (
+                  <MetricCard
+                    label="Audience Growth"
+                    subtext="Within selected period"
+                    value={`+${dashboardInsights.growth.toLocaleString()} followers`}
+                  />
+                )}
+                {isIncluded("overview.engagementTrend") && (
+                  <MetricCard
+                    label="Engagement Trend"
+                    value={dashboardInsights.engagementTrend}
+                  />
+                )}
+                {isIncluded("overview.contentActivity") && (
+                  <MetricCard
+                    label="Content Activity"
+                    value={`${filteredPostsCount.toLocaleString()} posts`}
+                  />
+                )}
+              </div>
+            </div>
+          )}
 
-        <div className="mb-10" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            Performance Summary
-          </h2>
-
-          <div className="grid grid-cols-4 gap-4">
-            <MetricCard
-              label={`Total ${performanceConfig.engagementLabel}`}
-              subtext="This period"
-              value={totalEngagements.toLocaleString()}
-            />
-            <MetricCard
-              label={`Total ${performanceConfig.viewsLabel}`}
-              subtext="This period"
-              value={totalViews.toLocaleString()}
-            />
-            <MetricCard
-              label={performanceConfig.followsLabel}
-              subtext="This period"
-              value={Number(followerPeriodTotal || 0).toLocaleString()}
-            />
-            <MetricCard
-              label={`Avg Daily ${performanceConfig.engagementLabel}`}
-              subtext="Per day"
-              value={avgEngagements.toLocaleString()}
-            />
-          </div>
-        </div>
-
-        <div className="mb-10" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            Performance Insights
-          </h2>
-
-          <div className="grid grid-cols-3 gap-4">
-            <MetricCard
-              label={`Total ${performanceConfig.engagementLabel}`}
-              subtext="This period"
-              value={totalEngagements.toLocaleString()}
-            />
-            <MetricCard
-              label={`Total ${performanceConfig.viewsLabel}`}
-              subtext="This period"
-              value={totalViews.toLocaleString()}
-            />
-            <MetricCard
-              label="Engagement Rate"
-              subtext={`${performanceConfig.engagementLabel} divided by ${performanceConfig.viewsLabel}`}
-              value={`${engagementRate}%`}
-            />
-          </div>
-        </div>
-
-        <div className="mb-12" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            Daily {performanceConfig.engagementLabel}
-          </h2>
-
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Bar
-                dataKey={engagementKey}
-                fill="#f59e0b"
-                name={performanceConfig.engagementLabel}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="mb-12" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            Daily {performanceConfig.viewsLabel}
-          </h2>
-
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line
-                type="monotone"
-                dataKey={viewsKey}
-                stroke="#10b981"
-                strokeWidth={2}
-                dot={false}
-                name={performanceConfig.viewsLabel}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* DASHBOARD CHARTS */}
-
-        <div className="mb-12" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            {platform === "instagram"
-              ? "Engagement & Reach"
-              : "Engagement & Page Views"}
-          </h2>
-
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line
-                type="monotone"
-                dataKey={engagementKey}
-                stroke="#f59e0b"
-                strokeWidth={2}
-                dot={false}
-                name={
-                  platform === "instagram"
-                    ? "Accounts Engaged"
-                    : "Engagements"
-                }
-              />
-              <Line
-                type="monotone"
-                dataKey={viewsKey}
-                stroke="#10b981"
-                strokeWidth={2}
-                dot={false}
-                name={
-                  platform === "instagram" ? "Reach" : "Page Views"
-                }
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="mb-12" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            {platform === "instagram"
-              ? "Followers Growth"
-              : "Follower Count"}
-          </h2>
-
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line
-                type="monotone"
-                dataKey={followersKey}
-                stroke="#6B2D8B"
-                strokeWidth={2}
-                dot={false}
-                name="Followers"
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-
-      
-     
-        {/* AUDIENCE */}
-
-        <div className="mb-10" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            Audience Summary
-          </h2>
-
-          <div className="grid grid-cols-3 gap-4">
-            <MetricCard
-              label={`Total ${audienceConfig.totalFollowersLabel}`}
-              subtext="Current count"
-              value={latestAudienceFollowers.toLocaleString()}
-            />
-            <MetricCard
-              label={
-                platform === "instagram" ? "New Followers" : "New Fans"
-              }
-              subtext="This period"
-              value={totalNewFollows.toLocaleString()}
-            />
-            <MetricCard
-              label="Avg Daily Growth"
-              subtext="Per day"
-              value={avgDailyGrowth.toLocaleString()}
-            />
-          </div>
-        </div>
-
-        <div className="mb-10" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            Audience Insights
-          </h2>
-
-          <div className="grid grid-cols-3 gap-4">
-            <MetricCard
-              label="Current Audience"
-              subtext={`Total ${audienceConfig.totalFollowersLabel.toLowerCase()}`}
-              value={latestAudienceFollowers.toLocaleString()}
-            />
-            <MetricCard
-              label="Audience Growth"
-              subtext={`New ${
-                platform === "instagram" ? "followers" : "fans"
-              } this period`}
-              value={`+${totalNewFollows.toLocaleString()}`}
-            />
-            <MetricCard
-              label="Avg Daily Growth"
-              subtext="Per day"
-              value={avgDailyGrowth.toLocaleString()}
-            />
-          </div>
-        </div>
-
-        <div className="mb-12" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            {audienceConfig.growthLabel}
-          </h2>
-
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={followerGrowthData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Bar
-                dataKey="daily_growth"
-                fill="#6B2D8B"
-                name={
-                  platform === "instagram" ? "New Followers" : "New Fans"
-                }
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="mb-12" data-pdf-section>
-          <h2 className="text-lg font-black mb-4">
-            Total {audienceConfig.totalFollowersLabel} Over Time
-          </h2>
-
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line
-                type="monotone"
-                dataKey={audienceConfig.totalFollowersKey}
-                stroke="#6B2D8B"
-                strokeWidth={2}
-                dot={false}
-                name={audienceConfig.totalFollowersLabel}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="grid grid-cols-2 gap-6" data-pdf-section>
-          <div>
+        {isIncluded("overview.engagementChart") && (
+          <div className="mb-12" data-pdf-section>
             <h2 className="text-lg font-black mb-4">
-              Age & Gender Breakdown
+              {platform === "instagram"
+                ? "Engagement & Reach"
+                : "Engagement & Page Views"}
             </h2>
-
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={ageGenderData}>
+              <LineChart data={effectiveChartData}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="label" />
-                <YAxis />
-                <Tooltip />
+                <XAxis dataKey="date" tickFormatter={formatChartDate} />
+                <YAxis yAxisId="left" />
+                <YAxis yAxisId="right" orientation="right" />
+                <Tooltip labelFormatter={formatTooltipDate} />
+                <Legend />
+                <Line
+                  type="linear"
+                  yAxisId="left"
+                  dataKey={engagementKey}
+                  stroke="#FF5851"
+                  strokeWidth={2}
+                  dot={false}
+                  connectNulls={false}
+                  name={performanceConfig.engagementLabel}
+                />
+                <Line
+                  type="linear"
+                  yAxisId="right"
+                  dataKey={viewsKey}
+                  stroke="#A882DD"
+                  strokeWidth={2}
+                  dot={false}
+                  connectNulls={false}
+                  name={performanceConfig.viewsLabel}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
 
+        {isIncluded("overview.followersChart") && (
+          <div className="mb-12" data-pdf-section>
+            <h2 className="text-lg font-black mb-4">Daily New Followers</h2>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={followerGrowthData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" tickFormatter={formatChartDate} />
+                <YAxis />
+                <Tooltip labelFormatter={formatTooltipDate} />
+                <Legend />
                 <Bar
-                  dataKey="value"
-                  fill="#6B2D8B"
+                  dataKey="daily_growth"
+                  fill="#FF5851"
+                  name="New Followers"
                 />
               </BarChart>
             </ResponsiveContainer>
           </div>
+        )}
 
-          <div>
+        {[
+          "performance.totalEngagements",
+          "performance.totalViews",
+          "performance.newFollows",
+          "performance.engagementRate",
+        ].some(isIncluded) && (
+          <div className="mb-10" data-pdf-section>
+            <h2 className="text-lg font-black mb-4">Performance KPIs</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {isIncluded("performance.totalEngagements") && (
+                <MetricCard
+                  label={`Total ${performanceConfig.engagementLabel}`}
+                  subtext="This period"
+                  value={totalEngagements.toLocaleString()}
+                />
+              )}
+              {isIncluded("performance.totalViews") && (
+                <MetricCard
+                  label={`Total ${performanceConfig.viewsLabel}`}
+                  subtext="This period"
+                  value={totalViews.toLocaleString()}
+                />
+              )}
+              {isIncluded("performance.newFollows") && (
+                <MetricCard
+                  label={performanceConfig.followsLabel}
+                  subtext="This period"
+                  value={followerPeriodTotal.toLocaleString()}
+                />
+              )}
+              {isIncluded("performance.engagementRate") && (
+                <MetricCard
+                  label="Engagement Rate"
+                  subtext={`${performanceConfig.engagementLabel} divided by ${performanceConfig.viewsLabel}`}
+                  value={`${engagementRate}%`}
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {isIncluded("performance.engagementChart") && (
+          <div className="mb-12" data-pdf-section>
             <h2 className="text-lg font-black mb-4">
-              Top Cities
+              Daily {performanceConfig.engagementLabel}
             </h2>
-
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={topCitiesData}>
+              <BarChart data={effectiveChartData}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="city" />
+                <XAxis dataKey="date" tickFormatter={formatChartDate} />
                 <YAxis />
-                <Tooltip />
-
+                <Tooltip labelFormatter={formatTooltipDate} />
+                <Legend />
                 <Bar
-                  dataKey="value"
-                  fill="#10b981"
+                  dataKey={engagementKey}
+                  fill="#FF5851"
+                  name={performanceConfig.engagementLabel}
                 />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        )}
+
+        {isIncluded("performance.viewsChart") && (
+          <div className="mb-12" data-pdf-section>
+            <h2 className="text-lg font-black mb-4">
+              Daily {performanceConfig.viewsLabel}
+            </h2>
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={effectiveChartData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" tickFormatter={formatChartDate} />
+                <YAxis />
+                <Tooltip labelFormatter={formatTooltipDate} />
+                <Legend />
+                <Line
+                  type="linear"
+                  dataKey={viewsKey}
+                  stroke="#A882DD"
+                  strokeWidth={2}
+                  dot={false}
+                  connectNulls={false}
+                  name={performanceConfig.viewsLabel}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {[
+          "audience.totalFollowers",
+          "audience.newFollowers",
+          "audience.avgDailyGrowth",
+        ].some(isIncluded) && (
+          <div className="mb-10" data-pdf-section>
+            <h2 className="text-lg font-black mb-4">Audience KPIs</h2>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {isIncluded("audience.totalFollowers") && (
+                <MetricCard
+                  label={`Total ${audienceConfig.totalFollowersLabel}`}
+                  subtext="Current count"
+                  value={latestAudienceFollowers.toLocaleString()}
+                />
+              )}
+              {isIncluded("audience.newFollowers") && (
+                <MetricCard
+                  label="New Followers"
+                  subtext="This period"
+                  value={totalNewFollows.toLocaleString()}
+                />
+              )}
+              {isIncluded("audience.avgDailyGrowth") && (
+                <MetricCard
+                  label="Avg Daily Growth"
+                  subtext="Per reported day"
+                  value={avgDailyGrowth.toLocaleString()}
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {isIncluded("audience.dailyFollowersChart") && (
+          <div className="mb-12" data-pdf-section>
+            <h2 className="text-lg font-black mb-4">
+              {audienceConfig.growthLabel}
+            </h2>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={followerGrowthData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" tickFormatter={formatChartDate} />
+                <YAxis />
+                <Tooltip labelFormatter={formatTooltipDate} />
+                <Legend />
+                <Bar
+                  dataKey="daily_growth"
+                  fill="#FF5851"
+                  name="New Followers"
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {platform === "instagram" && isIncluded("audience.ageChart") && (
+          <div className="mb-12" data-pdf-section>
+            <h2 className="text-lg font-black mb-4">Age Distribution</h2>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={ageDistributionData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="ageGroup" />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey="value" fill="#A882DD" name="Audience" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {platform === "instagram" && isIncluded("audience.genderChart") && (
+          <div className="mb-12" data-pdf-section>
+            <h2 className="text-lg font-black mb-4">Gender Distribution</h2>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={genderDistributionData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="gender" />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey="value" fill="#FF5851" name="Audience" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {platform === "instagram" && isIncluded("audience.citiesChart") && (
+          <div className="mb-12" data-pdf-section>
+            <h2 className="text-lg font-black mb-4">Top Cities</h2>
+            <ResponsiveContainer width="100%" height={320}>
+              <BarChart
+                data={topCitiesData}
+                layout="vertical"
+                margin={{ top: 4, right: 16, bottom: 4, left: 90 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis type="number" />
+                <YAxis dataKey="city" type="category" width={90} />
+                <Tooltip />
+                <Bar dataKey="value" fill="#A882DD" name="Audience" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </div>
     </div>
   );

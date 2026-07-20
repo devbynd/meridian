@@ -34,6 +34,91 @@ type MetricCoverage = {
   points: number;
 };
 
+type ReportOption = {
+  id: string;
+  label: string;
+  instagramOnly?: boolean;
+};
+
+type ReportOptionGroup = {
+  id: string;
+  label: string;
+  options: ReportOption[];
+};
+
+const REPORT_OPTION_GROUPS: ReportOptionGroup[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    options: [
+      { id: "overview.totalFollowers", label: "Total Followers" },
+      { id: "overview.newFollowers", label: "New Followers" },
+      { id: "overview.totalPosts", label: "Total Posts" },
+      { id: "overview.views", label: "Page Views / Reach" },
+      { id: "overview.audienceGrowth", label: "Audience Growth" },
+      { id: "overview.engagementTrend", label: "Engagement Trend" },
+      { id: "overview.contentActivity", label: "Content Activity" },
+      {
+        id: "overview.engagementChart",
+        label: "Engagement & Page Views / Reach Chart",
+      },
+      {
+        id: "overview.followersChart",
+        label: "Daily New Followers Chart",
+      },
+    ],
+  },
+  {
+    id: "performance",
+    label: "Performance",
+    options: [
+      {
+        id: "performance.totalEngagements",
+        label: "Total Engagements",
+      },
+      { id: "performance.totalViews", label: "Total Page Views / Reach" },
+      { id: "performance.newFollows", label: "New Follows" },
+      { id: "performance.engagementRate", label: "Engagement Rate" },
+      {
+        id: "performance.engagementChart",
+        label: "Daily Engagements Chart",
+      },
+      {
+        id: "performance.viewsChart",
+        label: "Daily Page Views / Reach Chart",
+      },
+    ],
+  },
+  {
+    id: "audience",
+    label: "Audience",
+    options: [
+      { id: "audience.totalFollowers", label: "Total Followers" },
+      { id: "audience.newFollowers", label: "New Followers" },
+      { id: "audience.avgDailyGrowth", label: "Average Daily Growth" },
+      {
+        id: "audience.dailyFollowersChart",
+        label: "Daily New Followers Chart",
+      },
+      {
+        id: "audience.ageChart",
+        label: "Age Distribution Chart",
+        instagramOnly: true,
+      },
+      {
+        id: "audience.genderChart",
+        label: "Gender Distribution Chart",
+        instagramOnly: true,
+      },
+      {
+        id: "audience.citiesChart",
+        label: "Top Cities Chart",
+        instagramOnly: true,
+      },
+    ],
+  },
+];
+
 const formatDateLocal = (date: Date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -109,6 +194,15 @@ function DashboardPageContent() {
   const [selectedPost, setSelectedPost] = useState<any>(null);
   const [platform, setPlatform] = useState<Platform>(initialPlatform);
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [selectedReportItems, setSelectedReportItems] = useState<Set<string>>(
+    () =>
+      new Set(
+        REPORT_OPTION_GROUPS.flatMap((group) =>
+          group.options.map((option) => option.id),
+        ),
+      ),
+  );
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
@@ -360,9 +454,9 @@ function DashboardPageContent() {
   const coverageIsComplete = (coverage: MetricCoverage | null) =>
     Boolean(
       coverage &&
-        coverage.availableFrom <= appliedStartDate &&
-        coverage.availableTo >= appliedEndDate &&
-        coverage.points >= selectedRangeDays,
+      coverage.availableFrom <= appliedStartDate &&
+      coverage.availableTo >= appliedEndDate &&
+      coverage.points >= selectedRangeDays,
     );
 
   const metricCoverageLabel = (
@@ -600,9 +694,9 @@ function DashboardPageContent() {
 
     const maximumHistoryIsStored = Boolean(
       earliestAvailableDate &&
-        latestAvailableDate &&
-        earliestAvailableDate <= startValue &&
-        latestAvailableDate >= endValue,
+      latestAvailableDate &&
+      earliestAvailableDate <= startValue &&
+      latestAvailableDate >= endValue,
     );
     if (maximumHistoryIsStored) return;
 
@@ -637,6 +731,14 @@ function DashboardPageContent() {
     !isInstagram ||
     instagramDailyMetrics.length > 0 ||
     followerChartData.length > 0;
+  const availableReportOptionIds = REPORT_OPTION_GROUPS.flatMap((group) =>
+    group.options
+      .filter((option) => !option.instagramOnly || platform === "instagram")
+      .map((option) => option.id),
+  );
+  const selectedAvailableReportItems = availableReportOptionIds.filter(
+    (itemId) => selectedReportItems.has(itemId),
+  );
 
   const viewsPeriodTotal = viewsCoverage
     ? chartData.reduce(
@@ -831,19 +933,7 @@ function DashboardPageContent() {
               </button>
 
               <button
-                onClick={() => {
-                  const params = new URLSearchParams({
-                    clientId: clientId || "",
-                    platform,
-                    start: startDate,
-                    end: endDate,
-                  });
-
-                  window.open(
-                    `/dashboard/report?${params.toString()}`,
-                    "_blank",
-                  );
-                }}
+                onClick={() => setShowReportModal(true)}
                 className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
               >
                 Export Full Report
@@ -1046,12 +1136,13 @@ function DashboardPageContent() {
                   <p className="text-xs text-[var(--text-muted)] mt-1">
                     {isInstagram
                       ? "Within selected date range"
-                      : followerPeriodTotal === 0 && followerChartData.length > 0
+                      : followerPeriodTotal === 0 &&
+                          followerChartData.length > 0
                         ? "Meta reported 0 daily follows in this period"
-                      : metricCoverageLabel(
-                          followerCoverage,
-                          followerAvailability,
-                        )}
+                        : metricCoverageLabel(
+                            followerCoverage,
+                            followerAvailability,
+                          )}
                   </p>
                 </div>
 
@@ -1272,6 +1363,175 @@ function DashboardPageContent() {
           )}
         </div>
       </main>
+
+      {showReportModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="report-options-title"
+          onMouseDown={(event) => {
+            if (event.currentTarget === event.target) setShowReportModal(false);
+          }}
+        >
+          <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-xl">
+            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-6 py-5">
+              <div>
+                <h2
+                  id="report-options-title"
+                  className="text-base font-black text-[var(--text-main)]"
+                >
+                  Customize PDF Report
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Choose the KPI cards and charts you want to include.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReportModal(false)}
+                className="rounded-lg px-2 py-1 text-lg text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+                aria-label="Close report options"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="overflow-y-auto px-6 py-5">
+              <div className="mb-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedReportItems(
+                      new Set(
+                        REPORT_OPTION_GROUPS.flatMap((group) =>
+                          group.options
+                            .filter(
+                              (option) =>
+                                !option.instagramOnly ||
+                                platform === "instagram",
+                            )
+                            .map((option) => option.id),
+                        ),
+                      ),
+                    )
+                  }
+                  className="rounded-full border border-[var(--border-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                >
+                  Select all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedReportItems(new Set())}
+                  className="rounded-full border border-[var(--border-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                >
+                  Clear all
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {REPORT_OPTION_GROUPS.map((group) => {
+                  const visibleOptions = group.options.filter(
+                    (option) =>
+                      !option.instagramOnly || platform === "instagram",
+                  );
+                  const groupSelected = visibleOptions.every((option) =>
+                    selectedReportItems.has(option.id),
+                  );
+
+                  return (
+                    <section
+                      key={group.id}
+                      className="rounded-xl border border-[var(--border-soft)] p-4"
+                    >
+                      <label className="mb-3 flex cursor-pointer items-center gap-2 text-sm font-black text-[var(--text-main)]">
+                        <input
+                          type="checkbox"
+                          checked={groupSelected}
+                          onChange={(event) => {
+                            setSelectedReportItems((current) => {
+                              const next = new Set(current);
+                              visibleOptions.forEach((option) => {
+                                if (event.target.checked) next.add(option.id);
+                                else next.delete(option.id);
+                              });
+                              return next;
+                            });
+                          }}
+                          className="h-4 w-4 accent-[var(--primary)]"
+                        />
+                        {group.label}
+                      </label>
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {visibleOptions.map((option) => (
+                          <label
+                            key={option.id}
+                            className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-xs text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedReportItems.has(option.id)}
+                              onChange={(event) => {
+                                setSelectedReportItems((current) => {
+                                  const next = new Set(current);
+                                  if (event.target.checked) next.add(option.id);
+                                  else next.delete(option.id);
+                                  return next;
+                                });
+                              }}
+                              className="h-4 w-4 accent-[var(--primary)]"
+                            />
+                            {option.label}
+                          </label>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-[var(--border-soft)] px-6 py-4">
+              <p className="text-xs text-[var(--text-muted)]">
+                {selectedAvailableReportItems.length} item
+                {selectedAvailableReportItems.length === 1 ? "" : "s"} selected
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(false)}
+                  className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedAvailableReportItems.length === 0}
+                  onClick={() => {
+                    const params = new URLSearchParams({
+                      clientId: clientId || "",
+                      platform,
+                      start: appliedStartDate,
+                      end: appliedEndDate,
+                      include: selectedAvailableReportItems.join(","),
+                    });
+
+                    window.open(
+                      `/dashboard/report?${params.toString()}`,
+                      "_blank",
+                    );
+                    setShowReportModal(false);
+                  }}
+                  className="rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Create Report
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
