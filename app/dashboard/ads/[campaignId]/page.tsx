@@ -36,6 +36,21 @@ type TrendMetric =
   | "linkClicks"
   | "cpm";
 
+type MetricReportFormat = "kpi" | "chart" | "table";
+
+const ALL_REPORT_METRICS: TrendMetric[] = [
+  "spend",
+  "reach",
+  "impressions",
+  "clicks",
+  "frequency",
+  "messagingConversationsStarted",
+  "newMessagingContacts",
+  "costPerResult",
+  "linkClicks",
+  "cpm",
+];
+
 type PerformanceValues = {
   spend: number;
   reach: number;
@@ -264,6 +279,23 @@ function CampaignDetailContent() {
   const [error, setError] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("chart");
   const [trendMetric, setTrendMetric] = useState<TrendMetric>("spend");
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [reportKpiMetrics, setReportKpiMetrics] =
+    useState<TrendMetric[]>(ALL_REPORT_METRICS);
+  const [reportChartMetrics, setReportChartMetrics] = useState<TrendMetric[]>([
+    "spend",
+  ]);
+  const [reportTableMetrics, setReportTableMetrics] = useState<TrendMetric[]>(
+    [],
+  );
+  const [includeAdSetsTable, setIncludeAdSetsTable] = useState(true);
+  const [includeAdsTable, setIncludeAdsTable] = useState(true);
+  const [adSetReportColumns, setAdSetReportColumns] = useState<
+    BreakdownMetricKey[]
+  >(DEFAULT_BREAKDOWN_COLUMNS);
+  const [adReportColumns, setAdReportColumns] = useState<BreakdownMetricKey[]>(
+    DEFAULT_BREAKDOWN_COLUMNS,
+  );
 
   const [startDate, setStartDate] = useState(initialStart);
   const [endDate, setEndDate] = useState(initialEnd);
@@ -400,6 +432,62 @@ function CampaignDetailContent() {
     router.push(`${parentPath}?${query.toString()}`);
   };
 
+  const toggleMetricFormat = (
+    metric: TrendMetric,
+    format: MetricReportFormat,
+  ) => {
+    const toggle = (current: TrendMetric[]) =>
+      current.includes(metric)
+        ? current.filter((item) => item !== metric)
+        : [...current, metric];
+
+    if (format === "kpi") setReportKpiMetrics(toggle);
+    if (format === "chart") setReportChartMetrics(toggle);
+    if (format === "table") setReportTableMetrics(toggle);
+  };
+
+  const openReportPreview = () => {
+    const kpiMetrics = reportKpiMetrics.filter((metric) =>
+      availableReportMetrics.includes(metric),
+    );
+    const chartMetrics = reportChartMetrics.filter((metric) =>
+      availableReportMetrics.includes(metric),
+    );
+    const tableMetrics = reportTableMetrics.filter((metric) =>
+      availableReportMetrics.includes(metric),
+    );
+    const hasSelection =
+      kpiMetrics.length > 0 ||
+      chartMetrics.length > 0 ||
+      tableMetrics.length > 0 ||
+      includeAdSetsTable ||
+      includeAdsTable;
+
+    if (!clientId || !campaignId || !hasSelection) return;
+
+    const query = new URLSearchParams({
+      clientId,
+      start: appliedStartDate,
+      end: appliedEndDate,
+      kpis: kpiMetrics.join(","),
+      charts: chartMetrics.join(","),
+      tables: tableMetrics.join(","),
+      sections: [
+        ...(includeAdSetsTable ? ["adSetsTable"] : []),
+        ...(includeAdsTable ? ["adsTable"] : []),
+      ].join(","),
+      adSetColumns: adSetReportColumns.join(","),
+      adColumns: adReportColumns.join(","),
+    });
+
+    window.open(
+      `${pathname}/report?${query.toString()}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+    setShowExportModal(false);
+  };
+
   const formatMetric = (metric: TrendMetric, value: number) => {
     if (metric === "spend" || metric === "costPerResult" || metric === "cpm") {
       return formatCurrency(value);
@@ -436,7 +524,7 @@ function CampaignDetailContent() {
   const hasLinkClicks = hasMetric("linkClicks");
   const hasCpm = hasMetric("cpm");
 
-  const availableTrendMetrics = useMemo(() => {
+  const availableReportMetrics = useMemo(() => {
     const baseMetrics: TrendMetric[] = [
       "spend",
       "reach",
@@ -457,6 +545,36 @@ function CampaignDetailContent() {
       ...optionalMetrics.filter((metric) => hasMetric(metric)),
     ];
   }, [hasMetric]);
+
+  const availableTrendMetrics = availableReportMetrics;
+  const selectedMetricFormatCount = availableReportMetrics.reduce(
+    (count, metric) =>
+      count +
+      Number(reportKpiMetrics.includes(metric)) +
+      Number(reportChartMetrics.includes(metric)) +
+      Number(reportTableMetrics.includes(metric)),
+    0,
+  );
+  const totalReportSelectionCount =
+    selectedMetricFormatCount +
+    Number(includeAdSetsTable) +
+    Number(includeAdsTable);
+
+  const applyRecommendedReportSelection = () => {
+    setReportKpiMetrics(availableReportMetrics);
+    setReportChartMetrics([trendMetric]);
+    setReportTableMetrics([]);
+    setIncludeAdSetsTable(true);
+    setIncludeAdsTable(true);
+  };
+
+  const clearReportSelection = () => {
+    setReportKpiMetrics([]);
+    setReportChartMetrics([]);
+    setReportTableMetrics([]);
+    setIncludeAdSetsTable(false);
+    setIncludeAdsTable(false);
+  };
 
   useEffect(() => {
     if (!availableTrendMetrics.includes(trendMetric)) {
@@ -562,10 +680,20 @@ function CampaignDetailContent() {
                 </p>
               </div>
 
-              <p className="text-xs text-[var(--text-muted)]">
-                {formatDisplayDate(appliedStartDate)} to{" "}
-                {formatDisplayDate(appliedEndDate)}
-              </p>
+              <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
+                <p className="text-xs text-[var(--text-muted)]">
+                  {formatDisplayDate(appliedStartDate)} to{" "}
+                  {formatDisplayDate(appliedEndDate)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowExportModal(true)}
+                  disabled={loading || !campaign}
+                  className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                >
+                  Export Report
+                </button>
+              </div>
             </div>
           </header>
 
@@ -970,6 +1098,7 @@ function CampaignDetailContent() {
                       newMessagingContacts: adSet.newMessagingContacts,
                     }))}
                     formatCurrency={formatCurrency}
+                    onColumnsChange={setAdSetReportColumns}
                   />
 
                   <div className="mt-4">
@@ -997,6 +1126,7 @@ function CampaignDetailContent() {
                         newMessagingContacts: ad.newMessagingContacts,
                       }))}
                       formatCurrency={formatCurrency}
+                      onColumnsChange={setAdReportColumns}
                     />
                   </div>
                 </>
@@ -1005,6 +1135,194 @@ function CampaignDetailContent() {
           )}
         </div>
       </main>
+
+      {showExportModal && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.currentTarget === event.target) setShowExportModal(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="campaign-export-title"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+          >
+            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-6 py-5">
+              <div>
+                <h2
+                  id="campaign-export-title"
+                  className="text-lg font-black text-[var(--text-main)]"
+                >
+                  Customize Campaign Report
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Choose the KPIs, performance data, and breakdown tables to
+                  include in the PDF.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                aria-label="Close export options"
+                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="space-y-5 px-6 py-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[var(--text-muted)]">
+                  {totalReportSelectionCount} report item
+                  {totalReportSelectionCount === 1 ? "" : "s"} selected
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={applyRecommendedReportSelection}
+                    className="text-xs font-semibold text-[var(--primary)]"
+                  >
+                    Recommended
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearReportSelection}
+                    className="text-xs font-semibold text-[var(--text-muted)]"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              <section>
+                <h3 className="text-sm font-black text-[var(--text-main)]">
+                  Metric Format
+                </h3>
+                <p className="mb-3 mt-1 text-[11px] text-[var(--text-muted)]">
+                  Choose one or more formats for each metric. Charts are placed
+                  one per row in the PDF.
+                </p>
+
+                <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
+                  <div className="min-w-[520px]">
+                    <div className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center bg-[var(--app-bg)] px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                      <span>Metric</span>
+                      <span className="text-center">KPI</span>
+                      <span className="text-center">Chart</span>
+                      <span className="text-center">Table</span>
+                    </div>
+
+                    {availableReportMetrics.map((metric) => {
+                      const formats: Array<{
+                        id: MetricReportFormat;
+                        selected: boolean;
+                      }> = [
+                        {
+                          id: "kpi",
+                          selected: reportKpiMetrics.includes(metric),
+                        },
+                        {
+                          id: "chart",
+                          selected: reportChartMetrics.includes(metric),
+                        },
+                        {
+                          id: "table",
+                          selected: reportTableMetrics.includes(metric),
+                        },
+                      ];
+
+                      return (
+                        <div
+                          key={metric}
+                          className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center border-t border-[var(--border-soft)] px-3 py-2"
+                        >
+                          <span className="pr-3 text-xs font-semibold text-[var(--text-main)]">
+                            {metricLabel[metric]}
+                          </span>
+                          {formats.map((format) => (
+                            <div key={format.id} className="flex justify-center">
+                              <button
+                                type="button"
+                                aria-label={`${metricLabel[metric]} as ${format.id}`}
+                                aria-pressed={format.selected}
+                                onClick={() =>
+                                  toggleMetricFormat(metric, format.id)
+                                }
+                                className={`flex h-7 w-9 items-center justify-center rounded-md border text-xs font-bold transition ${
+                                  format.selected
+                                    ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                                    : "border-[var(--border-soft)] bg-[var(--card-bg)] text-transparent hover:border-[var(--primary)]"
+                                }`}
+                              >
+                                ✓
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="text-sm font-black text-[var(--text-main)]">
+                  Breakdown Tables
+                </h3>
+                <p className="mb-3 mt-1 text-[11px] text-[var(--text-muted)]">
+                  These use the columns currently selected in each table on the
+                  campaign page.
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)] hover:bg-[var(--app-bg)]">
+                    <input
+                      type="checkbox"
+                      checked={includeAdSetsTable}
+                      onChange={(event) =>
+                        setIncludeAdSetsTable(event.target.checked)
+                      }
+                      className="h-4 w-4 accent-[var(--primary)]"
+                    />
+                    Ad Sets Table
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)] hover:bg-[var(--app-bg)]">
+                    <input
+                      type="checkbox"
+                      checked={includeAdsTable}
+                      onChange={(event) =>
+                        setIncludeAdsTable(event.target.checked)
+                      }
+                      className="h-4 w-4 accent-[var(--primary)]"
+                    />
+                    Ads Table
+                  </label>
+                </div>
+              </section>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={openReportPreview}
+                disabled={totalReportSelectionCount === 0}
+                className="rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+              >
+                Preview Report
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1042,11 +1360,13 @@ function BreakdownTable({
   description,
   rows,
   formatCurrency,
+  onColumnsChange,
 }: {
   title: string;
   description: string;
   rows: BreakdownDisplayRow[];
   formatCurrency: (value: number) => string;
+  onColumnsChange?: (columns: BreakdownMetricKey[]) => void;
 }) {
   const hasFrequency = rows.some((row) => Number(row.frequency || 0) > 0);
   const hasLinkClicks = rows.some((row) => Number(row.linkClicks || 0) > 0);
@@ -1171,6 +1491,10 @@ function BreakdownTable({
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [columnModalOpen]);
+
+  useEffect(() => {
+    onColumnsChange?.(selectedColumns);
+  }, [onColumnsChange, selectedColumns]);
 
   const openColumnModal = () => {
     const nextDraft = selectedColumns.filter((column) =>

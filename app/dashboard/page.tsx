@@ -936,7 +936,7 @@ function DashboardPageContent() {
                 onClick={() => setShowReportModal(true)}
                 className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
               >
-                Export Full Report
+                Export Report
               </button>
 
               <button

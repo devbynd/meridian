@@ -34,6 +34,46 @@ const EMPTY_SUMMARY: TrafficSummary = {
   userEngagementDuration: 0,
 };
 
+type TrafficReportItemId =
+  | "sessions"
+  | "users"
+  | "engagedSessions"
+  | "engagementRate"
+  | "avgEngagementTime"
+  | "keyEvents"
+  | "trafficTrend"
+  | "topSources"
+  | "topLandingPages";
+
+const TRAFFIC_REPORT_GROUPS: Array<{
+  title: string;
+  items: Array<{ id: TrafficReportItemId; label: string }>;
+}> = [
+  {
+    title: "KPI Cards",
+    items: [
+      { id: "sessions", label: "Sessions" },
+      { id: "users", label: "Users" },
+      { id: "engagedSessions", label: "Engaged Sessions" },
+      { id: "engagementRate", label: "Engagement Rate" },
+      { id: "avgEngagementTime", label: "Average Engagement Time" },
+      { id: "keyEvents", label: "Key Events" },
+    ],
+  },
+  {
+    title: "Charts and Tables",
+    items: [
+      { id: "trafficTrend", label: "Traffic Trend Chart" },
+      { id: "topSources", label: "Top Sources Table" },
+      { id: "topLandingPages", label: "Top Landing Pages Table" },
+    ],
+  },
+];
+
+const ALL_TRAFFIC_REPORT_ITEMS = TRAFFIC_REPORT_GROUPS.flatMap((group) =>
+  group.items.map((item) => item.id),
+);
+
 function TrafficPageContent() {
   const { status } = useSession();
   const router = useRouter();
@@ -59,6 +99,10 @@ function TrafficPageContent() {
 
   const [syncing, setSyncing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [selectedReportItems, setSelectedReportItems] = useState<
+    TrafficReportItemId[]
+  >(ALL_TRAFFIC_REPORT_ITEMS);
 
   const formatDateLocal = (date: Date) => {
     const year = date.getFullYear();
@@ -314,6 +358,36 @@ function TrafficPageContent() {
       item.sessions > 0 ? item.userEngagementDuration / item.sessions : 0,
   }));
 
+  const toggleReportItem = (itemId: TrafficReportItemId) => {
+    setSelectedReportItems((current) =>
+      current.includes(itemId)
+        ? current.filter((id) => id !== itemId)
+        : [...current, itemId],
+    );
+  };
+
+  const openReportPreview = () => {
+    if (!clientId || selectedReportItems.length === 0) return;
+
+    const params = new URLSearchParams({
+      clientId,
+      start: appliedStartDate,
+      end: appliedEndDate,
+      trafficType,
+      source: selectedSource,
+      medium: selectedMedium,
+      trendMetric,
+      include: selectedReportItems.join(","),
+    });
+
+    window.open(
+      `/dashboard/traffic-acquisition/report?${params.toString()}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+    setShowExportModal(false);
+  };
+
   if (status === "loading") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)]">
@@ -363,13 +437,23 @@ function TrafficPageContent() {
                 </span>
               </p>
 
-              <button
-                onClick={refreshAnalytics}
-                disabled={syncing || !clientId}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
-              >
-                {syncing ? "Refreshing..." : "Refresh Data"}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowExportModal(true)}
+                  disabled={!clientId || loading}
+                  className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:opacity-50"
+                >
+                  Export Report
+                </button>
+                <button
+                  onClick={refreshAnalytics}
+                  disabled={syncing || !clientId}
+                  className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+                >
+                  {syncing ? "Refreshing..." : "Refresh Data"}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -974,6 +1058,138 @@ function TrafficPageContent() {
           )}
         </div>
       </main>
+
+      {showExportModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.currentTarget === event.target) setShowExportModal(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="traffic-export-title"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-xl"
+          >
+            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-6 py-5">
+              <div>
+                <h2
+                  id="traffic-export-title"
+                  className="text-lg font-black text-[var(--text-main)]"
+                >
+                  Customize Traffic Report
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Choose the KPI cards, chart, and tables to include in the PDF.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                aria-label="Close export options"
+                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="space-y-5 px-6 py-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[var(--text-muted)]">
+                  {selectedReportItems.length} of {ALL_TRAFFIC_REPORT_ITEMS.length}{" "}
+                  items selected
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedReportItems(ALL_TRAFFIC_REPORT_ITEMS)
+                    }
+                    className="text-xs font-semibold text-[var(--primary)]"
+                  >
+                    Select all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedReportItems([])}
+                    className="text-xs font-semibold text-[var(--text-muted)]"
+                  >
+                    Clear all
+                  </button>
+                </div>
+              </div>
+
+              {TRAFFIC_REPORT_GROUPS.map((group) => (
+                <section key={group.title}>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-black text-[var(--text-main)]">
+                      {group.title}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ids = group.items.map((item) => item.id);
+                        const groupIsSelected = ids.every((id) =>
+                          selectedReportItems.includes(id),
+                        );
+                        setSelectedReportItems((current) =>
+                          groupIsSelected
+                            ? current.filter((id) => !ids.includes(id))
+                            : Array.from(new Set([...current, ...ids])),
+                        );
+                      }}
+                      className="text-[11px] font-semibold text-[var(--primary)]"
+                    >
+                      {group.items.every((item) =>
+                        selectedReportItems.includes(item.id),
+                      )
+                        ? "Clear section"
+                        : "Select section"}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {group.items.map((item) => (
+                      <label
+                        key={item.id}
+                        className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedReportItems.includes(item.id)}
+                          onChange={() => toggleReportItem(item.id)}
+                          className="h-4 w-4 accent-[var(--primary)]"
+                        />
+                        {item.label}
+                      </label>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setShowExportModal(false)}
+                className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={openReportPreview}
+                disabled={selectedReportItems.length === 0}
+                className="rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+              >
+                Preview Report
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
