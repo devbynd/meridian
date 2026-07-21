@@ -91,13 +91,27 @@ const filteredUsers = users.filter((user) => {
     setForm((prev) => ({ ...prev, clientIds: [] }));
   };
 
+  const changeRole = (role: string) => {
+    setForm((prev) => ({
+      ...prev,
+      role,
+      clientIds: role === "admin" ? clients.map((client) => client.id) : [],
+    }));
+  };
+
   const createUser = async () => {
     setMessage("");
 
     const res = await fetch("/api/admin/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({
+        ...form,
+        clientIds:
+          form.role === "admin"
+            ? clients.map((client) => client.id)
+            : form.clientIds,
+      }),
     });
 
     const data = await res.json();
@@ -139,6 +153,14 @@ const filteredUsers = users.filter((user) => {
     }));
   };
 
+  const changeEditRole = (role: string) => {
+    setEditForm((prev) => ({
+      ...prev,
+      role,
+      clientIds: role === "admin" ? clients.map((client) => client.id) : [],
+    }));
+  };
+
   const updateUser = async () => {
     if (!editingUser) return;
 
@@ -147,7 +169,13 @@ const filteredUsers = users.filter((user) => {
     const res = await fetch(`/api/admin/users/${editingUser.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(editForm),
+      body: JSON.stringify({
+        ...editForm,
+        clientIds:
+          editForm.role === "admin"
+            ? clients.map((client) => client.id)
+            : editForm.clientIds,
+      }),
     });
 
     const data = await res.json();
@@ -318,7 +346,7 @@ if (status === "loading" || loading) {
                 </span>
                 <select
                   value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  onChange={(e) => changeRole(e.target.value)}
                   className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] px-4 py-3 text-sm text-[var(--text-main)] outline-none transition focus:border-[var(--primary)] focus:bg-[var(--card-bg)] focus:ring-4 focus:ring-[var(--primary)]/10"
                 >
                   <option value="user">User — assigned clients only</option>
@@ -327,6 +355,30 @@ if (status === "loading" || loading) {
               </label>
             </div>
 
+            {form.role === "admin" ? (
+              <div className="flex items-start gap-3 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary)]/5 p-4 sm:p-5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="h-4.5 w-4.5"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M12 3l7.5 3v5.25c0 4.7-3.2 8.7-7.5 9.75-4.3-1.05-7.5-5.05-7.5-9.75V6L12 3Z" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-[var(--text-main)]">
+                    Full client access
+                  </h4>
+                  <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                    Administrators automatically have access to all client workspaces. No client selection is required.
+                  </p>
+                </div>
+              </div>
+            ) : (
             <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--app-bg)] p-4 sm:p-5">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -396,6 +448,7 @@ if (status === "loading" || loading) {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           <div className="flex flex-col gap-3 border-t border-[var(--border-soft)] bg-[var(--app-bg)]/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -488,7 +541,9 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
 
                   
                   <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
-                    {user.assignedClients?.length
+                    {user.role === "admin"
+                      ? "All clients"
+                      : user.assignedClients?.length
                       ? user.assignedClients.map((client: any) => client.name).join(", ")
                       : "No clients assigned"}
                   </td>
@@ -564,15 +619,23 @@ className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--te
 
                 <select
                   value={editForm.role}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, role: e.target.value })
-                  }
+                  onChange={(e) => changeEditRole(e.target.value)}
 className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
                 </select>
               </div>
 
+              {editForm.role === "admin" ? (
+                <div className="mb-5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary)]/5 px-4 py-3">
+                  <p className="text-xs font-semibold text-[var(--text-main)]">
+                    Full client access
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Administrators automatically have access to all client workspaces.
+                  </p>
+                </div>
+              ) : (
               <div className="mb-5">
                 <p className="text-xs font-semibold text-[var(--text-muted)] mb-2">
                   Visible Clients
@@ -593,6 +656,7 @@ className="flex items-center gap-2 border border-[var(--border-soft)] rounded-lg
                   ))}
                 </div>
               </div>
+              )}
 
               <div className="flex justify-end gap-2">
                 <button

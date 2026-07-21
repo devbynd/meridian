@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Check } from "lucide-react";
+import { ChevronDown, Check, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
@@ -36,6 +36,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const activeClientId = searchParams.get("clientId");
   const [clients, setClients] = useState<any[]>([]);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [clientSearch, setClientSearch] = useState("");
 
   useEffect(() => {
     fetch("/api/clients")
@@ -82,6 +83,10 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
     return `${baseHref}?clientId=${activeClientId}`;
   };
 
+  const filteredClients = clients.filter((client) =>
+    client.name?.toLowerCase().includes(clientSearch.trim().toLowerCase())
+  );
+
   return (
     <aside
       className={`fixed h-full bg-[var(--card-bg)] border-r border-[var(--border-soft)] flex flex-col z-40 transition-all duration-300 ${
@@ -120,7 +125,13 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   <div>
     <div className="relative">
     <button
-  onClick={() => setWorkspaceOpen((prev) => !prev)}
+  onClick={() =>
+    setWorkspaceOpen((prev) => {
+      const nextOpen = !prev;
+      if (!nextOpen) setClientSearch("");
+      return nextOpen;
+    })
+  }
 className={`w-full flex items-center transition ${
   collapsed ? "justify-center" : "justify-between"
 }`}>
@@ -153,16 +164,37 @@ className={`w-full flex items-center transition ${
 </button>
 
       {workspaceOpen && (
-        <div className="absolute left-full top-0 ml-4 w-64 bg-[var(--card-bg)] border border-[var(--border-soft)] rounded-lg shadow-lg overflow-hidden z-50">
-          <div className="max-h-72 overflow-y-auto py-1">
-            {clients.map((client) => {
+        <div className="absolute left-full top-0 ml-4 w-72 bg-[var(--card-bg)] border border-[var(--border-soft)] rounded-xl shadow-lg overflow-hidden z-50">
+          <div className="p-3 border-b border-[var(--border-soft)]">
+            <label htmlFor="client-search" className="sr-only">
+              Search clients
+            </label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none" />
+              <input
+                id="client-search"
+                type="search"
+                value={clientSearch}
+                onChange={(event) => setClientSearch(event.target.value)}
+                placeholder="Search clients..."
+                autoFocus
+                className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] py-2 pl-9 pr-3 text-xs text-[var(--text-main)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+              />
+            </div>
+          </div>
+
+          <div className="max-h-64 overflow-y-auto py-1">
+            {filteredClients.map((client) => {
               const isActive = activeClientId === client.id;
 
               return (
                 <Link
                   key={client.id}
                   href={`/dashboard?clientId=${client.id}`}
-                  onClick={() => setWorkspaceOpen(false)}
+                  onClick={() => {
+                    setWorkspaceOpen(false);
+                    setClientSearch("");
+                  }}
 className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transition ${
   isActive ? "bg-[var(--nav-active-bg)]" : "hover:bg-[var(--nav-hover-bg)]"
 }`}                >
@@ -193,9 +225,27 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
               );
             })}
 
-            <Link
+            {filteredClients.length === 0 && (
+              <div className="px-4 py-8 text-center">
+                <p className="text-xs font-semibold text-[var(--text-main)]">
+                  {clients.length === 0 ? "No clients available" : "No clients found"}
+                </p>
+                {clients.length > 0 && (
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                    Try a different client name.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <Link
               href="/dashboard/clients"
-              className="flex items-center gap-3 px-3 py-2 border-t border-[var(--border-soft)] hover:bg-[var(--nav-hover-bg)] transition"
+              onClick={() => {
+                setWorkspaceOpen(false);
+                setClientSearch("");
+              }}
+              className="flex items-center gap-3 px-3 py-2.5 border-t border-[var(--border-soft)] hover:bg-[var(--nav-hover-bg)] transition"
             >
               <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center shrink-0">
                 <Building2 className="w-4 h-4 text-[var(--text-muted)]" />
@@ -205,7 +255,6 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
                 Manage Clients
               </span>
             </Link>
-          </div>
         </div>
       )}
     </div>
