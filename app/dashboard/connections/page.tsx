@@ -37,10 +37,60 @@ const [adsMessage, setAdsMessage] = useState("");
 
   useEffect(() => {
     if (status === "authenticated") {
-      fetchConnections();
       checkTokenStatus();
     }
   }, [status]);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+
+    if (!clientId) {
+      setConnections([]);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const fetchConnections = async () => {
+      setLoading(true);
+      setConnections([]);
+
+      try {
+        const params = new URLSearchParams({ clientId });
+        const res = await fetch(`/api/meta/connections?${params.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data?.error || "Failed to load connected assets.");
+        }
+
+        const selectedClientConnections = Array.isArray(data.connections)
+          ? data.connections.filter(
+              (connection: any) => connection.clientId === clientId,
+            )
+          : [];
+
+        setConnections(selectedClientConnections);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error("Failed to load connected assets:", error);
+          setConnections([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchConnections();
+
+    return () => controller.abort();
+  }, [status, clientId]);
 useEffect(() => {
   if (!clientId) return;
 
@@ -83,13 +133,6 @@ useEffect(() => {
 
   loadAdAccount();
 }, [clientId]);
-
-  const fetchConnections = async () => {
-    const res = await fetch("/api/meta/connections");
-    const data = await res.json();
-    setConnections(data.connections || []);
-    setLoading(false);
-  };
 
   const checkTokenStatus = async () => {
     const res = await fetch("/api/meta/token");
