@@ -3,7 +3,6 @@
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import Sidebar from "@/components/sidebar";
 import ConnectionsSkeleton from "@/components/skeletons/ConnectionsSkeleton";
 
@@ -11,7 +10,7 @@ export default function ConnectionsPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
-const clientId = searchParams.get("clientId");
+  const clientId = searchParams.get("clientId");
   const [connections, setConnections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tokenStatus, setTokenStatus] = useState<any>(null);
@@ -282,18 +281,13 @@ if (status === "loading" || loading) {
   }`}
 >
   <div className="p-4 sm:p-6">
-<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">          <div>
+<div className="mb-6">
+          <div>
             <h1 className="text-lg font-black text-[var(--text-main)]">
               Dashboard / <span className="text-[var(--text-muted)] font-normal">Connections</span>
             </h1>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">Manage your Meta asset connections and token health</p>
           </div>
-          
-           <a href="/api/meta/connect"
-            className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition"
->
-            + Connect Facebook Page
-          </a>
         </div>
 
      {/* Token Health */}
@@ -493,27 +487,25 @@ if (status === "loading" || loading) {
             <h3 className="text-sm font-black text-[var(--text-main)]">Connected Assets</h3>
             <span className="text-xs text-[var(--text-muted)]">{connections.length} assets</span>
           </div>
-          {connections.length === 0 ? (
+          {!clientId ? (
             <div className="px-5 py-12 text-center">
-              <p className="text-[var(--text-muted)] text-sm mb-4">No connected assets yet.</p>
-              
-                <a href="/api/meta/connect"
-                className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition"
-
-              >
-                + Connect Facebook Page
-              </a>
+              <p className="text-[var(--text-muted)] text-sm">
+                Select a client to manage its connected assets.
+              </p>
+            </div>
+          ) : connections.length === 0 ? (
+            <div className="px-5 py-12 text-center">
+              <p className="text-[var(--text-muted)] text-sm">No connected assets yet.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
-  <table className="min-w-[900px] w-full">
+  <table className="min-w-[720px] w-full table-fixed">
               <thead>
                 <tr className="border-b border-[var(--border-soft)]">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Asset</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Platform</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Connected</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Action</th>
+                  <th className="w-1/4 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Asset</th>
+                  <th className="w-1/4 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Platform</th>
+                  <th className="w-1/4 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Status</th>
+                  <th className="w-1/4 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Connected</th>
                 </tr>
               </thead>
               <tbody>
@@ -532,11 +524,6 @@ if (status === "loading" || loading) {
                         month: "long",
                         day: "numeric",
                       })}
-                    </td>
-                    <td className="px-5 py-3">
-                      <a href="/api/meta/connect" className="text-xs text-[var(--primary)] hover:underline font-medium">
-                        Reconnect
-                      </a>
                     </td>
                   </tr>
                 ))}

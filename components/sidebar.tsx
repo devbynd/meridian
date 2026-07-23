@@ -68,13 +68,13 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
     { label: "Sync Logs", href: "/dashboard/sync-logs", icon: RefreshCcw },
   ];
 
- const managementItems = isAdmin
-  ? [
-      { label: "All Clients", href: "/dashboard/clients", icon: FolderKanban },
-      { label: "Users", href: "/dashboard/users", icon: Users },
-      { label: "Settings", href: "/dashboard/settings", icon: Settings },
-    ]
-  : [];
+  const managementItems = [
+    { label: "All Clients", href: "/dashboard/clients", icon: FolderKanban },
+    ...(isAdmin
+      ? [{ label: "Users", href: "/dashboard/users", icon: Users }]
+      : []),
+    { label: "Settings", href: "/dashboard/settings", icon: Settings },
+  ];
 
   const buildHref = (baseHref: string) => {
     if (!activeClientId || baseHref === "/dashboard/clients" || baseHref === "/dashboard/settings") {
@@ -298,7 +298,6 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
         </div>
       </div>
 
-{isAdmin && (
       <div className="px-3 py-2">
         {!collapsed && (
           <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider px-2 mb-2">
@@ -331,7 +330,6 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
           })}
         </div>
       </div>
-)}
 
   
       <div className="mt-auto px-3 py-4 border-t border-[var(--border-soft)]">

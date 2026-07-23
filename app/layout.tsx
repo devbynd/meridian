@@ -2,11 +2,8 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
-import { ReactNode } from "react";
 import { startCronJob } from "@/lib/cron";
 import "react-loading-skeleton/dist/skeleton.css";
-
-
 
 startCronJob();
 
@@ -27,8 +24,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-<body className={`${montserrat.className} antialiased`}>        
-  <Providers>{children}</Providers>
+      <body className={`${montserrat.className} antialiased`}>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

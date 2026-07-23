@@ -83,28 +83,41 @@ export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
 
-    if (!user || user.role !== "admin") {
+    if (!user) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await request.json();
     const { name } = body;
 
-    if (!name || !name.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       return Response.json(
         { error: "Client name is required" },
         { status: 400 }
       );
     }
 
-    const client = await prisma.client.create({
-      data: {
-        name: name.trim(),
-        status: "active",
-      },
-      include: {
-        assets: true,
-      },
+    const client = await prisma.$transaction(async (tx) => {
+      const createdClient = await tx.client.create({
+        data: {
+          name: name.trim(),
+          status: "active",
+        },
+        include: {
+          assets: true,
+        },
+      });
+
+      if (user.role !== "admin") {
+        await tx.userClient.create({
+          data: {
+            userId: user.id,
+            clientId: createdClient.id,
+          },
+        });
+      }
+
+      return createdClient;
     });
 
     return Response.json({ client }, { status: 201 });
