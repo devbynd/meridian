@@ -4,6 +4,36 @@ import { refreshLongLivedToken } from "@/lib/meta/refresh-token";
 
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
+const DASHBOARD_TIME_ZONE = process.env.DASHBOARD_TIME_ZONE || "Asia/Manila";
+
+function toUtcDateKey(value: string | Date) {
+  if (value instanceof Date) {
+    return new Date(
+      Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()),
+    );
+  }
+
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function currentDateKey() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: DASHBOARD_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) =>
+    parts.find((item) => item.type === type)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function dailyDateFromEndTime(endTime: string) {
+  const endDate = toUtcDateKey(endTime);
+  endDate.setUTCDate(endDate.getUTCDate() - 1);
+  return endDate;
+}
 
 type MetaInsightResult = {
   dimension_values?: string[];
@@ -22,17 +52,131 @@ type MetaInsightMetric = {
     value?: number | string | null;
   };
   values?: Array<{
+    end_time?: string;
     value?: unknown;
   }>;
 };
 
 type MetaInsightsResponse = {
   data?: MetaInsightMetric[];
+  paging?: {
+    next?: string;
+  };
   error?: {
+    code?: number;
     message?: string;
     error_user_msg?: string;
   };
 };
+
+function readNumericValue(value: unknown) {
+  const rawValue =
+    typeof value === "object" && value !== null && "value" in value
+      ? (value as { value?: unknown }).value
+      : value;
+  const numberValue = Number(rawValue);
+  return Number.isFinite(numberValue) ? numberValue : null;
+}
+
+function metaErrorMessage(data: MetaInsightsResponse, fallback: string) {
+  return data.error?.error_user_msg || data.error?.message || fallback;
+}
+
+async function fetchPageInsightMetric(
+  assetId: string,
+  accessToken: string,
+  metricName: string,
+  since: string,
+  until: string,
+) {
+  const params = new URLSearchParams({
+    metric: metricName,
+    period: "day",
+    since,
+    until,
+    access_token: accessToken,
+  });
+
+  let nextUrl: string | null =
+    `${BASE_URL}/${assetId}/insights?${params.toString()}`;
+  const insights: MetaInsightMetric[] = [];
+  let pageCount = 0;
+
+  while (nextUrl && pageCount < 20) {
+    const response = await fetch(nextUrl, { cache: "no-store" });
+    const data = (await response.json()) as MetaInsightsResponse;
+
+    if (!response.ok || data.error) {
+      return {
+        insights: [],
+        error: metaErrorMessage(data, `${metricName} could not be loaded.`),
+      };
+    }
+
+    insights.push(...(data.data || []));
+    nextUrl = data.paging?.next || null;
+    pageCount += 1;
+  }
+
+  if (nextUrl) {
+    return {
+      insights: [],
+      error: `${metricName} pagination exceeded the safety limit.`,
+    };
+  }
+
+  return { insights, error: null };
+}
+
+async function fetchInstagramDailyMetric(
+  assetId: string,
+  accessToken: string,
+  metricName: "accounts_engaged" | "reach" | "follower_count",
+  since: string,
+  until: string,
+) {
+  const params = new URLSearchParams({
+    metric: metricName,
+    period: "day",
+    since,
+    until,
+    access_token: accessToken,
+  });
+
+  if (metricName !== "follower_count") {
+    params.set("metric_type", "total_value");
+  }
+
+  const response = await fetch(
+    `${BASE_URL}/${assetId}/insights?${params.toString()}`,
+    { cache: "no-store" },
+  );
+  const data = (await response.json()) as MetaInsightsResponse;
+
+  if (!response.ok || data.error) {
+    return {
+      value: null,
+      error: metaErrorMessage(data, `${metricName} could not be loaded.`),
+    };
+  }
+
+  const insight = (data.data || []).find((item) => item.name === metricName);
+
+  if (!insight) return { value: null, error: null };
+
+  if (metricName !== "follower_count") {
+    return {
+      value: readNumericValue(insight.total_value),
+      error: null,
+    };
+  }
+
+  const value = (insight.values || []).reduce((sum, item) => {
+    return sum + (readNumericValue(item.value) || 0);
+  }, 0);
+
+  return { value, error: null };
+}
 
 type AdsActionValue = {
   action_type?: string;
@@ -304,6 +448,7 @@ async function saveInstagramDemographicBreakdown(
   }
 
   let saved = 0;
+  const savedLabels = new Set<string>();
 
   for (const metric of response.data || []) {
     for (const breakdown of metric.total_value?.breakdowns || []) {
@@ -311,7 +456,7 @@ async function saveInstagramDemographicBreakdown(
         const label = result.dimension_values?.[0];
         const value = getResultValue(result);
 
-        if (!label) continue;
+        if (!label || savedLabels.has(label)) continue;
 
         const ageGroup = type === "age" ? label : "ALL";
         const gender = type === "gender" ? label : "ALL";
@@ -335,8 +480,43 @@ async function saveInstagramDemographicBreakdown(
           },
         });
 
+        savedLabels.add(label);
         saved++;
       }
+    }
+
+    // Some Instagram Insights responses expose demographic totals through
+    // values[].value instead of total_value.breakdowns. Support both shapes
+    // so valid age and gender data is not discarded.
+    for (const [label, value] of Object.entries(
+      getMappedMetricValues(metric),
+    )) {
+      if (!label || savedLabels.has(label)) continue;
+
+      const ageGroup = type === "age" ? label : "ALL";
+      const gender = type === "gender" ? label : "ALL";
+
+      await prisma.audienceBreakdown.upsert({
+        where: {
+          assetId_date_ageGroup_gender: {
+            assetId,
+            date,
+            ageGroup,
+            gender,
+          },
+        },
+        update: { value },
+        create: {
+          assetId,
+          date,
+          ageGroup,
+          gender,
+          value,
+        },
+      });
+
+      savedLabels.add(label);
+      saved++;
     }
   }
 
@@ -476,6 +656,7 @@ export async function POST(request: Request) {
         clientId,
         platform,
       },
+      orderBy: { createdAt: "desc" },
     });
 
     if (!asset) {
@@ -524,7 +705,7 @@ export async function POST(request: Request) {
       platform === "ads"
         ? tokenRecord?.userToken || tokenRecord?.pageToken
         : tokenRecord?.pageToken;
-    if (!accessToken) {
+    if (!tokenRecord || !accessToken) {
       return Response.json(
         {
           error: `No stored token found for this ${platform} asset.`,
@@ -533,7 +714,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const expiresAt = tokenRecord?.expiresAt;
+    const expiresAt = tokenRecord.expiresAt;
 
     if (expiresAt) {
       const expiryDate = new Date(expiresAt);
@@ -541,9 +722,10 @@ export async function POST(request: Request) {
       const daysUntilExpiry =
         (expiryDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
 
-      // Refresh if less than 7 days left
-      if (daysUntilExpiry < 7) {
-        const refreshed = await refreshLongLivedToken(accessToken);
+      // Only user tokens can be exchanged for a refreshed long-lived token.
+      // Page tokens must not be sent as fb_exchange_token values.
+      if (daysUntilExpiry < 7 && tokenRecord.userToken) {
+        const refreshed = await refreshLongLivedToken(tokenRecord.userToken);
 
         if (refreshed?.error) {
           throw new Error(
@@ -557,7 +739,59 @@ export async function POST(request: Request) {
           );
         }
 
-        accessToken = refreshed.access_token;
+        const refreshedUserToken = refreshed.access_token;
+        let refreshedAssetToken = refreshedUserToken;
+
+        if (platform === "facebook") {
+          const pageTokenParams = new URLSearchParams({
+            fields: "access_token",
+            access_token: refreshedUserToken,
+          });
+          const pageTokenResponse = await fetch(
+            `${BASE_URL}/${asset.assetId}?${pageTokenParams.toString()}`,
+            { cache: "no-store" },
+          );
+          const pageTokenData = await pageTokenResponse.json();
+          if (!pageTokenResponse.ok || pageTokenData?.error) {
+            throw new Error(
+              pageTokenData?.error?.message ||
+                "Failed to refresh the Facebook Page token.",
+            );
+          }
+          refreshedAssetToken = pageTokenData.access_token;
+        }
+
+        if (platform === "instagram") {
+          const accountsParams = new URLSearchParams({
+            fields: "id,access_token,instagram_business_account{id}",
+            limit: "100",
+            access_token: refreshedUserToken,
+          });
+          const accountsResponse = await fetch(
+            `${BASE_URL}/me/accounts?${accountsParams.toString()}`,
+            { cache: "no-store" },
+          );
+          const accountsData = await accountsResponse.json();
+          if (!accountsResponse.ok || accountsData?.error) {
+            throw new Error(
+              accountsData?.error?.message ||
+                "Failed to refresh the Instagram Page token.",
+            );
+          }
+          const matchingPage = (accountsData?.data || []).find(
+            (page: any) =>
+              String(page?.instagram_business_account?.id || "") ===
+              asset.assetId,
+          );
+          if (!matchingPage?.access_token) {
+            throw new Error(
+              "The connected Instagram account is no longer linked to an accessible Facebook Page. Please reconnect Meta.",
+            );
+          }
+          refreshedAssetToken = matchingPage.access_token;
+        }
+
+        accessToken = refreshedAssetToken;
 
         const newExpiry = new Date();
         newExpiry.setSeconds(
@@ -569,9 +803,8 @@ export async function POST(request: Request) {
             id: tokenRecord.id,
           },
           data: {
-            ...(platform === "ads" && tokenRecord.userToken
-              ? { userToken: refreshed.access_token }
-              : { pageToken: refreshed.access_token }),
+            userToken: refreshedUserToken,
+            ...(platform === "ads" ? {} : { pageToken: refreshedAssetToken }),
             expiresAt: newExpiry,
             lastRefreshed: new Date(),
           },
@@ -596,12 +829,11 @@ export async function POST(request: Request) {
 
     syncLogId = syncLog.id;
 
-    const today = new Date();
+    const until = currentDateKey();
+    const today = toUtcDateKey(until);
     const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    const since = yesterday.toISOString().split("T")[0];
-    const until = today.toISOString().split("T")[0];
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const since = yesterday.toISOString().slice(0, 10);
 
     if (platform === "facebook") {
       const pageRes = await fetch(
@@ -610,14 +842,11 @@ export async function POST(request: Request) {
 
       const pageJson = await pageRes.json();
 
-      console.log("FACEBOOK PAGE RESPONSE:", pageJson);
-
       if (pageJson?.error) {
         throw new Error(pageJson.error.message);
       }
 
-      const recordDate = new Date();
-      recordDate.setHours(0, 0, 0, 0);
+      const recordDate = toUtcDateKey(until);
       const warnings: string[] = [];
 
       const records: Array<{
@@ -625,51 +854,74 @@ export async function POST(request: Request) {
         metricName: string;
         date: Date;
         value: number;
-      }> = [
-        {
-          assetId: asset.assetId,
-          metricName: "followers_count",
-          date: recordDate,
-          value: Number(pageJson.followers_count || 0),
-        },
-        {
-          assetId: asset.assetId,
-          metricName: "fan_count",
-          date: recordDate,
-          value: Number(pageJson.fan_count || 0),
-        },
-      ];
+      }> = [];
+
+      for (const metricName of ["followers_count", "fan_count"] as const) {
+        const value = readNumericValue(pageJson[metricName]);
+        if (value !== null) {
+          records.push({
+            assetId: asset.assetId,
+            metricName,
+            date: recordDate,
+            value,
+          });
+        }
+      }
 
       const fbInsightsMetrics = [
         "page_post_engagements",
         "page_daily_follows",
+        "page_total_media_view_unique",
         "page_views_total",
-      ].join(",");
+      ];
 
-      const fbInsightsRes = await fetch(
-        `${BASE_URL}/${asset.assetId}/insights?metric=${fbInsightsMetrics}&period=day&since=${since}&until=${until}&access_token=${accessToken}`,
-      );
+      // Request each metric separately. Meta periodically deprecates individual
+      // Page Insights metrics, and one invalid metric must not discard all the
+      // other valid daily chart data.
+      const savedMetrics: string[] = [];
+      const unavailableMetrics: string[] = [];
 
-      const fbInsightsJson = await fbInsightsRes.json();
+      for (const metricName of fbInsightsMetrics) {
+        const result = await fetchPageInsightMetric(
+          asset.assetId,
+          accessToken,
+          metricName,
+          since,
+          until,
+        );
 
-      if (!fbInsightsJson?.error) {
-        for (const insight of fbInsightsJson.data || []) {
+        if (result.error) {
+          warnings.push(`${metricName}: ${result.error}`);
+          unavailableMetrics.push(metricName);
+          continue;
+        }
+
+        let metricSaved = false;
+        for (const insight of result.insights) {
           for (const value of insight.values || []) {
-            const metricDate = new Date(value.end_time);
-            metricDate.setHours(0, 0, 0, 0);
+            if (!value.end_time) continue;
+            const metricDate = dailyDateFromEndTime(value.end_time);
+            const metricValue = readNumericValue(value.value);
+            if (metricValue === null) continue;
 
             records.push({
               assetId: asset.assetId,
-              metricName: insight.name,
+              metricName: insight.name || metricName,
               date: metricDate,
-              value: Number(value.value || 0),
+              value: metricValue,
             });
+            metricSaved = true;
           }
         }
-      } else {
-        warnings.push(
-          fbInsightsJson.error.message ||
-            "Facebook daily insights were not available.",
+
+        if (metricSaved) savedMetrics.push(metricName);
+      }
+
+      if (savedMetrics.length === 0) {
+        throw new Error(
+          warnings.length > 0
+            ? `Meta returned no usable Facebook Page Insights metrics. ${warnings.join(" ")}`
+            : "Meta returned no completed Facebook Page Insights data for yesterday.",
         );
       }
 
@@ -715,6 +967,9 @@ export async function POST(request: Request) {
             ? `Facebook sync completed. ${warnings.join(" ")}`
             : "Facebook sync completed",
         records: records.length,
+        savedMetrics,
+        unavailableMetrics,
+        dataDate: since,
         warnings,
       });
     }
@@ -725,13 +980,11 @@ export async function POST(request: Request) {
       let adSetSaved = 0;
       let adSaved = 0;
 
-      const adsSinceStr =
-        start ||
-        new Date(new Date().setDate(new Date().getDate() - 30))
-          .toISOString()
-          .split("T")[0];
+      const defaultAdsStart = new Date(today);
+      defaultAdsStart.setUTCDate(defaultAdsStart.getUTCDate() - 30);
+      const adsSinceStr = start || defaultAdsStart.toISOString().slice(0, 10);
 
-      const adsUntilStr = end || today.toISOString().split("T")[0];
+      const adsUntilStr = end || until;
 
       const accountRes = await fetch(
         `${BASE_URL}/${asset.assetId}?fields=currency&access_token=${accessToken}`,
@@ -826,8 +1079,7 @@ export async function POST(request: Request) {
         value: number;
       }> = [];
 
-      const recordDate = new Date();
-      recordDate.setHours(0, 0, 0, 0);
+      const recordDate = toUtcDateKey(until);
 
       const metricFields = [
         "spend",
@@ -843,10 +1095,8 @@ export async function POST(request: Request) {
 
       for (const row of adInsightsJson.data || []) {
         const metricDate = row.date_start
-          ? new Date(`${row.date_start}T00:00:00Z`)
+          ? toUtcDateKey(row.date_start)
           : recordDate;
-
-        metricDate.setHours(0, 0, 0, 0);
 
         for (const field of metricFields) {
           if (row[field] !== undefined) {
@@ -960,10 +1210,8 @@ export async function POST(request: Request) {
           if (!row.adset_id) continue;
 
           const adSetDate = row.date_start
-            ? new Date(`${row.date_start}T00:00:00Z`)
+            ? toUtcDateKey(row.date_start)
             : recordDate;
-
-          adSetDate.setHours(0, 0, 0, 0);
           const adSetMeta = adSetDetails.get(row.adset_id);
           const additionalMetrics = getAdsRowMetrics(row);
 
@@ -1034,10 +1282,8 @@ export async function POST(request: Request) {
           if (!row.ad_id || !row.adset_id || !row.campaign_id) continue;
 
           const adDate = row.date_start
-            ? new Date(`${row.date_start}T00:00:00Z`)
+            ? toUtcDateKey(row.date_start)
             : recordDate;
-
-          adDate.setHours(0, 0, 0, 0);
 
           const adMeta = adDetails.get(row.ad_id);
           const additionalMetrics = getAdsRowMetrics(row);
@@ -1118,14 +1364,12 @@ export async function POST(request: Request) {
           if (!row.campaign_id) continue;
 
           const campaignDate = row.date_start
-            ? new Date(`${row.date_start}T00:00:00Z`)
+            ? toUtcDateKey(row.date_start)
             : recordDate;
 
           const campaignMeta = campaignDetails.get(row.campaign_id);
 
           const additionalMetrics = getAdsRowMetrics(row);
-
-          campaignDate.setHours(0, 0, 0, 0);
 
           await prisma.adCampaignMetric.upsert({
             where: {
@@ -1224,16 +1468,6 @@ export async function POST(request: Request) {
     }
 
     if (platform === "instagram") {
-      const metricsRes = await fetch(
-        `${BASE_URL}/${asset.assetId}/insights?metric=accounts_engaged,reach&period=day&metric_type=total_value&since=${since}&until=${until}&access_token=${accessToken}`,
-      );
-
-      const metricsJson = await metricsRes.json();
-
-      if (metricsJson?.error) {
-        throw new Error(metricsJson.error.message);
-      }
-
       const records: Array<{
         assetId: string;
         metricName: string;
@@ -1241,43 +1475,48 @@ export async function POST(request: Request) {
         value: number;
       }> = [];
       const warnings: string[] = [];
+      const savedMetrics: string[] = [];
+      const unavailableMetrics: string[] = [];
 
-      for (const metric of metricsJson.data || []) {
-        if (metric.total_value) {
+      for (const metricName of [
+        "accounts_engaged",
+        "reach",
+        "follower_count",
+      ] as const) {
+        const result = await fetchInstagramDailyMetric(
+          asset.assetId,
+          accessToken,
+          metricName,
+          since,
+          until,
+        );
+
+        if (result.error) {
+          warnings.push(`${metricName}: ${result.error}`);
+          unavailableMetrics.push(metricName);
+          continue;
+        }
+
+        if (result.value !== null) {
           records.push({
             assetId: asset.assetId,
-            metricName: metric.name,
-            date: new Date(until),
-            value: Number(
-              typeof metric.total_value === "object"
-                ? metric.total_value.value
-                : metric.total_value,
-            ),
+            metricName,
+            date: toUtcDateKey(since),
+            value: result.value,
           });
+          savedMetrics.push(metricName);
         }
       }
 
-      const followerRes = await fetch(
-        `${BASE_URL}/${asset.assetId}/insights?metric=follower_count&period=day&since=${since}&until=${until}&access_token=${accessToken}`,
-      );
-
-      const followerJson = await followerRes.json();
-
-      if (!followerJson?.error) {
-        for (const metric of followerJson.data || []) {
-          for (const value of metric.values || []) {
-            records.push({
-              assetId: asset.assetId,
-              metricName: "follower_count",
-              date: new Date(value.end_time),
-              value: Number(value.value || 0),
-            });
-          }
-        }
+      if (savedMetrics.length === 0) {
+        throw new Error(
+          warnings.length > 0
+            ? `Meta returned no usable Instagram Insights metrics. ${warnings.join(" ")}`
+            : "Meta returned no completed Instagram Insights data for yesterday.",
+        );
       }
 
-      const breakdownDate = new Date();
-      breakdownDate.setHours(0, 0, 0, 0);
+      const breakdownDate = toUtcDateKey(until);
 
       const followerAgeRes = await fetch(
         buildInsightsUrl(
@@ -1363,7 +1602,7 @@ export async function POST(request: Request) {
                 "engaged_audience_demographics,reached_audience_demographics",
               period: "lifetime",
               metric_type: "total_value",
-              timeframe: "this_month",
+              timeframe: "last_90_days",
               breakdown: "age,gender",
             },
             graphAccessToken,
@@ -1390,7 +1629,7 @@ export async function POST(request: Request) {
                 "engaged_audience_demographics,reached_audience_demographics",
               period: "lifetime",
               metric_type: "total_value",
-              timeframe: "this_month",
+              timeframe: "last_90_days",
               breakdown: "city",
             },
             graphAccessToken,
@@ -1450,6 +1689,11 @@ export async function POST(request: Request) {
             ? `Instagram sync completed. ${warnings.join(" ")}`
             : "Instagram sync completed",
         records: records.length,
+        savedMetrics,
+        unavailableMetrics,
+        dataDate: since,
+        audienceRows: ageGenderRows,
+        cityRows,
         warnings,
       });
     }

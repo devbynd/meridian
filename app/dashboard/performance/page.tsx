@@ -20,6 +20,8 @@ import {
 
 type Platform = "facebook" | "instagram";
 
+const FACEBOOK_ALL_TIME_START = "2025-01-01";
+
 const formatDateLocal = (date: Date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -72,9 +74,14 @@ function PerformancePageContent() {
   const [earliestAvailableDate, setEarliestAvailableDate] = useState<
     string | null
   >(null);
+  const [latestAvailableDate, setLatestAvailableDate] = useState<string | null>(
+    null,
+  );
   const [loadError, setLoadError] = useState("");
   const [dateError, setDateError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [dataVersion, setDataVersion] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [platform, setPlatform] = useState<Platform>(initialPlatform);
@@ -126,6 +133,7 @@ function PerformancePageContent() {
     setLoading(true);
     setLoadError("");
     setEarliestAvailableDate(null);
+    setLatestAvailableDate(null);
 
     const requests: Promise<Response>[] = [
       fetch(`/api/meta/page?clientId=${clientId}&platform=${platform}`),
@@ -185,6 +193,7 @@ function PerformancePageContent() {
         setChartData(sorted);
         setCoverageByMetric(metricsData.coverageByMetric || {});
         setEarliestAvailableDate(metricsData.availableFrom || null);
+        setLatestAvailableDate(metricsData.availableTo || null);
         setInstagramPeriodTotals(
           periodTotals && !periodTotals.error ? periodTotals : null,
         );
@@ -195,6 +204,7 @@ function PerformancePageContent() {
         setChartData([]);
         setCoverageByMetric({});
         setEarliestAvailableDate(null);
+        setLatestAvailableDate(null);
         setInstagramPeriodTotals(null);
         setLoadError(
           error instanceof Error
@@ -203,7 +213,14 @@ function PerformancePageContent() {
         );
         setLoading(false);
       });
-  }, [status, clientId, platform, appliedStartDate, appliedEndDate]);
+  }, [
+    status,
+    clientId,
+    platform,
+    appliedStartDate,
+    appliedEndDate,
+    dataVersion,
+  ]);
 
   useEffect(() => {
     if (
@@ -246,43 +263,114 @@ function PerformancePageContent() {
     };
   }, [platform]);
 
-  const totalEngagements = chartData.reduce(
+  const handleAllTime = async () => {
+    setDatePreset("allTime");
+    setDateError("");
+
+    if (platform === "instagram") {
+      if (!earliestAvailableDate) return;
+      const endValue = formatDateLocal(new Date());
+      setStartDate(earliestAvailableDate);
+      setEndDate(endValue);
+      setAppliedStartDate(earliestAvailableDate);
+      setAppliedEndDate(endValue);
+      return;
+    }
+
+    if (syncing) return;
+
+    const completedEnd = new Date();
+    completedEnd.setDate(completedEnd.getDate() - 1);
+
+    const startValue = FACEBOOK_ALL_TIME_START;
+    const endValue = formatDateLocal(completedEnd);
+
+    setStartDate(startValue);
+    setEndDate(endValue);
+    setAppliedStartDate(startValue);
+    setAppliedEndDate(endValue);
+
+    const fullHistoryIsStored = Boolean(
+      earliestAvailableDate &&
+        latestAvailableDate &&
+        earliestAvailableDate <= startValue &&
+        latestAvailableDate >= endValue,
+    );
+    if (fullHistoryIsStored) return;
+
+    setSyncing(true);
+    try {
+      const response = await fetch("/api/meta/backfill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId,
+          platform: "facebook",
+          start: startValue,
+          end: endValue,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || "Facebook history backfill failed.");
+      }
+      setDataVersion((version) => version + 1);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Facebook history backfill failed.";
+      console.error("Facebook history backfill failed:", error);
+      setDateError(message);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const instagramDailyMetrics = Array.isArray(
+    instagramPeriodTotals?.dailyMetrics,
+  )
+    ? instagramPeriodTotals.dailyMetrics
+    : [];
+  const effectiveChartData =
+    platform === "instagram" && instagramDailyMetrics.length > 0
+      ? instagramDailyMetrics
+      : chartData;
+
+  const totalEngagements = effectiveChartData.reduce(
     (sum, d) => sum + Number(d[metricConfig.engagementKey] || 0),
     0,
   );
 
-  const totalViews = chartData.reduce(
+  const totalViews = effectiveChartData.reduce(
     (sum, d) => sum + Number(d[metricConfig.viewsKey] || 0),
     0,
   );
 
-  const totalReach = chartData.reduce((sum, d) => {
+  const hasReachData = effectiveChartData.some((d) =>
+    metricConfig.reachKeys.some(
+      (key) => d[key] !== undefined && d[key] !== null,
+    ),
+  );
+  const totalReach = effectiveChartData.reduce((sum, d) => {
     const value = metricConfig.reachKeys
       .map((key) => d[key])
       .find((item) => item !== undefined && item !== null);
     return sum + Number(value || 0);
   }, 0);
 
-  const followRows = chartData.filter(
+  const followRows = effectiveChartData.filter(
     (d) =>
       d[metricConfig.followsKey] !== undefined &&
       d[metricConfig.followsKey] !== null,
   );
 
   const totalFollowsFromChart = followRows.reduce(
-    (sum, row) => sum + Number(row[metricConfig.followsKey] || 0),
+    (sum, row) =>
+      sum + Math.max(0, Number(row[metricConfig.followsKey] || 0)),
     0,
   );
-  const totalFollows =
-    platform === "instagram"
-      ? instagramPeriodTotals?.followerAvailable === false
-        ? null
-        : instagramPeriodTotals
-          ? Number(instagramPeriodTotals.followerCount ?? totalFollowsFromChart)
-          : followRows.length > 0
-            ? totalFollowsFromChart
-            : null
-      : totalFollowsFromChart;
+  const totalFollows = totalFollowsFromChart;
 
   const periodEngagements =
     platform === "instagram"
@@ -301,7 +389,9 @@ function PerformancePageContent() {
       ? instagramPeriodTotals
         ? Number(instagramPeriodTotals.reach || 0)
         : null
-      : totalReach;
+      : hasReachData
+        ? totalReach
+        : null;
   const engagementRate =
     periodReach !== null && periodEngagements !== null && periodReach > 0
       ? ((periodEngagements / periodReach) * 100).toFixed(2)
@@ -424,7 +514,8 @@ function PerformancePageContent() {
               <p className="text-xs text-red-700">{loadError}</p>
             </div>
           )}
-          {primaryCoverage &&
+          {platform === "facebook" &&
+            primaryCoverage &&
             (primaryCoverage.availableFrom > appliedStartDate ||
               primaryCoverage.availableTo < appliedEndDate) && (
               <div className="mb-4 rounded-lg border border-amber-100 bg-amber-50 px-4 py-2.5">
@@ -518,17 +609,11 @@ function PerformancePageContent() {
               </button>
 
               <button
-                disabled={!earliestAvailableDate}
-                onClick={() => {
-                  if (!earliestAvailableDate) return;
-                  const endValue = formatDateLocal(new Date());
-                  setStartDate(earliestAvailableDate);
-                  setEndDate(endValue);
-                  setAppliedStartDate(earliestAvailableDate);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("allTime");
-                  setDateError("");
-                }}
+                disabled={
+                  syncing ||
+                  (platform === "instagram" && !earliestAvailableDate)
+                }
+                onClick={handleAllTime}
                 className={`${presetButtonClass("allTime")} disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 All time
@@ -592,12 +677,10 @@ function PerformancePageContent() {
                 {metricConfig.followsLabel}
               </p>
               <p className="text-2xl font-black text-[var(--text-main)]">
-                {totalFollows === null ? "N/A" : totalFollows.toLocaleString()}
+                {totalFollows.toLocaleString()}
               </p>
               <p className="text-xs text-[var(--text-muted)] mt-1">
-                {platform === "instagram" && totalFollows === null
-                  ? "Available for up to 30 completed days"
-                  : "This period"}
+                This period
               </p>
             </div>
 
@@ -606,7 +689,9 @@ function PerformancePageContent() {
                 Engagement Rate
               </p>
               <p className="text-2xl font-black text-[var(--text-main)]">
-                {engagementRate === null ? "N/A" : `${engagementRate}%`}
+                {engagementRate === null
+                  ? "Not available"
+                  : `${engagementRate}%`}
               </p>
               <p className="text-xs text-[var(--text-muted)] mt-1">
                 {metricConfig.engagementLabel} divided by{" "}
@@ -623,13 +708,13 @@ function PerformancePageContent() {
               Daily performance trend for the selected range
             </p>
 
-            {chartData.some(
+            {effectiveChartData.some(
               (row) =>
                 row[metricConfig.engagementKey] !== undefined &&
                 row[metricConfig.engagementKey] !== null,
             ) ? (
               <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={chartData}>
+                <BarChart data={effectiveChartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                   <XAxis
                     dataKey="date"
@@ -666,13 +751,13 @@ function PerformancePageContent() {
               Daily trend for the selected range
             </p>
 
-            {chartData.some(
+            {effectiveChartData.some(
               (row) =>
                 row[metricConfig.viewsKey] !== undefined &&
                 row[metricConfig.viewsKey] !== null,
             ) ? (
               <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={chartData}>
+                <LineChart data={effectiveChartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                   <XAxis
                     dataKey="date"

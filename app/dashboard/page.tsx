@@ -28,6 +28,8 @@ import html2canvas from "html2canvas";
 
 type Platform = "facebook" | "instagram";
 
+const FACEBOOK_ALL_TIME_START = "2025-01-01";
+
 type MetricCoverage = {
   availableFrom: string;
   availableTo: string;
@@ -670,12 +672,50 @@ function DashboardPageContent() {
     setDateError("");
     setDatePreset("allTime");
 
-    if (platform !== "instagram") {
-      if (!earliestAvailableDate || !latestAvailableDate) return;
-      setStartDate(earliestAvailableDate);
-      setEndDate(latestAvailableDate);
-      setAppliedStartDate(earliestAvailableDate);
-      setAppliedEndDate(latestAvailableDate);
+    if (platform === "facebook") {
+      const completedEnd = new Date();
+      completedEnd.setDate(completedEnd.getDate() - 1);
+
+      const startValue = FACEBOOK_ALL_TIME_START;
+      const endValue = formatDateLocal(completedEnd);
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
+
+      const fullHistoryIsStored = Boolean(
+        earliestAvailableDate &&
+        latestAvailableDate &&
+        earliestAvailableDate <= startValue &&
+        latestAvailableDate >= endValue,
+      );
+      if (fullHistoryIsStored) return;
+
+      setSyncing(true);
+      try {
+        const response = await fetch("/api/meta/backfill", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            clientId,
+            platform: "facebook",
+            start: startValue,
+            end: endValue,
+          }),
+        });
+        await readJsonSafe(response);
+        setDataVersion((version) => version + 1);
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Facebook history backfill failed.";
+        console.error("Facebook history backfill failed:", error);
+        setDateError(message);
+      } finally {
+        setSyncing(false);
+      }
       return;
     }
 
@@ -936,7 +976,7 @@ function DashboardPageContent() {
                 onClick={() => setShowReportModal(true)}
                 className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
               >
-                Export Report
+                Export Full Report
               </button>
 
               <button
@@ -1052,11 +1092,7 @@ function DashboardPageContent() {
               </button>
 
               <button
-                disabled={
-                  syncing ||
-                  (platform !== "instagram" &&
-                    (!earliestAvailableDate || !latestAvailableDate))
-                }
+                disabled={syncing}
                 onClick={handleAllTime}
                 className={`${presetButtonClass("allTime")} disabled:cursor-not-allowed disabled:opacity-50`}
               >
