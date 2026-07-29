@@ -6,11 +6,35 @@ import { useEffect, useState } from "react";
 import Sidebar from "@/components/sidebar";
 import ConnectionsSkeleton from "@/components/skeletons/ConnectionsSkeleton";
 
+function platformLabel(platform?: string) {
+  switch (platform) {
+    case "ads":
+      return "Meta Ads";
+    case "google_ads":
+      return "Google Ads";
+    case "facebook":
+      return "Facebook";
+    case "instagram":
+      return "Instagram";
+    default:
+      return platform || "Unknown";
+  }
+}
+
+function formatGoogleCustomerId(value: string) {
+  const digits = value.replace(/\D/g, "");
+  return digits.length === 10
+    ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`
+    : value;
+}
+
 export default function ConnectionsPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId");
+  const googleAdsCallbackStatus = searchParams.get("googleAds");
+  const googleAdsCallbackMessage = searchParams.get("message");
   const [connections, setConnections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [tokenStatus, setTokenStatus] = useState<any>(null);
@@ -29,6 +53,16 @@ const [adAccountId, setAdAccountId] = useState("");
 const [adAccountName, setAdAccountName] = useState("");
 const [adsLoading, setAdsLoading] = useState(false);
 const [adsMessage, setAdsMessage] = useState("");
+
+const [googleAdsAccount, setGoogleAdsAccount] = useState<any>(null);
+const [googleCustomerId, setGoogleCustomerId] = useState("");
+const [googleAccountName, setGoogleAccountName] = useState("");
+const [googleManagerCustomerId, setGoogleManagerCustomerId] = useState("");
+const [googleAdsLoading, setGoogleAdsLoading] = useState(false);
+const [googleAdsMessage, setGoogleAdsMessage] = useState("");
+const [googleOAuthConnected, setGoogleOAuthConnected] = useState(false);
+const [googleOAuthEmail, setGoogleOAuthEmail] = useState("");
+const [googleAccessibleCustomerIds, setGoogleAccessibleCustomerIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -132,6 +166,87 @@ useEffect(() => {
 
   loadAdAccount();
 }, [clientId]);
+
+useEffect(() => {
+  setGoogleAdsAccount(null);
+  setGoogleCustomerId("");
+  setGoogleAccountName("");
+  setGoogleManagerCustomerId("");
+  setGoogleAdsMessage("");
+  setGoogleOAuthConnected(false);
+  setGoogleOAuthEmail("");
+  setGoogleAccessibleCustomerIds([]);
+
+  if (!clientId) return;
+
+  const loadGoogleAdsAccount = async () => {
+    try {
+      const res = await fetch(
+        `/api/google-ads/account?clientId=${encodeURIComponent(clientId)}`,
+        { cache: "no-store" },
+      );
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to load Google Ads account.");
+      }
+
+      const oauthConnected = Boolean(data.oauth?.connected);
+      setGoogleOAuthConnected(oauthConnected);
+      setGoogleOAuthEmail(data.oauth?.googleEmail || "");
+
+      if (data.account) {
+        setGoogleAdsAccount(data.account);
+        setGoogleCustomerId(data.account.customerId || "");
+        setGoogleAccountName(data.account.accountName || "");
+        setGoogleManagerCustomerId(data.account.managerCustomerId || "");
+      }
+
+      if (oauthConnected) {
+        const accountsRes = await fetch(
+          `/api/google-ads/oauth/accounts?clientId=${encodeURIComponent(clientId)}`,
+          { cache: "no-store" },
+        );
+        const accountsData = await accountsRes.json();
+
+        if (!accountsRes.ok) {
+          throw new Error(
+            accountsData?.error ||
+              "Failed to load accessible Google Ads accounts.",
+          );
+        }
+
+        const customerIds = Array.isArray(accountsData.customerIds)
+          ? accountsData.customerIds
+          : [];
+        setGoogleAccessibleCustomerIds(customerIds);
+
+        if (!data.account && customerIds.length === 1) {
+          setGoogleCustomerId(customerIds[0]);
+        }
+      }
+
+      if (googleAdsCallbackStatus === "connected") {
+        setGoogleAdsMessage(
+          "Google authorization connected. Choose the client account and save it.",
+        );
+      } else if (googleAdsCallbackStatus === "error") {
+        setGoogleAdsMessage(
+          googleAdsCallbackMessage || "Google Ads authorization failed.",
+        );
+      }
+    } catch (error) {
+      console.error(error);
+      setGoogleAdsMessage(
+        error instanceof Error
+          ? error.message
+          : "Failed to load Google Ads connection.",
+      );
+    }
+  };
+
+  loadGoogleAdsAccount();
+}, [clientId, googleAdsCallbackStatus, googleAdsCallbackMessage]);
 
   const checkTokenStatus = async () => {
     const res = await fetch("/api/meta/token");
@@ -264,6 +379,109 @@ const saveAdAccount = async () => {
   }
 };
 
+const saveGoogleAdsAccount = async () => {
+  if (!clientId) {
+    setGoogleAdsMessage("Please select a client first.");
+    return;
+  }
+
+  if (!googleCustomerId.trim()) {
+    setGoogleAdsMessage("Please enter a Google Ads Customer ID.");
+    return;
+  }
+
+  if (!googleOAuthConnected) {
+    setGoogleAdsMessage("Connect with Google before saving an account.");
+    return;
+  }
+
+  setGoogleAdsLoading(true);
+  setGoogleAdsMessage("");
+
+  try {
+    const res = await fetch("/api/google-ads/account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientId,
+        customerId: googleCustomerId.trim(),
+        accountName: googleAccountName.trim() || null,
+        managerCustomerId: googleManagerCustomerId.trim() || null,
+      }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      setGoogleAdsMessage(
+        data?.error || "Failed to save Google Ads account.",
+      );
+      return;
+    }
+
+    setGoogleAdsAccount(data.account);
+    setGoogleCustomerId(data.account.customerId || "");
+    setGoogleAccountName(data.account.accountName || "");
+    setGoogleManagerCustomerId(data.account.managerCustomerId || "");
+    setGoogleAdsMessage("Google Ads account saved successfully.");
+  } catch {
+    setGoogleAdsMessage("Failed to save Google Ads account.");
+  } finally {
+    setGoogleAdsLoading(false);
+  }
+};
+
+const disconnectGoogleAds = async () => {
+  if (!clientId) return;
+
+  setGoogleAdsLoading(true);
+  setGoogleAdsMessage("");
+
+  try {
+    const res = await fetch(
+      `/api/google-ads/oauth/disconnect?clientId=${encodeURIComponent(clientId)}`,
+      { method: "DELETE" },
+    );
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data?.error || "Failed to disconnect Google Ads.");
+    }
+
+    setGoogleAdsAccount(null);
+    setGoogleOAuthConnected(false);
+    setGoogleOAuthEmail("");
+    setGoogleAccessibleCustomerIds([]);
+    setGoogleCustomerId("");
+    setGoogleAccountName("");
+    setGoogleManagerCustomerId("");
+    setGoogleAdsMessage("Google Ads disconnected successfully.");
+  } catch (error) {
+    setGoogleAdsMessage(
+      error instanceof Error
+        ? error.message
+        : "Failed to disconnect Google Ads.",
+    );
+  } finally {
+    setGoogleAdsLoading(false);
+  }
+};
+
+const connectedAssets = [
+  ...connections,
+  ...(googleAdsAccount
+    ? [
+        {
+          id: `google-ads-${googleAdsAccount.id}`,
+          assetName:
+            googleAdsAccount.accountName ||
+            `Google Ads ${googleAdsAccount.customerId}`,
+          platform: "google_ads",
+          createdAt: googleAdsAccount.createdAt,
+        },
+      ]
+    : []),
+];
+
 if (status === "loading" || loading) {
   return <ConnectionsSkeleton />;
 }
@@ -286,7 +504,7 @@ if (status === "loading" || loading) {
             <h1 className="text-lg font-black text-[var(--text-main)]">
               Dashboard / <span className="text-[var(--text-muted)] font-normal">Connections</span>
             </h1>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">Manage your Meta asset connections and token health</p>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">Manage analytics properties, advertising accounts, and Meta token health</p>
           </div>
         </div>
 
@@ -481,11 +699,158 @@ if (status === "loading" || loading) {
   )}
 </div>
 
+<div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+        Google Ads
+      </h3>
+      <p className="text-xs text-[var(--text-muted)]">
+        Let the client or account owner authorize the Google Ads accounts they can access.
+      </p>
+    </div>
+
+    <div className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${
+      googleOAuthConnected
+        ? "bg-green-500/10 text-green-600"
+        : "bg-[var(--app-bg)] text-[var(--text-muted)]"
+    }`}>
+      <span className={`h-2 w-2 rounded-full ${
+        googleOAuthConnected ? "bg-green-500" : "bg-gray-400"
+      }`} />
+      {googleOAuthConnected
+        ? `Authorized${googleOAuthEmail ? ` as ${googleOAuthEmail}` : ""}`
+        : "Not authorized"}
+    </div>
+  </div>
+
+  {googleOAuthConnected && (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+      <div>
+        <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+          Customer ID
+        </label>
+        <input
+          type="text"
+          list="google-ads-customer-ids"
+          value={googleCustomerId}
+          onChange={(e) => setGoogleCustomerId(e.target.value)}
+          placeholder="Example: 123-456-7890"
+          className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        />
+      </div>
+
+      <div>
+        <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+          Account Name
+        </label>
+        <input
+          type="text"
+          value={googleAccountName}
+          onChange={(e) => setGoogleAccountName(e.target.value)}
+          placeholder="Example: Client Google Ads"
+          className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        />
+      </div>
+
+      <div>
+        <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+          Manager Account ID
+          <span className="ml-1 font-normal text-[var(--text-muted)]">(optional)</span>
+        </label>
+        <input
+          type="text"
+          list="google-ads-customer-ids"
+          value={googleManagerCustomerId}
+          onChange={(e) => setGoogleManagerCustomerId(e.target.value)}
+          placeholder="Example: 987-654-3210"
+          className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+        />
+      </div>
+
+      <datalist id="google-ads-customer-ids">
+        {googleAccessibleCustomerIds.map((customerId) => (
+          <option
+            key={customerId}
+            value={formatGoogleCustomerId(customerId)}
+          />
+        ))}
+      </datalist>
+    </div>
+  )}
+
+  {googleOAuthConnected && googleAccessibleCustomerIds.length > 0 && (
+    <p className="mb-4 text-[11px] text-[var(--text-muted)]">
+      Google found {googleAccessibleCustomerIds.length} directly accessible account
+      {googleAccessibleCustomerIds.length === 1 ? "" : "s"}. Manager child accounts can still be entered manually.
+    </p>
+  )}
+
+  <div className="flex flex-wrap gap-2">
+    <a
+      href={
+        clientId
+          ? `/api/google-ads/oauth/start?clientId=${encodeURIComponent(clientId)}`
+          : "#"
+      }
+      aria-disabled={!clientId || googleAdsLoading}
+      onClick={(event) => {
+        if (!clientId || googleAdsLoading) event.preventDefault();
+      }}
+      className={`px-4 py-2 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-main)] transition ${
+        !clientId || googleAdsLoading
+          ? "cursor-not-allowed opacity-50"
+          : "hover:bg-[var(--app-bg)]"
+      }`}
+    >
+      {googleOAuthConnected ? "Reconnect Google" : "Connect with Google"}
+    </a>
+
+    {googleOAuthConnected && (
+      <>
+        <button
+          onClick={saveGoogleAdsAccount}
+          disabled={googleAdsLoading}
+          className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+        >
+          {googleAdsLoading ? "Saving..." : "Save Google Ads Account"}
+        </button>
+
+        <button
+          onClick={disconnectGoogleAds}
+          disabled={googleAdsLoading}
+          className="px-4 py-2 rounded-full text-xs font-semibold border border-red-200 text-red-600 hover:bg-red-50 transition disabled:opacity-50"
+        >
+          Disconnect
+        </button>
+      </>
+    )}
+  </div>
+
+  {googleAdsMessage && (
+    <p className={`text-xs mt-3 ${
+      googleAdsMessage.includes("successfully") ||
+      googleAdsMessage.includes("connected") ||
+      googleAdsMessage.includes("Choose")
+        ? "text-green-600"
+        : "text-[var(--primary)]"
+    }`}>
+      {googleAdsMessage}
+    </p>
+  )}
+
+  {!clientId && (
+    <p className="mt-3 text-xs text-[var(--text-muted)]">
+      Select a client before connecting Google Ads.
+    </p>
+  )}
+</div>
+
         {/* Connected Assets */}
         <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
           <div className="px-5 py-4 border-b border-[var(--border-soft)] flex justify-between items-center">
             <h3 className="text-sm font-black text-[var(--text-main)]">Connected Assets</h3>
-            <span className="text-xs text-[var(--text-muted)]">{connections.length} assets</span>
+            <span className="text-xs text-[var(--text-muted)]">{connectedAssets.length} assets</span>
           </div>
           {!clientId ? (
             <div className="px-5 py-12 text-center">
@@ -493,7 +858,7 @@ if (status === "loading" || loading) {
                 Select a client to manage its connected assets.
               </p>
             </div>
-          ) : connections.length === 0 ? (
+          ) : connectedAssets.length === 0 ? (
             <div className="px-5 py-12 text-center">
               <p className="text-[var(--text-muted)] text-sm">No connected assets yet.</p>
             </div>
@@ -502,23 +867,23 @@ if (status === "loading" || loading) {
   <table className="min-w-[720px] w-full table-fixed">
               <thead>
                 <tr className="border-b border-[var(--border-soft)]">
-                  <th className="w-1/4 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Asset</th>
-                  <th className="w-1/4 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Platform</th>
-                  <th className="w-1/4 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Status</th>
-                  <th className="w-1/4 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Connected</th>
+                  <th className="w-2/5 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Asset</th>
+                  <th className="w-1/5 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Platform</th>
+                  <th className="w-1/5 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Status</th>
+                  <th className="w-1/5 text-right px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Connected</th>
                 </tr>
               </thead>
               <tbody>
-                {connections.map((conn) => (
+                {connectedAssets.map((conn) => (
                   <tr key={conn.id} className="border-b border-[var(--border-soft)] bg-[var(--card-bg)] last:border-0">
                     <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">{conn.assetName}</td>
-                    <td className="px-5 py-3 text-sm text-[var(--text-muted)] capitalize">{conn.platform}</td>
+                    <td className="px-5 py-3 text-sm text-[var(--text-muted)]">{platformLabel(conn.platform)}</td>
                     <td className="px-5 py-3">
                  <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-500/10 text-green-400">
   Connected
 </span>
                     </td>
-                    <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
+                    <td className="px-5 py-3 text-right text-xs text-[var(--text-muted)]">
                       {new Date(conn.createdAt).toLocaleDateString("en-US", {
                         year: "numeric",
                         month: "long",

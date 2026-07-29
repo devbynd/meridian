@@ -17,8 +17,7 @@ import {
   ChevronRight,
   Building2,
   LogOut,
-   Brain,
-     Megaphone,
+  Megaphone,
  
 } from "lucide-react";
 
@@ -36,6 +35,9 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const activeClientId = searchParams.get("clientId");
   const [clients, setClients] = useState<any[]>([]);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [adsOpen, setAdsOpen] = useState(
+    pathname === "/dashboard/ads" || pathname.startsWith("/dashboard/ads/")
+  );
   const [clientSearch, setClientSearch] = useState("");
 
   useEffect(() => {
@@ -45,11 +47,24 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       .catch(() => setClients([]));
   }, []);
 
+  useEffect(() => {
+    if (
+      pathname === "/dashboard/ads" ||
+      pathname.startsWith("/dashboard/ads/")
+    ) {
+      setAdsOpen(true);
+    }
+  }, [pathname]);
+
   const navItems: Array<{
     label: string;
     href: string;
     icon: typeof LayoutDashboard;
     activePaths?: string[];
+    children?: Array<{
+      label: string;
+      href: string;
+    }>;
   }> = [
     {
       label: "Analytics",
@@ -63,7 +78,16 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       ],
     },
     { label: "Traffic Acquisition", href: "/dashboard/traffic-acquisition", icon: BarChart3 },
-      { label: "Ads", href: "/dashboard/ads", icon: Megaphone },
+    {
+      label: "Ads",
+      href: "/dashboard/ads/meta",
+      icon: Megaphone,
+      children: [
+        { label: "Meta", href: "/dashboard/ads/meta" },
+        { label: "Google", href: "/dashboard/ads/google" },
+        { label: "TikTok", href: "/dashboard/ads/tiktok" },
+      ],
+    },
     { label: "Connections", href: "/dashboard/connections", icon: Link2 },
     { label: "Sync Logs", href: "/dashboard/sync-logs", icon: RefreshCcw },
   ];
@@ -273,9 +297,81 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
         <div className="space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = item.activePaths
+            const hasChildren = Boolean(item.children?.length);
+            const isActive = hasChildren
+              ? pathname === "/dashboard/ads" ||
+                pathname.startsWith("/dashboard/ads/")
+              : item.activePaths
               ? item.activePaths.includes(pathname)
               : pathname === item.href;
+
+            if (hasChildren) {
+              if (collapsed) {
+                return (
+                  <Link
+                    key={item.label}
+                    href={buildHref(item.href)}
+                    title={item.label}
+                    className={`flex items-center justify-center rounded-lg px-2 py-3 text-sm font-medium transition ${
+                      isActive
+                        ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+                        : "text-[var(--text-muted)] hover:bg-[var(--nav-hover-bg)]"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                  </Link>
+                );
+              }
+
+              return (
+                <div key={item.label}>
+                  <button
+                    type="button"
+                    onClick={() => setAdsOpen((previous) => !previous)}
+                    aria-expanded={adsOpen}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                      isActive
+                        ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+                        : "text-[var(--text-muted)] hover:bg-[var(--nav-hover-bg)]"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate text-left">
+                      {item.label}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                        adsOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {adsOpen && (
+                    <div className="ml-5 mt-1 space-y-1 border-l border-[var(--border-soft)] pl-3">
+                      {item.children?.map((child) => {
+                        const childIsActive =
+                          pathname === child.href ||
+                          pathname.startsWith(`${child.href}/`);
+
+                        return (
+                          <Link
+                            key={child.label}
+                            href={buildHref(child.href)}
+                            className={`block rounded-lg px-3 py-2 text-xs font-medium transition ${
+                              childIsActive
+                                ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+                                : "text-[var(--text-muted)] hover:bg-[var(--nav-hover-bg)]"
+                            }`}
+                          >
+                            {child.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
 
             return (
               <Link

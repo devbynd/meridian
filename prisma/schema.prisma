@@ -8,25 +8,28 @@ datasource db {
 }
 
 model User {
-  id        String       @id @default(cuid())
-  name      String
-  email     String       @unique
-  password  String
-  role      String       @default("user")
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-  clients   UserClient[]
+  id                   String                @id @default(cuid())
+  name                 String
+  email                String                @unique
+  password             String
+  role                 String                @default("user")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  clients              UserClient[]
+  googleAdsCredentials GoogleAdsCredential[] @relation("GoogleAdsCredentialConnectedBy")
 }
 
 model Client {
-  id           String        @id @default(cuid())
-  name         String
-  status       String        @default("active")
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  assets       ClientAsset[]
-  users        UserClient[]
-  gaProperties GaProperty[]
+  id                   String                @id @default(cuid())
+  name                 String
+  status               String                @default("active")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  assets               ClientAsset[]
+  users                UserClient[]
+  gaProperties         GaProperty[]
+  googleAdsAccounts    GoogleAdsAccount[]
+  googleAdsCredentials GoogleAdsCredential[]
 }
 
 model ClientAsset {
@@ -298,4 +301,83 @@ model AdMetric {
   @@index([adSetId])
   @@index([adId])
   @@index([status])
+}
+
+model GoogleAdsAccount {
+  id                    String    @id @default(cuid())
+  clientId              String
+  googleAdsCredentialId String?
+  customerId            String
+  accountName           String?
+  managerCustomerId     String?
+  currencyCode          String?
+  timeZone              String?
+  status                String    @default("active")
+  lastSyncedAt          DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  client              Client                    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  googleAdsCredential GoogleAdsCredential?      @relation(fields: [googleAdsCredentialId], references: [id], onDelete: Cascade)
+  campaignMetrics     GoogleAdsCampaignMetric[]
+  syncLogs            GoogleAdsSyncLog[]
+
+  @@unique([clientId, customerId])
+  @@index([clientId, status])
+  @@index([googleAdsCredentialId])
+}
+
+model GoogleAdsCredential {
+  id                    String   @id @default(cuid())
+  clientId              String   @unique
+  connectedByUserId     String
+  googleEmail           String?
+  encryptedRefreshToken String
+  scopes                String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  client      Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectedBy User               @relation("GoogleAdsCredentialConnectedBy", fields: [connectedByUserId], references: [id], onDelete: Cascade)
+  accounts    GoogleAdsAccount[]
+
+  @@index([connectedByUserId])
+}
+
+model GoogleAdsCampaignMetric {
+  id                 String   @id @default(cuid())
+  googleAdsAccountId String
+  date               DateTime
+  campaignId         String
+  campaignName       String
+  status             String?
+  channelType        String?
+  dailyBudget        Float?
+  spend              Float    @default(0)
+  impressions        Float    @default(0)
+  clicks             Float    @default(0)
+  conversions        Float    @default(0)
+  conversionValue    Float    @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  googleAdsAccount GoogleAdsAccount @relation(fields: [googleAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([googleAdsAccountId, date, campaignId], name: "googleAdsAccountId_date_campaignId")
+  @@index([googleAdsAccountId, date])
+  @@index([campaignId])
+  @@index([status])
+}
+
+model GoogleAdsSyncLog {
+  id                 String    @id @default(cuid())
+  googleAdsAccountId String
+  status             String
+  message            String?
+  startedAt          DateTime
+  finishedAt         DateTime?
+
+  googleAdsAccount GoogleAdsAccount @relation(fields: [googleAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@index([googleAdsAccountId, startedAt])
 }
