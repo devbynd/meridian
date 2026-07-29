@@ -261,6 +261,16 @@ function GoogleAdsPageContent() {
     );
   }, [campaigns, searchQuery]);
 
+  const openCampaign = (campaignId: string) => {
+    const params = new URLSearchParams();
+    if (clientId) params.set("clientId", clientId);
+    params.set("start", appliedStart);
+    params.set("end", appliedEnd);
+    router.push(
+      `/dashboard/ads/google/${encodeURIComponent(campaignId)}?${params.toString()}`,
+    );
+  };
+
   const activeCampaigns = campaigns.filter(
     (campaign) =>
       campaign.status?.toUpperCase() === "ENABLED" ||
@@ -277,8 +287,10 @@ function GoogleAdsPageContent() {
       />
 
       <main
-        className={`ml-0 flex-1 transition-all duration-300 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+        className={`ml-0 min-w-0 w-full transition-all duration-300 ${
+          sidebarCollapsed
+            ? "lg:ml-20 lg:w-[calc(100%-5rem)]"
+            : "lg:ml-56 lg:w-[calc(100%-14rem)]"
         }`}
       >
         <div className="p-4 sm:p-6">
@@ -490,17 +502,17 @@ function GoogleAdsPageContent() {
                 {loading ? (
                   <AudienceSkeleton />
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1240px] text-sm">
+                  <div className="max-w-full overflow-x-auto">
+                    <table className="w-full min-w-[1120px] table-fixed text-sm">
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
-                          <th className="py-2 pr-4 text-left font-semibold">
+                          <th className="w-[28%] py-2 pr-4 text-left font-semibold">
                             Campaign
                           </th>
-                          <th className="px-3 py-2 text-left font-semibold">
+                          <th className="w-[9%] px-3 py-2 text-left font-semibold">
                             Status
                           </th>
-                          <th className="px-3 py-2 text-left font-semibold">
+                          <th className="w-[8%] px-3 py-2 text-left font-semibold">
                             Type
                           </th>
                           <th className="px-3 py-2 text-right font-semibold">
@@ -531,7 +543,8 @@ function GoogleAdsPageContent() {
                           filteredCampaigns.map((campaign) => (
                             <tr
                               key={campaign.campaignId}
-                              className="border-b border-[var(--border-soft)] last:border-0 hover:bg-[var(--app-bg)]"
+                              onClick={() => openCampaign(campaign.campaignId)}
+                              className="cursor-pointer border-b border-[var(--border-soft)] last:border-0 hover:bg-[var(--app-bg)]"
                             >
                               <td className="max-w-[300px] py-3 pr-4 font-semibold text-[var(--text-main)]">
                                 <span className="block truncate">
