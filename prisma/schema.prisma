@@ -20,16 +20,19 @@ model User {
 }
 
 model Client {
-  id                   String                @id @default(cuid())
-  name                 String
-  status               String                @default("active")
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
-  assets               ClientAsset[]
-  users                UserClient[]
-  gaProperties         GaProperty[]
-  googleAdsAccounts    GoogleAdsAccount[]
-  googleAdsCredentials GoogleAdsCredential[]
+  id                    String                 @id @default(cuid())
+  name                  String
+  status                String                 @default("active")
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  assets                ClientAsset[]
+  users                 UserClient[]
+  gaProperties          GaProperty[]
+  googleAdsAccounts     GoogleAdsAccount[]
+  googleAdsCredentials  GoogleAdsCredential[]
+  googleKeywordSettings GoogleKeywordSettings?
+  googleKeywords        GoogleKeyword[]
+  googleKeywordSources  GoogleKeywordSource[]
 }
 
 model ClientAsset {
@@ -380,4 +383,60 @@ model GoogleAdsSyncLog {
   googleAdsAccount GoogleAdsAccount @relation(fields: [googleAdsAccountId], references: [id], onDelete: Cascade)
 
   @@index([googleAdsAccountId, startedAt])
+}
+
+model GoogleKeywordSettings {
+  id          String   @id @default(cuid())
+  clientId    String   @unique
+  dailyBudget Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+model GoogleKeyword {
+  id               String   @id @default(cuid())
+  clientId         String
+  property         String   @default("")
+  country          String   @default("")
+  keywordType      String   @default("")
+  keyword          String
+  volume12m        Int?
+  volume3m         Int?
+  competition      String?
+  competitionIndex Int?
+  lowBid           Float?
+  highBid          Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, property, country, keywordType, keyword])
+  @@index([clientId])
+  @@index([clientId, property])
+  @@index([clientId, country])
+  @@index([clientId, keywordType])
+}
+
+model GoogleKeywordSource {
+  id               String   @id @default(cuid())
+  clientId         String
+  country          String
+  keyword          String
+  volume12m        Int?
+  volume3m         Int?
+  competition      String?
+  competitionIndex Int?
+  lowBid           Float?
+  highBid          Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, country, keyword], name: "clientId_country_keyword")
+  @@index([clientId, country])
+  @@index([clientId, keyword])
 }

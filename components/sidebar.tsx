@@ -1,11 +1,13 @@
 "use client";
 
-import { ChevronDown, Check, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
+  ChevronDown,
+  Check,
+  Search,
   LayoutDashboard,
   BarChart3,
   Users,
@@ -18,7 +20,6 @@ import {
   Building2,
   LogOut,
   Megaphone,
- 
 } from "lucide-react";
 
 interface SidebarProps {
@@ -27,7 +28,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
-  const { data: session } = useSession(); 
+  const { data: session } = useSession();
   const isAdmin = (session?.user as any)?.role === "admin";
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -56,15 +57,18 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
     }
   }, [pathname]);
 
+  type NavChild = {
+    label: string;
+    href: string;
+    children?: NavChild[];
+  };
+
   const navItems: Array<{
     label: string;
     href: string;
     icon: typeof LayoutDashboard;
     activePaths?: string[];
-    children?: Array<{
-      label: string;
-      href: string;
-    }>;
+    children?: NavChild[];
   }> = [
     {
       label: "Analytics",
@@ -83,10 +87,19 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       href: "/dashboard/ads/meta",
       icon: Megaphone,
       children: [
-        { label: "Meta", href: "/dashboard/ads/meta" },
-        { label: "Google", href: "/dashboard/ads/google" },
-        { label: "TikTok", href: "/dashboard/ads/tiktok" },
-      ],
+  { label: "Meta Ads", href: "/dashboard/ads/meta" },
+  {
+    label: "Google Ads",
+    href: "/dashboard/ads/google",
+    children: [
+      { label: "Campaigns", href: "/dashboard/ads/google" },
+      { label: "Keyword List", href: "/dashboard/ads/google/keywords" },
+    ],
+  },
+  { label: "TikTok Ads", href: "/dashboard/ads/tiktok" },
+],
+
+      
     },
     { label: "Connections", href: "/dashboard/connections", icon: Link2 },
     { label: "Sync Logs", href: "/dashboard/sync-logs", icon: RefreshCcw },
@@ -349,6 +362,41 @@ className={`flex items-center justify-between px-3 py-2.5 rounded-xl mx-1 transi
                   {adsOpen && (
                     <div className="ml-5 mt-1 space-y-1 border-l border-[var(--border-soft)] pl-3">
                       {item.children?.map((child) => {
+                        if (child.children?.length) {
+                          return (
+                            <div key={child.label}>
+                              <div className="px-3 py-2 text-xs font-semibold text-[var(--text-muted)]">
+                                {child.label}
+                              </div>
+
+                              <div className="ml-3 space-y-1 border-l border-[var(--border-soft)] pl-3">
+                                {child.children.map((grandchild) => {
+                                  const grandchildIsActive =
+                                    pathname === grandchild.href ||
+                                    (grandchild.href !== "/dashboard/ads/google" &&
+                                      pathname.startsWith(
+                                        `${grandchild.href}/`
+                                      ));
+
+                                  return (
+                                    <Link
+                                      key={grandchild.label}
+                                      href={buildHref(grandchild.href)}
+                                      className={`block rounded-lg px-3 py-2 text-xs font-medium transition ${
+                                        grandchildIsActive
+                                          ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-text)]"
+                                          : "text-[var(--text-muted)] hover:bg-[var(--nav-hover-bg)]"
+                                      }`}
+                                    >
+                                      {grandchild.label}
+                                    </Link>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        }
+
                         const childIsActive =
                           pathname === child.href ||
                           pathname.startsWith(`${child.href}/`);
