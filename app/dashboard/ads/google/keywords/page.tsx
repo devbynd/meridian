@@ -63,6 +63,9 @@ function KeywordListContent() {
   const [editing, setEditing] = useState<Keyword | null>(null);
   const [form, setForm] = useState<Record<string, string>>(EMPTY);
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showSelectedOnly, setShowSelectedOnly] = useState(false);
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     if (!clientId) {
@@ -75,7 +78,12 @@ function KeywordListContent() {
     });
     const data = await response.json();
     if (response.ok) {
-      setRows(data.keywords || []);
+      const nextRows: Keyword[] = data.keywords || [];
+      setRows(nextRows);
+      setSelectedIds((current) => {
+        const availableIds = new Set(nextRows.map((row) => row.id));
+        return current.filter((id) => availableIds.has(id));
+      });
       setDailyBudget(String(data.dailyBudget || 0));
     } else {
       setMessage(data.error || "Unable to load keywords.");
@@ -107,6 +115,57 @@ function KeywordListContent() {
         return b.volume12m - a.volume12m;
       });
   }, [rows, property, country, type, query]);
+
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const displayedRows = useMemo(
+    () =>
+      showSelectedOnly
+        ? filtered.filter((row) => selectedIdSet.has(row.id))
+        : filtered,
+    [filtered, selectedIdSet, showSelectedOnly],
+  );
+
+  const visibleSelectedCount = useMemo(
+    () => displayedRows.filter((row) => selectedIdSet.has(row.id)).length,
+    [displayedRows, selectedIdSet],
+  );
+
+  const allVisibleSelected =
+    displayedRows.length > 0 && visibleSelectedCount === displayedRows.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate =
+        visibleSelectedCount > 0 && !allVisibleSelected;
+    }
+  }, [allVisibleSelected, visibleSelectedCount]);
+
+  const toggleKeyword = (id: string) => {
+    setSelectedIds((current) =>
+      current.includes(id)
+        ? current.filter((selectedId) => selectedId !== id)
+        : [...current, id],
+    );
+  };
+
+  const toggleAllVisible = () => {
+    const visibleIds = displayedRows.map((row) => row.id);
+
+    setSelectedIds((current) => {
+      if (allVisibleSelected) {
+        const visibleIdSet = new Set(visibleIds);
+        return current.filter((id) => !visibleIdSet.has(id));
+      }
+
+      return Array.from(new Set([...current, ...visibleIds]));
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedIds([]);
+    setShowSelectedOnly(false);
+  };
 
   const openForm = (row?: Keyword) => {
     setEditing(row || null);
@@ -148,6 +207,7 @@ function KeywordListContent() {
     );
     if (response.ok) {
       setRows((current) => current.filter((row) => row.id !== id));
+      setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
       setMessage("Keyword deleted.");
     }
   };
@@ -189,7 +249,7 @@ function KeywordListContent() {
       "Volume Change", "Trend", "Competition", "Competition Index",
       "Low Bid", "High Bid", "High Bid % of Budget", "Affordability",
     ];
-    const lines = filtered.map((row) => {
+    const lines = displayedRows.map((row) => {
       const change = getVolumeChange(row);
       const budget = Number(dailyBudget);
       const budgetPercent =
@@ -307,15 +367,57 @@ function KeywordListContent() {
                 <h2 className="text-sm font-black text-[var(--text-main)]">Keywords</h2>
                 <p className="mt-0.5 text-xs text-[var(--text-muted)]">Sorted by highest 12-month search volume.</p>
               </div>
-              <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">{filtered.length.toLocaleString()} results</span>
+              <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">{displayedRows.length.toLocaleString()} results</span>
             </div>
+            {selectedIds.length > 0 && (
+              <div className="mb-3 flex flex-col gap-2 rounded-lg border border-[var(--primary)]/20 bg-[var(--primary)]/[0.06] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-semibold text-[var(--text-main)]">
+                  {selectedIds.length.toLocaleString()}{" "}
+                  {selectedIds.length === 1 ? "keyword" : "keywords"} selected
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={showSelectedOnly}
+                    onClick={() => setShowSelectedOnly((current) => !current)}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                      showSelectedOnly
+                        ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                        : "border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] hover:border-[var(--primary)]/40"
+                    }`}
+                  >
+                    {showSelectedOnly ? "Show all keywords" : "Show selected only"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearSelection}
+                    className="px-1 py-1 text-[11px] font-semibold text-[var(--primary)] hover:underline"
+                  >
+                    Clear selection
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1360px] text-left text-xs">
+              <table className="w-full min-w-[1400px] text-left text-xs">
                 <thead className="border-b border-[var(--border-soft)] text-[var(--text-muted)]">
-                  <tr>{["Keyword", "Property", "Country", "Type", "12M Volume", "3M Volume", "Change", "Trend", "Competition", "Index", "Low Bid", "High Bid", "% Budget", "Affordability", "Actions"].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-xs font-semibold first:pl-0">{label}</th>)}</tr>
+                  <tr>
+                    <th className="w-9 py-2 pr-3">
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        aria-label="Select all visible keywords"
+                        checked={allVisibleSelected}
+                        disabled={!displayedRows.length}
+                        onChange={toggleAllVisible}
+                        className="h-3.5 w-3.5 cursor-pointer rounded border-[var(--border-soft)] accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
+                      />
+                    </th>
+                    {["Keyword", "Property", "Country", "Type", "12M Volume", "3M Volume", "Change", "Trend", "Competition", "Index", "Low Bid", "High Bid", "% Budget", "Affordability", "Actions"].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2 text-xs font-semibold">{label}</th>)}
+                  </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-soft)]">
-                  {filtered.map((row) => {
+                  {displayedRows.map((row) => {
                     const change = getVolumeChange(row);
                     const budget = Number(dailyBudget);
                     const budgetPercent =
@@ -323,8 +425,24 @@ function KeywordListContent() {
                         ? row.highBid / budget
                         : null;
                     return (
-                      <tr key={row.id} className="group transition-colors hover:bg-[var(--app-bg)]">
-                        <td className="max-w-[240px] py-2.5 pr-3 font-semibold leading-4 text-[var(--text-main)]">{row.keyword}</td>
+                      <tr
+                        key={row.id}
+                        className={`group transition-colors ${
+                          selectedIdSet.has(row.id)
+                            ? "bg-[var(--primary)]/[0.04]"
+                            : "hover:bg-[var(--app-bg)]"
+                        }`}
+                      >
+                        <td className="w-9 py-2.5 pr-3">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${row.keyword}`}
+                            checked={selectedIdSet.has(row.id)}
+                            onChange={() => toggleKeyword(row.id)}
+                            className="h-3.5 w-3.5 cursor-pointer rounded border-[var(--border-soft)] accent-[var(--primary)]"
+                          />
+                        </td>
+                        <td className="max-w-[240px] px-3 py-2.5 font-semibold leading-4 text-[var(--text-main)]">{row.keyword}</td>
                         <Cell value={row.property} /><Cell value={row.country} /><Cell value={row.keywordType} />
                         <Cell value={formatNumber(row.volume12m)} /><Cell value={formatNumber(row.volume3m)} />
                         <Cell value={formatPercent(change)} /><Cell value={trend(change)} />
@@ -341,8 +459,8 @@ function KeywordListContent() {
                       </tr>
                     );
                   })}
-                  {!loading && !filtered.length && <tr><td colSpan={15} className="px-5 py-12 text-center text-xs text-[var(--text-muted)]">No keywords match the selected filters.</td></tr>}
-                  {loading && <tr><td colSpan={15} className="px-5 py-12 text-center text-xs text-[var(--text-muted)]">Loading keywords...</td></tr>}
+                  {!loading && !displayedRows.length && <tr><td colSpan={16} className="px-5 py-12 text-center text-xs text-[var(--text-muted)]">{showSelectedOnly ? "No selected keywords match the current filters." : "No keywords match the selected filters."}</td></tr>}
+                  {loading && <tr><td colSpan={16} className="px-5 py-12 text-center text-xs text-[var(--text-muted)]">Loading keywords...</td></tr>}
                 </tbody>
               </table>
             </div>
