@@ -33,6 +33,7 @@ model Client {
   googleKeywordSettings GoogleKeywordSettings?
   googleKeywords        GoogleKeyword[]
   googleKeywordSources  GoogleKeywordSource[]
+  tiktokAdsAccounts     TikTokAdsAccount[]
 }
 
 model ClientAsset {
@@ -439,4 +440,69 @@ model GoogleKeywordSource {
   @@unique([clientId, country, keyword], name: "clientId_country_keyword")
   @@index([clientId, country])
   @@index([clientId, keyword])
+}
+
+model TikTokAdsAccount {
+  id             String    @id @default(cuid())
+  clientId       String
+  advertiserId   String
+  advertiserName String?
+  currencyCode   String?
+  timeZone       String?
+  encryptedToken String
+  tokenExpiresAt DateTime?
+  status         String    @default("active")
+  lastSyncedAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  client          Client                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  campaignMetrics TikTokCampaignMetric[]
+  syncLogs        TikTokAdsSyncLog[]
+
+  @@unique([clientId, advertiserId])
+  @@index([clientId, status])
+}
+
+model TikTokCampaignMetric {
+  id                 String   @id @default(cuid())
+  tiktokAdsAccountId String
+  date               DateTime
+  campaignId         String
+  campaignName       String
+  status             String?
+  objective          String?
+  budget             Float?
+  budgetMode         String?
+  spend              Float    @default(0)
+  impressions        Float    @default(0)
+  reach              Float    @default(0)
+  clicks             Float    @default(0)
+  conversions        Float    @default(0)
+  videoViews         Float    @default(0)
+  likes              Float    @default(0)
+  comments           Float    @default(0)
+  shares             Float    @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tiktokAdsAccount TikTokAdsAccount @relation(fields: [tiktokAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([tiktokAdsAccountId, date, campaignId], name: "tiktokAdsAccountId_date_campaignId")
+  @@index([tiktokAdsAccountId, date])
+  @@index([campaignId])
+  @@index([status])
+}
+
+model TikTokAdsSyncLog {
+  id                 String    @id @default(cuid())
+  tiktokAdsAccountId String
+  status             String
+  message            String?
+  startedAt          DateTime
+  finishedAt         DateTime?
+
+  tiktokAdsAccount TikTokAdsAccount @relation(fields: [tiktokAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@index([tiktokAdsAccountId, startedAt])
 }
