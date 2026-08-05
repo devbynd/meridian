@@ -13,8 +13,8 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: "BYND Dashboard",
-  description: "BYND Digital Analytics Dashboard",
+  title: "Meridian Dashboard",
+  description: "Meridian Analytics App",
 };
 
 export default function RootLayout({

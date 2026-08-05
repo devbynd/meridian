@@ -1,6 +1,5 @@
 "use client";
 
-import TopNavbar from "@/components/top-navbar";
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -25,6 +24,7 @@ import AnalyticsViewTabs from "@/components/analytics-view-tabs";
 import { useRef } from "react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { Menu } from "lucide-react";
 
 type Platform = "facebook" | "instagram";
 
@@ -207,14 +207,28 @@ function DashboardPageContent() {
   );
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
   const presetButtonClass = (preset: typeof datePreset) =>
-    `px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+    `w-full rounded-full px-3 py-2 text-xs font-semibold transition sm:w-auto ${
       datePreset === preset
         ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
         : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
     }`;
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 1201px)");
+    const closeDrawerOnDesktop = () => {
+      if (desktopQuery.matches) setMobileSidebarOpen(false);
+    };
+
+    closeDrawerOnDesktop();
+    desktopQuery.addEventListener("change", closeDrawerOnDesktop);
+
+    return () =>
+      desktopQuery.removeEventListener("change", closeDrawerOnDesktop);
+  }, []);
 
   const readJsonSafe = async (res: Response) => {
     const text = await res.text();
@@ -456,9 +470,9 @@ function DashboardPageContent() {
   const coverageIsComplete = (coverage: MetricCoverage | null) =>
     Boolean(
       coverage &&
-      coverage.availableFrom <= appliedStartDate &&
-      coverage.availableTo >= appliedEndDate &&
-      coverage.points >= selectedRangeDays,
+        coverage.availableFrom <= appliedStartDate &&
+        coverage.availableTo >= appliedEndDate &&
+        coverage.points >= selectedRangeDays,
     );
 
   const metricCoverageLabel = (
@@ -557,15 +571,31 @@ function DashboardPageContent() {
         <Sidebar
           collapsed={sidebarCollapsed}
           onToggle={() => setSidebarCollapsed((prev) => !prev)}
+          mobileOpen={mobileSidebarOpen}
+          onMobileClose={() => setMobileSidebarOpen(false)}
         />
 
         <main
-          className={`flex-1 transition-all duration-300 ml-0 ${
-            sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
+            sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
           }`}
         >
           <div className="p-4 sm:p-6">
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+            <div className="mb-4 flex items-center gap-3 min-[1201px]:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open navigation"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)]"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <p className="text-sm font-black text-[var(--text-main)]">
+                Meridian Analytics
+              </p>
+            </div>
+
+            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-6 text-center sm:p-8">
               <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
                 No client selected
               </h2>
@@ -686,9 +716,9 @@ function DashboardPageContent() {
 
       const fullHistoryIsStored = Boolean(
         earliestAvailableDate &&
-        latestAvailableDate &&
-        earliestAvailableDate <= startValue &&
-        latestAvailableDate >= endValue,
+          latestAvailableDate &&
+          earliestAvailableDate <= startValue &&
+          latestAvailableDate >= endValue,
       );
       if (fullHistoryIsStored) return;
 
@@ -734,9 +764,9 @@ function DashboardPageContent() {
 
     const maximumHistoryIsStored = Boolean(
       earliestAvailableDate &&
-      latestAvailableDate &&
-      earliestAvailableDate <= startValue &&
-      latestAvailableDate >= endValue,
+        latestAvailableDate &&
+        earliestAvailableDate <= startValue &&
+        latestAvailableDate >= endValue,
     );
     if (maximumHistoryIsStored) return;
 
@@ -917,17 +947,28 @@ function DashboardPageContent() {
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
       />
 
       <main
         className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="p-4 sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between mb-6">
-            <div>
-              <h1 className="text-lg font-black text-[var(--text-main)]">
+          <div className="mb-6 flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-center min-[1201px]:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open navigation"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <h1 className="min-w-0 truncate text-base font-black text-[var(--text-main)] sm:text-lg">
                 Dashboard /{" "}
                 <span className="text-[var(--text-muted)] font-normal">
                   {pageData?.name || "Client"}
@@ -935,12 +976,12 @@ function DashboardPageContent() {
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center min-[1201px]:justify-end">
               {(availablePlatforms.length === 0 ||
                 availablePlatforms.includes("facebook")) && (
                 <button
                   onClick={() => setPlatform("facebook")}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                  className={`w-full rounded-full px-4 py-2 text-xs font-semibold transition sm:w-auto ${
                     platform === "facebook"
                       ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
                       : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
@@ -954,7 +995,7 @@ function DashboardPageContent() {
                 availablePlatforms.includes("instagram")) && (
                 <button
                   onClick={() => setPlatform("instagram")}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                  className={`w-full rounded-full px-4 py-2 text-xs font-semibold transition sm:w-auto ${
                     platform === "instagram"
                       ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
                       : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
@@ -967,14 +1008,14 @@ function DashboardPageContent() {
               <button
                 onClick={handleSync}
                 disabled={syncing}
-                className="px-4 py-1.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition disabled:opacity-50"
+                className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto"
               >
                 {syncing ? "Syncing..." : "Sync Now"}
               </button>
 
               <button
                 onClick={() => setShowReportModal(true)}
-                className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
+                className="w-full rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--card-bg)] hover:text-[var(--text-main)] disabled:opacity-50 sm:w-auto"
               >
                 Export Full Report
               </button>
@@ -982,19 +1023,23 @@ function DashboardPageContent() {
               <button
                 onClick={handleBackfill}
                 disabled={syncing}
-                className="px-4 py-1.5 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)] transition disabled:opacity-50"
+                className="col-span-2 w-full rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--card-bg)] hover:text-[var(--text-main)] disabled:opacity-50 sm:col-span-1 sm:w-auto"
               >
                 {syncing ? "Loading..." : "Backfill History"}
               </button>
             </div>
           </div>
 
-          <AnalyticsViewTabs
-            active="overview"
-            platform={platform}
-            start={appliedStartDate}
-            end={appliedEndDate}
-          />
+          <div className="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
+            <div className="min-w-max">
+              <AnalyticsViewTabs
+                active="overview"
+                platform={platform}
+                start={appliedStartDate}
+                end={appliedEndDate}
+              />
+            </div>
+          </div>
 
           <div className="mb-6">
             <p className="text-sm text-[var(--text-muted)] mb-4">
@@ -1009,11 +1054,11 @@ function DashboardPageContent() {
             </p>
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
+          <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5 min-[1201px]:flex-row min-[1201px]:items-center">
             <p className="text-xs font-semibold text-[var(--text-main)]">
               Date Range:
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <input
                 type="date"
                 value={startDate}
@@ -1021,10 +1066,12 @@ function DashboardPageContent() {
                   setStartDate(e.target.value);
                   setDatePreset("custom");
                 }}
-                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                className="min-w-0 w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto"
               />
 
-              <span className="text-xs text-[var(--text-muted)]">to</span>
+              <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
+                to
+              </span>
 
               <input
                 type="date"
@@ -1033,10 +1080,10 @@ function DashboardPageContent() {
                   setEndDate(e.target.value);
                   setDatePreset("custom");
                 }}
-                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                className="min-w-0 w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto"
               />
             </div>
-            <div className="flex flex-wrap gap-2 lg:ml-auto">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap min-[1201px]:ml-auto">
               <button
                 onClick={() => {
                   const { start: startValue, end: endValue } =
@@ -1114,7 +1161,7 @@ function DashboardPageContent() {
                   setAppliedEndDate(endDate);
                   setDatePreset("custom");
                 }}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
+                className="col-span-2 w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] sm:col-span-1 sm:w-auto"
               >
                 Apply
               </button>
@@ -1239,7 +1286,7 @@ function DashboardPageContent() {
             )}
 
             <div className="grid grid-cols-1 gap-4 mb-6">
-              <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+              <div className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3 shadow-sm sm:p-5">
                 <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
                   {platform === "instagram"
                     ? "Engagement & Reach"
@@ -1250,72 +1297,85 @@ function DashboardPageContent() {
                 </p>
 
                 {engagementChartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <LineChart data={engagementChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 10 }}
-                        tickFormatter={formatChartDate}
-                        minTickGap={28}
-                      />
-                      <YAxis
-                        yAxisId="left"
-                        tick={{ fontSize: 10 }}
-                        domain={[
-                          0,
-                          (dataMax: number) => {
-                            if (!dataMax) return 1;
-                            return Math.max(1, Math.ceil(dataMax * 1.15));
-                          },
-                        ]}
-                        allowDecimals={false}
-                      />
-                      <YAxis
-                        yAxisId="right"
-                        orientation="right"
-                        tick={{ fontSize: 10 }}
-                        domain={[
-                          0,
-                          (dataMax: number) => {
-                            if (!dataMax) return 1;
-                            return Math.max(1, Math.ceil(dataMax * 1.15));
-                          },
-                        ]}
-                        allowDecimals={false}
-                      />
-                      <Tooltip
-                        labelFormatter={(label: string | number) =>
-                          formatDisplayDate(String(label))
-                        }
-                      />
-                      <Legend />
-                      <Line
-                        type="linear"
-                        yAxisId="left"
-                        dataKey={engagementKey}
-                        stroke="#FF5851"
-                        strokeWidth={2}
-                        dot={
-                          engagementChartData.length <= 31 ? { r: 2 } : false
-                        }
-                        connectNulls={false}
-                        name={isInstagram ? "Accounts Engaged" : "Engagements"}
-                      />
-                      <Line
-                        type="linear"
-                        yAxisId="right"
-                        dataKey={viewsKey}
-                        stroke="#A882DD"
-                        strokeWidth={2}
-                        dot={
-                          engagementChartData.length <= 31 ? { r: 2 } : false
-                        }
-                        connectNulls={false}
-                        name={isInstagram ? "Reach" : "Page Views"}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
+                  <div className="-mx-1 overflow-x-auto px-1">
+                    <div className="h-[220px] min-w-[560px] sm:min-w-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={engagementChartData}>
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="#f0f0f0"
+                          />
+                          <XAxis
+                            dataKey="date"
+                            tick={{ fontSize: 10 }}
+                            tickFormatter={formatChartDate}
+                            minTickGap={28}
+                          />
+                          <YAxis
+                            yAxisId="left"
+                            tick={{ fontSize: 10 }}
+                            domain={[
+                              0,
+                              (dataMax: number) => {
+                                if (!dataMax) return 1;
+                                return Math.max(1, Math.ceil(dataMax * 1.15));
+                              },
+                            ]}
+                            allowDecimals={false}
+                          />
+                          <YAxis
+                            yAxisId="right"
+                            orientation="right"
+                            tick={{ fontSize: 10 }}
+                            domain={[
+                              0,
+                              (dataMax: number) => {
+                                if (!dataMax) return 1;
+                                return Math.max(1, Math.ceil(dataMax * 1.15));
+                              },
+                            ]}
+                            allowDecimals={false}
+                          />
+                          <Tooltip
+                            labelFormatter={(label: string | number) =>
+                              formatDisplayDate(String(label))
+                            }
+                          />
+                          <Legend />
+                          <Line
+                            type="linear"
+                            yAxisId="left"
+                            dataKey={engagementKey}
+                            stroke="#FF5851"
+                            strokeWidth={2}
+                            dot={
+                              engagementChartData.length <= 31
+                                ? { r: 2 }
+                                : false
+                            }
+                            connectNulls={false}
+                            name={
+                              isInstagram ? "Accounts Engaged" : "Engagements"
+                            }
+                          />
+                          <Line
+                            type="linear"
+                            yAxisId="right"
+                            dataKey={viewsKey}
+                            stroke="#A882DD"
+                            strokeWidth={2}
+                            dot={
+                              engagementChartData.length <= 31
+                                ? { r: 2 }
+                                : false
+                            }
+                            connectNulls={false}
+                            name={isInstagram ? "Reach" : "Page Views"}
+                          />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
                 ) : (
                   <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                     <p className="text-xs text-[var(--text-muted)]">
@@ -1325,7 +1385,7 @@ function DashboardPageContent() {
                 )}
               </div>
 
-              <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+              <div className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3 shadow-sm sm:p-5">
                 <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
                   Daily New Followers
                 </h3>
@@ -1336,28 +1396,35 @@ function DashboardPageContent() {
                 {followerChartData.length > 0 &&
                 hasFollowerActivity &&
                 canShowInstagramFollowerChart ? (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={followerChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 10 }}
-                        tickFormatter={formatChartDate}
-                        minTickGap={28}
-                      />
-                      <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip
-                        labelFormatter={(label: string | number) =>
-                          formatDisplayDate(String(label))
-                        }
-                      />
-                      <Bar
-                        dataKey={followersKey}
-                        fill="#FF5851"
-                        name="New Followers"
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
+                  <div className="-mx-1 overflow-x-auto px-1">
+                    <div className="h-[220px] min-w-[480px] sm:min-w-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={followerChartData}>
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="#f0f0f0"
+                          />
+                          <XAxis
+                            dataKey="date"
+                            tick={{ fontSize: 10 }}
+                            tickFormatter={formatChartDate}
+                            minTickGap={28}
+                          />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <Tooltip
+                            labelFormatter={(label: string | number) =>
+                              formatDisplayDate(String(label))
+                            }
+                          />
+                          <Bar
+                            dataKey={followersKey}
+                            fill="#FF5851"
+                            name="New Followers"
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
                 ) : (
                   <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                     <p className="text-xs text-[var(--text-muted)]">
@@ -1373,11 +1440,11 @@ function DashboardPageContent() {
             </div>
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+          <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
             <h3 className="text-sm font-black text-[var(--text-main)] mb-4">
               Recent Posts
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {posts.slice(0, 12).map((post) => (
                 <FacebookPostCard
                   key={post.id}
@@ -1411,7 +1478,7 @@ function DashboardPageContent() {
           }}
         >
           <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-xl">
-            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-6 py-5">
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-4 py-4 sm:px-6 sm:py-5">
               <div>
                 <h2
                   id="report-options-title"
@@ -1433,7 +1500,7 @@ function DashboardPageContent() {
               </button>
             </div>
 
-            <div className="overflow-y-auto px-6 py-5">
+            <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
               <div className="mb-4 flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -1528,16 +1595,16 @@ function DashboardPageContent() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-[var(--border-soft)] px-6 py-4">
+            <div className="flex flex-col items-stretch justify-between gap-3 border-t border-[var(--border-soft)] px-4 py-4 sm:flex-row sm:items-center sm:px-6">
               <p className="text-xs text-[var(--text-muted)]">
                 {selectedAvailableReportItems.length} item
                 {selectedAvailableReportItems.length === 1 ? "" : "s"} selected
               </p>
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex">
                 <button
                   type="button"
                   onClick={() => setShowReportModal(false)}
-                  className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                  className="w-full rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)] sm:w-auto"
                 >
                   Cancel
                 </button>
@@ -1559,7 +1626,7 @@ function DashboardPageContent() {
                     );
                     setShowReportModal(false);
                   }}
-                  className="rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 >
                   Create Report
                 </button>

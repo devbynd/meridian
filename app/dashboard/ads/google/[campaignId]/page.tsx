@@ -7,6 +7,7 @@ import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Menu } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -62,7 +63,12 @@ const COLUMNS: { id: Column; label: string }[] = [
   { id: "cpc", label: "CPC" },
   { id: "costPerConversion", label: "Cost / Conversion" },
 ];
-const DEFAULT_COLUMNS: Column[] = ["spend", "impressions", "clicks", "conversions"];
+const DEFAULT_COLUMNS: Column[] = [
+  "spend",
+  "impressions",
+  "clicks",
+  "conversions",
+];
 
 function dateLocal(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -87,11 +93,16 @@ function chartDate(date: string) {
 }
 function label(value?: string | null) {
   return value
-    ? value.toLowerCase().split("_").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ")
+    ? value
+        .toLowerCase()
+        .split("_")
+        .map((word) => word[0].toUpperCase() + word.slice(1))
+        .join(" ")
     : "—";
 }
 function statusStyle(value?: string | null) {
-  if (value === "ENABLED") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (value === "ENABLED")
+    return "border-emerald-200 bg-emerald-50 text-emerald-700";
   if (value === "PAUSED") return "border-amber-200 bg-amber-50 text-amber-700";
   return "border-slate-200 bg-slate-100 text-slate-600";
 }
@@ -104,6 +115,7 @@ function PageContent() {
   const clientId = query.get("clientId") || "";
   const defaults = useMemo(initialDates, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [summary, setSummary] = useState<Values>(EMPTY);
   const [daily, setDaily] = useState<Daily[]>([]);
@@ -116,7 +128,8 @@ function PageContent() {
   const [datePreset, setDatePreset] = useState<DatePreset>("custom");
   const [view, setView] = useState<"chart" | "table">("chart");
   const [metric, setMetric] = useState<Column>("spend");
-  const [adGroupColumns, setAdGroupColumns] = useState<Column[]>(DEFAULT_COLUMNS);
+  const [adGroupColumns, setAdGroupColumns] =
+    useState<Column[]>(DEFAULT_COLUMNS);
   const [showAdGroupColumns, setShowAdGroupColumns] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -130,20 +143,29 @@ function PageContent() {
     setLoading(true);
     setError("");
     try {
-      const params = new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd });
+      const params = new URLSearchParams({
+        clientId,
+        start: appliedStart,
+        end: appliedEnd,
+      });
       const response = await fetch(
         `/api/google-ads/campaigns/${encodeURIComponent(route.campaignId)}?${params}`,
         { cache: "no-store" },
       );
       const data = await response.json();
-      if (!response.ok || data.error) throw new Error(data.error || "Unable to load campaign.");
+      if (!response.ok || data.error)
+        throw new Error(data.error || "Unable to load campaign.");
       setCampaign(data.campaign);
       setSummary(data.summary || EMPTY);
       setDaily(data.metrics || []);
       setAdGroups(data.adGroupBreakdown || []);
       setCurrency(data.currency || "USD");
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to load campaign.");
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to load campaign.",
+      );
     } finally {
       setLoading(false);
     }
@@ -152,11 +174,20 @@ function PageContent() {
   useEffect(() => void load(), [load]);
 
   const money = (value: number) =>
-    new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(value || 0);
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(value || 0);
   const value = (column: Column, amount: number) => {
-    if (["spend", "conversionValue", "cpc", "costPerConversion"].includes(column)) return money(amount);
+    if (
+      ["spend", "conversionValue", "cpc", "costPerConversion"].includes(column)
+    )
+      return money(amount);
     if (column === "ctr") return `${Number(amount || 0).toFixed(2)}%`;
-    return Number(amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    return Number(amount || 0).toLocaleString("en-US", {
+      maximumFractionDigits: 2,
+    });
   };
   const applyPreset = (preset: Exclude<DatePreset, "custom">) => {
     const nextEnd = new Date();
@@ -242,7 +273,7 @@ function PageContent() {
           role="dialog"
           aria-modal="true"
           aria-labelledby={modalTitleId}
-          className="w-full max-w-xl rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-2xl"
+          className="max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-2xl sm:p-5"
         >
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
@@ -330,36 +361,114 @@ function PageContent() {
     extra,
     onRowClick,
   }: any) => (
-    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-black text-[var(--text-main)]">{title}</h2>
+    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-sm font-black text-[var(--text-main)]">
+            {title}
+          </h2>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            {rows.length} {title.toLowerCase().replace(" breakdown", "")}{rows.length === 1 ? "" : "s"} in this campaign
+            {rows.length} {title.toLowerCase().replace(" breakdown", "")}
+            {rows.length === 1 ? "" : "s"} in this campaign
           </p>
         </div>
         <div>
-          <button onClick={() => setMenuOpen(!menuOpen)} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]">
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] sm:w-auto"
+          >
             Columns
-            <span className="rounded-full bg-[var(--card-bg)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">{selected.length}</span>
+            <span className="rounded-full bg-[var(--card-bg)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+              {selected.length}
+            </span>
           </button>
-          {menuOpen && <ColumnMenu title={title} selected={selected} setSelected={setSelected} close={() => setMenuOpen(false)} />}
+          {menuOpen && (
+            <ColumnMenu
+              title={title}
+              selected={selected}
+              setSelected={setSelected}
+              close={() => setMenuOpen(false)}
+            />
+          )}
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead><tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
-            <th className="py-2 pr-4 font-semibold">Name</th><th className="px-3 py-2 font-semibold">Status</th>{extra && <th className="px-3 py-2 font-semibold">{extra.label}</th>}
-            {selected.map((column: Column) => <th key={column} className="whitespace-nowrap px-3 py-2 text-right font-semibold">{COLUMNS.find((item) => item.id === column)?.label}</th>)}
-          </tr></thead>
+          <thead>
+            <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+              <th className="py-2 pr-4 font-semibold">Name</th>
+              <th className="px-3 py-2 font-semibold">Status</th>
+              {extra && (
+                <th className="px-3 py-2 font-semibold">{extra.label}</th>
+              )}
+              {selected.map((column: Column) => (
+                <th
+                  key={column}
+                  className="whitespace-nowrap px-3 py-2 text-right font-semibold"
+                >
+                  {COLUMNS.find((item) => item.id === column)?.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
-            {rows.map((row: any) => <tr key={row[idKey]} onClick={() => onRowClick?.(row)} onKeyDown={(event) => { if (onRowClick && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onRowClick(row); } }} tabIndex={onRowClick ? 0 : undefined} role={onRowClick ? "link" : undefined} className={`border-b border-[var(--border-soft)] last:border-0 ${onRowClick ? "cursor-pointer transition hover:bg-[var(--app-bg)] focus:bg-[var(--app-bg)] focus:outline-none" : ""}`}>
-              <td className="max-w-[320px] py-3 pr-4 font-semibold text-[var(--text-main)]"><span className="flex items-center gap-2"><span className="block truncate">{row[nameKey]}</span><span aria-hidden="true" className="text-[var(--primary)]"></span></span><span className="mt-0.5 block truncate text-[10px] font-normal text-[var(--text-muted)]">ID {row[idKey]}</span></td>
-              <td className="px-3 py-3"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle(row.status)}`}>{label(row.status)}</span></td>
-              {extra && <td className="px-3 py-3">{row[extra.key]}</td>}
-              {selected.map((column: Column) => <td key={column} className="px-3 py-3 text-right tabular-nums">{value(column, row[column])}</td>)}
-            </tr>)}
-            {!rows.length && <tr><td colSpan={selected.length + 3} className="py-10 text-center text-[var(--text-muted)]">No data found for this date range.</td></tr>}
+            {rows.map((row: any) => (
+              <tr
+                key={row[idKey]}
+                onClick={() => onRowClick?.(row)}
+                onKeyDown={(event) => {
+                  if (
+                    onRowClick &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
+                    event.preventDefault();
+                    onRowClick(row);
+                  }
+                }}
+                tabIndex={onRowClick ? 0 : undefined}
+                role={onRowClick ? "link" : undefined}
+                className={`border-b border-[var(--border-soft)] last:border-0 ${onRowClick ? "cursor-pointer transition hover:bg-[var(--app-bg)] focus:bg-[var(--app-bg)] focus:outline-none" : ""}`}
+              >
+                <td className="max-w-[320px] py-3 pr-4 font-semibold text-[var(--text-main)]">
+                  <span className="flex items-center gap-2">
+                    <span className="block truncate">{row[nameKey]}</span>
+                    <span
+                      aria-hidden="true"
+                      className="text-[var(--primary)]"
+                    ></span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-[10px] font-normal text-[var(--text-muted)]">
+                    ID {row[idKey]}
+                  </span>
+                </td>
+                <td className="px-3 py-3">
+                  <span
+                    className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle(row.status)}`}
+                  >
+                    {label(row.status)}
+                  </span>
+                </td>
+                {extra && <td className="px-3 py-3">{row[extra.key]}</td>}
+                {selected.map((column: Column) => (
+                  <td
+                    key={column}
+                    className="px-3 py-3 text-right tabular-nums"
+                  >
+                    {value(column, row[column])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {!rows.length && (
+              <tr>
+                <td
+                  colSpan={selected.length + 3}
+                  className="py-10 text-center text-[var(--text-muted)]"
+                >
+                  No data found for this date range.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -369,67 +478,294 @@ function PageContent() {
   if (loading) return <AudienceSkeleton />;
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[var(--app-bg)]">
-      <Sidebar onCollapseChange={setSidebarCollapsed} />
-      <main className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"}`}>
+    <div className="flex min-h-screen min-w-0 overflow-x-hidden bg-[var(--app-bg)]">
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((previous) => !previous)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
+      />
+      <main
+        className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"}`}
+      >
         <div className="min-w-0 p-4 sm:p-6">
           <header className="mb-6">
-            <button onClick={() => router.push(`/dashboard/ads/google?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`)} className="mb-3 text-xs font-semibold text-[var(--primary)] hover:underline">← Back to all campaigns</button>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="mb-3 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open navigation"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <button
+                onClick={() =>
+                  router.push(
+                    `/dashboard/ads/google?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
+                  )
+                }
+                className="text-left text-xs font-semibold text-[var(--primary)] hover:underline"
+              >
+                ← Back to all campaigns
+              </button>
+            </div>
+            <div className="flex flex-col gap-3 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-black text-[var(--text-main)]">{campaign?.campaignName || "Campaign Details"}</h1>
-                  {campaign?.status && <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle(campaign.status)}`}>{label(campaign.status)}</span>}
+                  <h1 className="truncate text-xl font-black text-[var(--text-main)]">
+                    {campaign?.campaignName || "Campaign Details"}
+                  </h1>
+                  {campaign?.status && (
+                    <span
+                      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle(campaign.status)}`}
+                    >
+                      {label(campaign.status)}
+                    </span>
+                  )}
                 </div>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">{label(campaign?.channelType)} · ID {campaign?.campaignId || route.campaignId}</p>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  {label(campaign?.channelType)} · ID{" "}
+                  {campaign?.campaignId || route.campaignId}
+                </p>
               </div>
-              <p className="shrink-0 text-xs text-[var(--text-muted)]">{displayDate(appliedStart)} to {displayDate(appliedEnd)}</p>
+              <p className="shrink-0 text-xs text-[var(--text-muted)]">
+                {displayDate(appliedStart)} to {displayDate(appliedEnd)}
+              </p>
             </div>
           </header>
 
-          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
+          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <p className="text-xs font-semibold text-[var(--text-main)]">Date Range:</p>
-                <div className="flex items-center gap-2">
-                  <input type="date" value={start} max={end} onChange={(event) => { setStart(event.target.value); setDatePreset("custom"); }} className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
-                  <span className="text-xs text-[var(--text-muted)]">to</span>
-                  <input type="date" value={end} min={start} onChange={(event) => { setEnd(event.target.value); setDatePreset("custom"); }} className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                <p className="text-xs font-semibold text-[var(--text-main)]">
+                  Date Range:
+                </p>
+                <div className="grid w-full grid-cols-1 items-center gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
+                  <input
+                    type="date"
+                    value={start}
+                    max={end}
+                    onChange={(event) => {
+                      setStart(event.target.value);
+                      setDatePreset("custom");
+                    }}
+                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto sm:py-1.5"
+                  />
+                  <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
+                    to
+                  </span>
+                  <input
+                    type="date"
+                    value={end}
+                    min={start}
+                    onChange={(event) => {
+                      setEnd(event.target.value);
+                      setDatePreset("custom");
+                    }}
+                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto sm:py-1.5"
+                  />
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 xl:ml-auto">
-                <button onClick={() => applyPreset("last7")} className={presetClass("last7")}>Last 7 days</button>
-                <button onClick={() => applyPreset("last30")} className={presetClass("last30")}>Last 30 days</button>
-                <button onClick={() => applyPreset("thisMonth")} className={presetClass("thisMonth")}>This month</button>
-                <button onClick={applyCustomRange} className="rounded-full bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]">Apply</button>
+                <button
+                  onClick={() => applyPreset("last7")}
+                  className={presetClass("last7")}
+                >
+                  Last 7 days
+                </button>
+                <button
+                  onClick={() => applyPreset("last30")}
+                  className={presetClass("last30")}
+                >
+                  Last 30 days
+                </button>
+                <button
+                  onClick={() => applyPreset("thisMonth")}
+                  className={presetClass("thisMonth")}
+                >
+                  This month
+                </button>
+                <button
+                  onClick={applyCustomRange}
+                  className="rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] sm:py-1.5"
+                >
+                  Apply
+                </button>
               </div>
             </div>
           </section>
 
-          {error && <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div>}
+          {error && (
+            <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
+              {error}
+            </div>
+          )}
           <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              ["Total Spend", money(summary.spend)], ["Impressions", summary.impressions.toLocaleString()],
-              ["Clicks", summary.clicks.toLocaleString()], ["Conversions", summary.conversions.toLocaleString()],
-              ["CTR", `${summary.ctr.toFixed(2)}%`], ["CPC", money(summary.cpc)],
-              ["Conversion Value", money(summary.conversionValue)], ["Cost / Conversion", money(summary.costPerConversion)],
-            ].map(([name, amount]) => <article key={name} className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3.5 shadow-sm sm:p-4"><p className="break-words text-[11px] font-semibold leading-4 text-[var(--text-muted)] sm:text-xs">{name}</p><p className="mt-1.5 break-words text-xl font-black leading-tight text-[var(--text-main)] sm:text-2xl">{amount}</p></article>)}
+              ["Total Spend", money(summary.spend)],
+              ["Impressions", summary.impressions.toLocaleString()],
+              ["Clicks", summary.clicks.toLocaleString()],
+              ["Conversions", summary.conversions.toLocaleString()],
+              ["CTR", `${summary.ctr.toFixed(2)}%`],
+              ["CPC", money(summary.cpc)],
+              ["Conversion Value", money(summary.conversionValue)],
+              ["Cost / Conversion", money(summary.costPerConversion)],
+            ].map(([name, amount]) => (
+              <article
+                key={name}
+                className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3.5 shadow-sm sm:p-4"
+              >
+                <p className="break-words text-[11px] font-semibold leading-4 text-[var(--text-muted)] sm:text-xs">
+                  {name}
+                </p>
+                <p className="mt-1.5 break-words text-xl font-black leading-tight text-[var(--text-main)] sm:text-2xl">
+                  {amount}
+                </p>
+              </article>
+            ))}
           </section>
 
-          <section className="mb-4 min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
+          <section className="mb-4 min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-sm font-black text-[var(--text-main)]">Performance Over Time</h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">CTR {summary.ctr.toFixed(2)}% · CPC {money(summary.cpc)} · Cost / Conversion {money(summary.costPerConversion)}</p>
+                <h2 className="text-sm font-black text-[var(--text-main)]">
+                  Performance Over Time
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  CTR {summary.ctr.toFixed(2)}% · CPC {money(summary.cpc)} ·
+                  Cost / Conversion {money(summary.costPerConversion)}
+                </p>
               </div>
               <div className="inline-flex w-fit rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] p-1">
-                {(["chart", "table"] as const).map((mode) => <button key={mode} onClick={() => setView(mode)} className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${view === mode ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm" : "text-[var(--text-muted)]"}`}>{mode}</button>)}
+                {(["chart", "table"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    onClick={() => setView(mode)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${view === mode ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm" : "text-[var(--text-muted)]"}`}
+                  >
+                    {mode}
+                  </button>
+                ))}
               </div>
             </div>
-            {view === "chart" ? <>
-              <div className="mb-4 flex flex-wrap gap-2">{COLUMNS.map((item) => <button key={item.id} onClick={() => setMetric(item.id)} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${metric === item.id ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"}`}>{item.label}</button>)}</div>
-              {daily.length ? <div className="h-80 w-full"><ResponsiveContainer width="100%" height="100%"><LineChart data={daily} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" /><XAxis dataKey="date" tickFormatter={chartDate} tick={{ fontSize: 11, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} axisLine={false} tickLine={false} /><Tooltip labelFormatter={(date) => displayDate(String(date))} formatter={(amount: number) => [value(metric, amount), COLUMNS.find((item) => item.id === metric)?.label]} contentStyle={{ borderRadius: "10px", borderColor: "var(--border-soft)", fontSize: "12px" }} /><Line type="monotone" dataKey={metric} stroke="var(--primary)" strokeWidth={3} dot={false} activeDot={{ r: 5 }} /></LineChart></ResponsiveContainer></div> : <div className="py-16 text-center text-xs text-[var(--text-muted)]">No daily performance data for this date range.</div>}
-            </> : <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[980px] text-sm"><thead><tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]"><th className="py-2 text-left font-semibold">Date</th>{COLUMNS.map((item) => <th key={item.id} className="whitespace-nowrap px-3 py-2 text-right font-semibold">{item.label}</th>)}</tr></thead><tbody>{daily.length ? daily.map((row) => <tr key={row.date} className="border-b border-[var(--border-soft)] last:border-0"><td className="py-3 text-[var(--text-main)]">{displayDate(row.date)}</td>{COLUMNS.map((item) => <td key={item.id} className="whitespace-nowrap px-3 py-3 text-right text-[var(--text-main)]">{value(item.id, row[item.id])}</td>)}</tr>) : <tr><td colSpan={COLUMNS.length + 1} className="py-12 text-center text-xs text-[var(--text-muted)]">No daily performance data for this date range.</td></tr>}</tbody></table></div>}
+            {view === "chart" ? (
+              <>
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {COLUMNS.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => setMetric(item.id)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${metric === item.id ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"}`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                {daily.length ? (
+                  <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+                    <div className="h-80 min-w-[640px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart
+                          data={daily}
+                          margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="var(--border-soft)"
+                          />
+                          <XAxis
+                            dataKey="date"
+                            tickFormatter={chartDate}
+                            tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            labelFormatter={(date) => displayDate(String(date))}
+                            formatter={(amount: number) => [
+                              value(metric, amount),
+                              COLUMNS.find((item) => item.id === metric)?.label,
+                            ]}
+                            contentStyle={{
+                              borderRadius: "10px",
+                              borderColor: "var(--border-soft)",
+                              fontSize: "12px",
+                            }}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey={metric}
+                            stroke="var(--primary)"
+                            strokeWidth={3}
+                            dot={false}
+                            activeDot={{ r: 5 }}
+                          />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-16 text-center text-xs text-[var(--text-muted)]">
+                    No daily performance data for this date range.
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+                <table className="w-full min-w-[980px] text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+                      <th className="py-2 text-left font-semibold">Date</th>
+                      {COLUMNS.map((item) => (
+                        <th
+                          key={item.id}
+                          className="whitespace-nowrap px-3 py-2 text-right font-semibold"
+                        >
+                          {item.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {daily.length ? (
+                      daily.map((row) => (
+                        <tr
+                          key={row.date}
+                          className="border-b border-[var(--border-soft)] last:border-0"
+                        >
+                          <td className="py-3 text-[var(--text-main)]">
+                            {displayDate(row.date)}
+                          </td>
+                          {COLUMNS.map((item) => (
+                            <td
+                              key={item.id}
+                              className="whitespace-nowrap px-3 py-3 text-right text-[var(--text-main)]"
+                            >
+                              {value(item.id, row[item.id])}
+                            </td>
+                          ))}
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan={COLUMNS.length + 1}
+                          className="py-12 text-center text-xs text-[var(--text-muted)]"
+                        >
+                          No daily performance data for this date range.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
           <Breakdown
             title="Ad Groups"
@@ -453,5 +789,9 @@ function PageContent() {
 }
 
 export default function GoogleAdsCampaignPage() {
-  return <Suspense fallback={<AudienceSkeleton />}><PageContent /></Suspense>;
+  return (
+    <Suspense fallback={<AudienceSkeleton />}>
+      <PageContent />
+    </Suspense>
+  );
 }

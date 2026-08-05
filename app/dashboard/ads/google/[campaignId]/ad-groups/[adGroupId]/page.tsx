@@ -7,6 +7,7 @@ import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Menu } from "lucide-react";
 
 type Values = {
   spend: number;
@@ -87,8 +88,7 @@ function label(value?: string | null) {
 function statusStyle(value?: string | null) {
   if (value === "ENABLED")
     return "border-emerald-200 bg-emerald-50 text-emerald-700";
-  if (value === "PAUSED")
-    return "border-amber-200 bg-amber-50 text-amber-700";
+  if (value === "PAUSED") return "border-amber-200 bg-amber-50 text-amber-700";
   return "border-slate-200 bg-slate-100 text-slate-600";
 }
 
@@ -100,6 +100,7 @@ function PageContent() {
   const clientId = query.get("clientId") || "";
   const defaults = useMemo(initialDates, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaignName, setCampaignName] = useState("");
   const [adGroupName, setAdGroupName] = useState("");
   const [adGroupStatus, setAdGroupStatus] = useState<string | null>(null);
@@ -254,7 +255,7 @@ function PageContent() {
         <div
           role="dialog"
           aria-modal="true"
-          className="w-full max-w-xl rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-2xl"
+          className="max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-2xl sm:p-5"
         >
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
@@ -301,10 +302,10 @@ function PageContent() {
             >
               Reset to default
             </button>
-            <div className="flex gap-2">
+            <div className="flex w-full gap-2 sm:w-auto">
               <button
                 onClick={() => setColumnMenu(null)}
-                className="rounded-lg border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
+                className="flex-1 rounded-lg border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:flex-none"
               >
                 Cancel
               </button>
@@ -314,7 +315,7 @@ function PageContent() {
                   setSelected(draftColumns);
                   setColumnMenu(null);
                 }}
-                className="rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                className="flex-1 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 sm:flex-none"
               >
                 Apply Columns
               </button>
@@ -336,17 +337,19 @@ function PageContent() {
     selected: Column[];
     setSelected: (columns: Column[]) => void;
   }) => (
-    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-black text-[var(--text-main)]">{title}</h2>
+    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-sm font-black text-[var(--text-main)]">
+            {title}
+          </h2>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             {rows.length} {title.toLowerCase()} in this ad group
           </p>
         </div>
         <button
           onClick={() => setColumnMenu(title)}
-          className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] sm:w-auto"
         >
           Columns
           <span className="rounded-full bg-[var(--card-bg)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
@@ -361,7 +364,7 @@ function PageContent() {
           />
         )}
       </div>
-      <div className="overflow-x-auto">
+      <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
@@ -438,26 +441,41 @@ function PageContent() {
   if (loading) return <AudienceSkeleton />;
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[var(--app-bg)]">
-      <Sidebar onCollapseChange={setSidebarCollapsed} />
+    <div className="flex min-h-screen min-w-0 overflow-x-hidden bg-[var(--app-bg)]">
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((previous) => !previous)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
+      />
       <main
         className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="min-w-0 p-4 sm:p-6">
           <header className="mb-6">
-            <button
-              onClick={() =>
-                router.push(
-                  `/dashboard/ads/google/${encodeURIComponent(route.campaignId)}?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
-                )
-              }
-              className="mb-3 text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              ← Back to {campaignName || "campaign"}
-            </button>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="mb-3 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open navigation"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <button
+                onClick={() =>
+                  router.push(
+                    `/dashboard/ads/google/${encodeURIComponent(route.campaignId)}?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
+                  )
+                }
+                className="text-left text-xs font-semibold text-[var(--primary)] hover:underline"
+              >
+                ← Back to {campaignName || "campaign"}
+              </button>
+            </div>
+            <div className="flex flex-col gap-3 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate text-xl font-black text-[var(--text-main)]">
@@ -481,13 +499,13 @@ function PageContent() {
             </div>
           </header>
 
-          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
+          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <p className="text-xs font-semibold text-[var(--text-main)]">
                   Date Range:
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="grid w-full grid-cols-1 items-center gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
                   <input
                     type="date"
                     value={start}
@@ -496,9 +514,11 @@ function PageContent() {
                       setStart(event.target.value);
                       setDatePreset("custom");
                     }}
-                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)]"
+                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto sm:py-1.5"
                   />
-                  <span className="text-xs text-[var(--text-muted)]">to</span>
+                  <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
+                    to
+                  </span>
                   <input
                     type="date"
                     value={end}
@@ -507,7 +527,7 @@ function PageContent() {
                       setEnd(event.target.value);
                       setDatePreset("custom");
                     }}
-                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)]"
+                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto sm:py-1.5"
                   />
                 </div>
               </div>
@@ -532,7 +552,7 @@ function PageContent() {
                 </button>
                 <button
                   onClick={applyCustomRange}
-                  className="rounded-full bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white"
+                  className="rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white sm:py-1.5"
                 >
                   Apply
                 </button>

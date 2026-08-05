@@ -4,6 +4,7 @@ import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { Menu } from "lucide-react";
 import {
   LineChart,
   Line,
@@ -82,6 +83,7 @@ function TrafficPageContent() {
   const clientId = searchParams.get("clientId");
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [summary, setSummary] = useState<TrafficSummary>(EMPTY_SUMMARY);
   const [dailyTrendData, setDailyTrendData] = useState<TrafficTrendRow[]>([]);
   const [topSources, setTopSources] = useState<TrafficSourceRow[]>([]);
@@ -179,11 +181,24 @@ function TrafficPageContent() {
   const [dateError, setDateError] = useState("");
 
   const presetButtonClass = (preset: typeof datePreset) =>
-    `px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+    `w-full rounded-full px-3 py-2 text-xs font-semibold transition sm:w-auto ${
       datePreset === preset
         ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
         : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
     }`;
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 1201px)");
+    const closeDrawerOnDesktop = () => {
+      if (desktopQuery.matches) setMobileSidebarOpen(false);
+    };
+
+    closeDrawerOnDesktop();
+    desktopQuery.addEventListener("change", closeDrawerOnDesktop);
+
+    return () =>
+      desktopQuery.removeEventListener("change", closeDrawerOnDesktop);
+  }, []);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -399,36 +414,49 @@ function TrafficPageContent() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--app-bg)]">
+    <div className="flex min-h-screen min-w-0 bg-[var(--app-bg)]">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
       />
 
       <main
         className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="p-4 sm:p-6">
-          <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <h1 className="text-lg font-black text-[var(--text-main)]">
-                Dashboard /{" "}
-                <span className="text-[var(--text-muted)] font-normal">
-                  Traffic Acquisition
-                </span>
-              </h1>
+          <div className="mb-6 flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open navigation"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
 
-              <p className="text-xs text-[var(--text-muted)] mt-0.5 max-w-3xl">
-                Analyze where website traffic comes from using Google Analytics
-                4, including search, social, direct, referral, paid, and AI
-                sources.
-              </p>
+              <div className="min-w-0">
+                <h1 className="break-words text-base font-black text-[var(--text-main)] sm:text-lg">
+                  Dashboard /{" "}
+                  <span className="text-[var(--text-muted)] font-normal">
+                    Traffic Acquisition
+                  </span>
+                </h1>
+
+                <p className="mt-0.5 max-w-3xl text-xs text-[var(--text-muted)]">
+                  Analyze where website traffic comes from using Google
+                  Analytics 4, including search, social, direct, referral, paid,
+                  and AI sources.
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-col items-start lg:items-end gap-2">
-              <p className="text-xs text-[var(--text-muted)]">
+            <div className="flex w-full flex-col items-start gap-2 min-[1201px]:w-auto min-[1201px]:items-end">
+              <p className="break-words text-xs text-[var(--text-muted)]">
                 Last Analytics Sync:{" "}
                 <span className="font-semibold text-[var(--text-main)]">
                   {lastUpdated
@@ -437,19 +465,19 @@ function TrafficPageContent() {
                 </span>
               </p>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="grid w-full grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:flex sm:w-auto sm:flex-wrap">
                 <button
                   type="button"
                   onClick={() => setShowExportModal(true)}
                   disabled={!clientId || loading}
-                  className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:opacity-50"
+                  className="w-full rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:opacity-50 sm:w-auto"
                 >
                   Export Report
                 </button>
                 <button
                   onClick={refreshAnalytics}
                   disabled={syncing || !clientId}
-                  className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+                  className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto"
                 >
                   {syncing ? "Refreshing..." : "Refresh Data"}
                 </button>
@@ -457,7 +485,7 @@ function TrafficPageContent() {
             </div>
           </div>
 
-          <p className="text-sm text-[var(--text-muted)] mb-4">
+          <p className="mb-4 break-words text-sm text-[var(--text-muted)]">
             Showing traffic acquisition data from{" "}
             <span className="font-semibold text-[var(--text-main)]">
               {formatDisplayDate(appliedStartDate)}
@@ -478,14 +506,14 @@ function TrafficPageContent() {
             </div>
           )}
           {/* Date Range Card */}
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-4 mb-4">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
+            <div className="flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-center">
+              <div className="flex w-full flex-col gap-2 min-[1201px]:w-auto min-[1201px]:flex-row min-[1201px]:items-center">
                 <p className="text-xs font-semibold text-[var(--text-main)]">
                   Date Range:
                 </p>
 
-                <div className="flex items-center gap-2">
+                <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center min-[1201px]:w-auto">
                   <input
                     type="date"
                     value={startDate}
@@ -493,10 +521,12 @@ function TrafficPageContent() {
                       setStartDate(e.target.value);
                       setDatePreset("custom");
                     }}
-                    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    className="min-w-0 w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                   />
 
-                  <span className="text-xs text-[var(--text-muted)]">to</span>
+                  <span className="text-center text-xs text-[var(--text-muted)]">
+                    to
+                  </span>
 
                   <input
                     type="date"
@@ -505,12 +535,12 @@ function TrafficPageContent() {
                       setEndDate(e.target.value);
                       setDatePreset("custom");
                     }}
-                    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    className="min-w-0 w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 lg:ml-auto">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap min-[1201px]:ml-auto min-[1201px]:w-auto">
                 <button
                   onClick={() => {
                     const { start: startValue, end: endValue } =
@@ -582,7 +612,7 @@ function TrafficPageContent() {
                     setDatePreset("custom");
                     setDateError("");
                   }}
-                  className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
+                  className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] sm:w-auto"
                 >
                   Apply
                 </button>
@@ -591,8 +621,8 @@ function TrafficPageContent() {
           </div>
 
           {/* Traffic Filters Card */}
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-4 mb-6">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="mb-6 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[1000px]:grid-cols-3">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-main)] mb-1">
                   Traffic Type
@@ -612,7 +642,7 @@ function TrafficPageContent() {
                         | "paid",
                     )
                   }
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                 >
                   <option value="all">All Traffic</option>
                   <option value="ai">AI Traffic</option>
@@ -632,7 +662,7 @@ function TrafficPageContent() {
                 <select
                   value={selectedSource}
                   onChange={(e) => setSelectedSource(e.target.value)}
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                 >
                   <option value="all">All Sources</option>
 
@@ -652,7 +682,7 @@ function TrafficPageContent() {
                 <select
                   value={selectedMedium}
                   onChange={(e) => setSelectedMedium(e.target.value)}
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                 >
                   <option value="all">All Mediums</option>
 
@@ -666,7 +696,7 @@ function TrafficPageContent() {
             </div>
           </div>
           {!clientId ? (
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+            <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-6 text-center shadow-sm sm:p-8">
               <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
                 No client selected
               </h2>
@@ -676,14 +706,14 @@ function TrafficPageContent() {
               </p>
             </div>
           ) : loading ? (
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
+            <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-6 text-center shadow-sm sm:p-8">
               <p className="text-sm text-[var(--text-muted)]">
                 Loading Traffic Acquisition...
               </p>
             </div>
           ) : (
             <div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+              <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
                     Sessions
@@ -758,7 +788,7 @@ function TrafficPageContent() {
                 </div>
               </div>
 
-              <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+              <div className="mb-6 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
                 <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
@@ -783,7 +813,7 @@ function TrafficPageContent() {
                           | "avgEngagementTime",
                       )
                     }
-                    className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto"
                   >
                     <option value="sessions">Sessions</option>
                     <option value="users">Users</option>
@@ -797,59 +827,66 @@ function TrafficPageContent() {
                 </div>
 
                 {normalizedDailyTrendData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={260}>
-                    <LineChart data={normalizedDailyTrendData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 10 }}
-                        tickFormatter={formatChartDate}
-                      />
-                      <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip
-                        labelFormatter={(label) =>
-                          formatDisplayDate(String(label))
-                        }
-                        formatter={(value) => {
-                          const numericValue = Number(value || 0);
+                  <div className="overflow-x-auto overscroll-x-contain pb-2">
+                    <div className="h-[260px] min-w-[600px] sm:min-w-0">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={normalizedDailyTrendData}>
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="#f0f0f0"
+                          />
+                          <XAxis
+                            dataKey="date"
+                            tick={{ fontSize: 10 }}
+                            tickFormatter={formatChartDate}
+                          />
+                          <YAxis tick={{ fontSize: 10 }} width={42} />
+                          <Tooltip
+                            labelFormatter={(label) =>
+                              formatDisplayDate(String(label))
+                            }
+                            formatter={(value) => {
+                              const numericValue = Number(value || 0);
 
-                          if (trendMetric === "engagementRate") {
-                            return [
-                              `${numericValue.toFixed(1)}%`,
-                              "Engagement Rate",
-                            ];
-                          }
+                              if (trendMetric === "engagementRate") {
+                                return [
+                                  `${numericValue.toFixed(1)}%`,
+                                  "Engagement Rate",
+                                ];
+                              }
 
-                          if (trendMetric === "avgEngagementTime") {
-                            return [
-                              formatDuration(numericValue),
-                              "Avg Engagement Time",
-                            ];
-                          }
+                              if (trendMetric === "avgEngagementTime") {
+                                return [
+                                  formatDuration(numericValue),
+                                  "Avg Engagement Time",
+                                ];
+                              }
 
-                          const labels = {
-                            sessions: "Sessions",
-                            users: "Users",
-                            keyEvents: "Key Events",
-                            engagedSessions: "Engaged Sessions",
-                          };
+                              const labels = {
+                                sessions: "Sessions",
+                                users: "Users",
+                                keyEvents: "Key Events",
+                                engagedSessions: "Engaged Sessions",
+                              };
 
-                          return [
-                            numericValue.toLocaleString(),
-                            labels[trendMetric as keyof typeof labels],
-                          ];
-                        }}
-                      />
-                      <Line
-                        type="linear"
-                        dataKey={trendMetric}
-                        stroke="var(--primary)"
-                        strokeWidth={2.5}
-                        dot={false}
-                        activeDot={{ r: 4 }}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
+                              return [
+                                numericValue.toLocaleString(),
+                                labels[trendMetric as keyof typeof labels],
+                              ];
+                            }}
+                          />
+                          <Line
+                            type="linear"
+                            dataKey={trendMetric}
+                            stroke="var(--primary)"
+                            strokeWidth={2.5}
+                            dot={false}
+                            activeDot={{ r: 4 }}
+                          />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
                 ) : (
                   <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                     <p className="text-xs text-[var(--text-muted)]">
@@ -860,7 +897,7 @@ function TrafficPageContent() {
               </div>
 
               <div className="space-y-4 mb-6">
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
                   <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
                     Top Sources
                   </h3>
@@ -869,8 +906,8 @@ function TrafficPageContent() {
                     Traffic sources ranked by sessions
                   </p>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-sm">
+                  <div className="overflow-x-auto overscroll-x-contain">
+                    <table className="w-full min-w-[940px] whitespace-nowrap text-sm">
                       {" "}
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
@@ -963,7 +1000,7 @@ function TrafficPageContent() {
                   </div>
                 </div>
 
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
+                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
                   <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
                     Top Landing Pages
                   </h3>
@@ -972,8 +1009,8 @@ function TrafficPageContent() {
                     Pages receiving the most sessions
                   </p>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-sm">
+                  <div className="overflow-x-auto overscroll-x-contain">
+                    <table className="w-full min-w-[820px] whitespace-nowrap text-sm">
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
                           <th className="text-left py-2 font-semibold">
@@ -1061,7 +1098,7 @@ function TrafficPageContent() {
 
       {showExportModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.currentTarget === event.target) setShowExportModal(false);
@@ -1071,10 +1108,10 @@ function TrafficPageContent() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="traffic-export-title"
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-xl"
+            className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-xl sm:max-h-[90vh] sm:rounded-2xl"
           >
-            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-6 py-5">
-              <div>
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-4 py-4 sm:px-6 sm:py-5">
+              <div className="min-w-0">
                 <h2
                   id="traffic-export-title"
                   className="text-lg font-black text-[var(--text-main)]"
@@ -1089,17 +1126,17 @@ function TrafficPageContent() {
                 type="button"
                 onClick={() => setShowExportModal(false)}
                 aria-label="Close export options"
-                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                className="shrink-0 rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
               >
                 ×
               </button>
             </div>
 
-            <div className="space-y-5 px-6 py-5">
+            <div className="space-y-5 px-4 py-5 sm:px-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-[var(--text-muted)]">
-                  {selectedReportItems.length} of {ALL_TRAFFIC_REPORT_ITEMS.length}{" "}
-                  items selected
+                  {selectedReportItems.length} of{" "}
+                  {ALL_TRAFFIC_REPORT_ITEMS.length} items selected
                 </p>
                 <div className="flex gap-2">
                   <button
@@ -1123,7 +1160,7 @@ function TrafficPageContent() {
 
               {TRAFFIC_REPORT_GROUPS.map((group) => (
                 <section key={group.title}>
-                  <div className="mb-2 flex items-center justify-between gap-3">
+                  <div className="mb-2 flex flex-col items-start justify-between gap-1 min-[420px]:flex-row min-[420px]:items-center">
                     <h3 className="text-sm font-black text-[var(--text-main)]">
                       {group.title}
                     </h3>
@@ -1170,11 +1207,11 @@ function TrafficPageContent() {
               ))}
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-4">
+            <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-soft)] px-4 py-4 sm:flex sm:justify-end sm:px-6">
               <button
                 type="button"
                 onClick={() => setShowExportModal(false)}
-                className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
+                className="w-full rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:w-auto"
               >
                 Cancel
               </button>
@@ -1182,7 +1219,7 @@ function TrafficPageContent() {
                 type="button"
                 onClick={openReportPreview}
                 disabled={selectedReportItems.length === 0}
-                className="rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+                className="w-full rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto"
               >
                 Preview Report
               </button>

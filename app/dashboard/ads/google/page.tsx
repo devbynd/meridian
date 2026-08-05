@@ -6,14 +6,9 @@ import Sidebar from "@/components/sidebar";
 import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
+import { Menu } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 type CampaignRow = {
   campaignId: string;
@@ -110,6 +105,7 @@ function GoogleAdsPageContent() {
   const initialRange = useMemo(() => defaultDateRange(), []);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const [currency, setCurrency] = useState("USD");
@@ -280,36 +276,47 @@ function GoogleAdsPageContent() {
   if (status === "loading") return <AudienceSkeleton />;
 
   return (
-    <div className="flex min-h-screen bg-[var(--app-bg)]">
+    <div className="flex min-h-screen min-w-0 bg-[var(--app-bg)]">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((previous) => !previous)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
       />
 
       <main
-        className={`ml-0 min-w-0 w-full transition-all duration-300 ${
-          sidebarCollapsed
-            ? "lg:ml-20 lg:w-[calc(100%-5rem)]"
-            : "lg:ml-56 lg:w-[calc(100%-14rem)]"
+        className={`ml-0 min-w-0 flex-1 transition-all duration-300 ${
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="p-4 sm:p-6">
-          <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <h1 className="text-lg font-black text-[var(--text-main)]">
-                Dashboard / Ads /{" "}
-                <span className="font-normal text-[var(--text-muted)]">
-                  Google Ads
-                </span>
-              </h1>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Review Google campaign spend, traffic, and conversions for the
-                selected client.
-              </p>
+          <header className="mb-6 flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open navigation"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <div className="min-w-0">
+                <h1 className="text-lg font-black text-[var(--text-main)]">
+                  Dashboard / Ads /{" "}
+                  <span className="font-normal text-[var(--text-muted)]">
+                    Google Ads
+                  </span>
+                </h1>
+                <p className="mt-0.5 max-w-3xl text-xs text-[var(--text-muted)]">
+                  Review Google campaign spend, traffic, and conversions for the
+                  selected client.
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-col items-start gap-2 lg:items-end">
-              <p className="text-xs text-[var(--text-muted)]">
+            <div className="flex w-full flex-col items-start gap-2 min-[1201px]:w-auto min-[1201px]:items-end">
+              <p className="break-words text-xs text-[var(--text-muted)]">
                 Last Google Ads Sync:{" "}
                 <span className="font-semibold text-[var(--text-main)]">
                   {formatDateTime(lastUpdated)}
@@ -319,7 +326,7 @@ function GoogleAdsPageContent() {
                 type="button"
                 onClick={handleSync}
                 disabled={syncing || !clientId || !connected}
-                className="rounded-full bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+                className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto sm:py-1.5"
               >
                 {syncing ? "Syncing..." : "Sync Now"}
               </button>
@@ -369,7 +376,7 @@ function GoogleAdsPageContent() {
             </div>
           ) : (
             <>
-              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
+              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
                 <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                   <div>
                     <p className="text-xs font-semibold text-[var(--text-main)]">
@@ -381,13 +388,13 @@ function GoogleAdsPageContent() {
                   </div>
 
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                    <div className="flex gap-1 rounded-lg bg-[var(--app-bg)] p-1">
+                    <div className="flex w-full gap-1 rounded-lg bg-[var(--app-bg)] p-1 sm:w-auto">
                       {[7, 30, 90].map((days) => (
                         <button
                           key={days}
                           type="button"
                           onClick={() => applyPreset(days)}
-                          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${
                             datePreset === String(days)
                               ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm"
                               : "text-[var(--text-muted)]"
@@ -398,7 +405,7 @@ function GoogleAdsPageContent() {
                       ))}
                     </div>
 
-                    <div className="flex flex-wrap items-end gap-2">
+                    <div className="grid w-full grid-cols-1 items-end gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
                       <label className="text-[10px] font-semibold text-[var(--text-muted)]">
                         Start
                         <input
@@ -408,7 +415,7 @@ function GoogleAdsPageContent() {
                             setStartDate(event.target.value);
                             setDatePreset("custom");
                           }}
-                          className="mt-1 block rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)]"
+                          className="mt-1 block w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto"
                         />
                       </label>
                       <label className="text-[10px] font-semibold text-[var(--text-muted)]">
@@ -420,13 +427,13 @@ function GoogleAdsPageContent() {
                             setEndDate(event.target.value);
                             setDatePreset("custom");
                           }}
-                          className="mt-1 block rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)]"
+                          className="mt-1 block w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto"
                         />
                       </label>
                       <button
                         type="button"
                         onClick={applyCustomRange}
-                        className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                        className="w-full rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--app-bg)] sm:w-auto"
                       >
                         Apply
                       </button>
@@ -441,7 +448,7 @@ function GoogleAdsPageContent() {
                 </div>
               )}
 
-              <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6">
+              <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 {[
                   ["Campaigns", campaigns.length.toLocaleString()],
                   ["Active", activeCampaigns.toLocaleString()],
@@ -452,19 +459,19 @@ function GoogleAdsPageContent() {
                 ].map(([label, value]) => (
                   <div
                     key={label}
-                    className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm"
+                    className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm"
                   >
                     <p className="text-[10px] font-semibold text-[var(--text-muted)]">
                       {label}
                     </p>
-                    <p className="mt-1 truncate text-lg font-black text-[var(--text-main)]">
+                    <p className="mt-1 break-words text-lg font-black leading-tight text-[var(--text-main)]">
                       {value}
                     </p>
                   </div>
                 ))}
               </section>
 
-              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
+              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <label
                     htmlFor="google-campaign-search"
@@ -483,9 +490,9 @@ function GoogleAdsPageContent() {
                 </div>
               </section>
 
-              <section className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
-                <div className="mb-4 flex items-end justify-between gap-4">
-                  <div>
+              <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+                  <div className="min-w-0">
                     <h2 className="text-sm font-black text-[var(--text-main)]">
                       All Google Campaigns
                     </h2>
@@ -493,7 +500,7 @@ function GoogleAdsPageContent() {
                       Performance from {appliedStart} to {appliedEnd}.
                     </p>
                   </div>
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">
+                  <p className="text-xs font-semibold text-[var(--text-muted)] sm:shrink-0">
                     {filteredCampaigns.length} campaign
                     {filteredCampaigns.length === 1 ? "" : "s"}
                   </p>
@@ -502,7 +509,7 @@ function GoogleAdsPageContent() {
                 {loading ? (
                   <AudienceSkeleton />
                 ) : (
-                  <div className="max-w-full overflow-x-auto">
+                  <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
                     <table className="w-full min-w-[1120px] table-fixed text-sm">
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
