@@ -11,10 +11,8 @@ async function authorize(clientId: string) {
 
 export async function GET(request: Request) {
   const clientId = new URL(request.url).searchParams.get("clientId") || "";
-  if (!clientId)
-    return Response.json({ error: "clientId is required" }, { status: 400 });
-  if (!(await authorize(clientId)))
-    return Response.json({ error: "Forbidden" }, { status: 403 });
+  if (!clientId) return Response.json({ error: "clientId is required" }, { status: 400 });
+  if (!(await authorize(clientId))) return Response.json({ error: "Forbidden" }, { status: 403 });
 
   const account = await prisma.tikTokAdsAccount.findFirst({
     where: { clientId, status: "active" },
@@ -23,6 +21,7 @@ export async function GET(request: Request) {
       id: true,
       advertiserId: true,
       advertiserName: true,
+      connectionMode: true,
       currencyCode: true,
       timeZone: true,
       status: true,
@@ -32,51 +31,25 @@ export async function GET(request: Request) {
       updatedAt: true,
     },
   });
-  return Response.json({
-    connected: Boolean(account),
-    account: account
-      ? {
-          ...account,
-          hasAccessToken: true,
-        }
-      : null,
-  });
+  return Response.json({ connected: Boolean(account), account });
 }
 
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
-    const clientId =
-      typeof body.clientId === "string" ? body.clientId.trim() : "";
+    const clientId = typeof body.clientId === "string" ? body.clientId.trim() : "";
     const advertiserId =
-      typeof body.advertiserId === "string"
-        ? body.advertiserId.replace(/\D/g, "")
-        : "";
+      typeof body.advertiserId === "string" ? body.advertiserId.replace(/\D/g, "") : "";
     const accessToken =
       typeof body.accessToken === "string" ? body.accessToken.trim() : "";
 
-    if (!clientId || !advertiserId) {
+    if (!clientId || !advertiserId || !accessToken) {
       return Response.json(
-        { error: "clientId and advertiserId are required" },
+        { error: "clientId, advertiserId, and accessToken are required" },
         { status: 400 },
       );
     }
-    if (!(await authorize(clientId)))
-      return Response.json({ error: "Forbidden" }, { status: 403 });
-
-    const existing = await prisma.tikTokAdsAccount.findUnique({
-      where: { clientId_advertiserId: { clientId, advertiserId } },
-      select: { id: true },
-    });
-
-    if (!existing && !accessToken) {
-      return Response.json(
-        {
-          error: "An access token is required for a new TikTok Ads connection",
-        },
-        { status: 400 },
-      );
-    }
+    if (!(await authorize(clientId))) return Response.json({ error: "Forbidden" }, { status: 403 });
 
     const account = await prisma.$transaction(async (tx) => {
       await tx.tikTokAdsAccount.updateMany({
@@ -86,10 +59,9 @@ export async function POST(request: Request) {
       return tx.tikTokAdsAccount.upsert({
         where: { clientId_advertiserId: { clientId, advertiserId } },
         update: {
-          ...(accessToken
-            ? { encryptedToken: encryptTikTokToken(accessToken) }
-            : {}),
+          encryptedToken: encryptTikTokToken(accessToken),
           advertiserName: body.advertiserName?.trim() || null,
+          connectionMode: "api",
           status: "active",
         },
         create: {
@@ -97,25 +69,20 @@ export async function POST(request: Request) {
           advertiserId,
           advertiserName: body.advertiserName?.trim() || null,
           encryptedToken: encryptTikTokToken(accessToken),
+          connectionMode: "api",
         },
         select: {
           id: true,
           advertiserId: true,
           advertiserName: true,
           status: true,
-          createdAt: true,
         },
       });
     });
     return Response.json({ account, message: "TikTok Ads account connected." });
   } catch (error) {
     return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to save TikTok Ads account",
-      },
+      { error: error instanceof Error ? error.message : "Failed to save TikTok Ads account" },
       { status: 500 },
     );
   }
@@ -123,10 +90,8 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const clientId = new URL(request.url).searchParams.get("clientId") || "";
-  if (!clientId)
-    return Response.json({ error: "clientId is required" }, { status: 400 });
-  if (!(await authorize(clientId)))
-    return Response.json({ error: "Forbidden" }, { status: 403 });
+  if (!clientId) return Response.json({ error: "clientId is required" }, { status: 400 });
+  if (!(await authorize(clientId))) return Response.json({ error: "Forbidden" }, { status: 403 });
   await prisma.tikTokAdsAccount.deleteMany({ where: { clientId } });
   return Response.json({ success: true });
 }

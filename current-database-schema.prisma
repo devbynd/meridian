@@ -1,0 +1,474 @@
+﻿generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String                @id @default(cuid())
+  name                 String
+  email                String                @unique
+  password             String
+  role                 String                @default("user")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  googleAdsCredentials GoogleAdsCredential[] @relation("GoogleAdsCredentialConnectedBy")
+  clients              UserClient[]
+}
+
+model Client {
+  id                    String                 @id @default(cuid())
+  name                  String
+  status                String                 @default("active")
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  assets                ClientAsset[]
+  gaProperties          GaProperty[]
+  googleAdsAccounts     GoogleAdsAccount[]
+  googleAdsCredentials  GoogleAdsCredential?
+  googleKeywords        GoogleKeyword[]
+  googleKeywordSettings GoogleKeywordSettings?
+  googleKeywordSources  GoogleKeywordSource[]
+  tiktokAdsAccounts     TikTokAdsAccount[]
+  users                 UserClient[]
+}
+
+model ClientAsset {
+  id         String    @id @default(cuid())
+  clientId   String
+  platform   String
+  assetId    String
+  assetName  String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  latestSync DateTime?
+  currency   String?
+  client     Client    @relation(fields: [clientId], references: [id])
+  syncLogs   SyncLog[]
+}
+
+model SyncLog {
+  id         String      @id @default(cuid())
+  assetId    String
+  status     String
+  message    String?
+  startedAt  DateTime
+  finishedAt DateTime?
+  asset      ClientAsset @relation(fields: [assetId], references: [id])
+}
+
+model DailyMetric {
+  id         String   @id @default(cuid())
+  assetId    String
+  date       DateTime
+  metricName String
+  value      Float
+  createdAt  DateTime @default(now())
+
+  @@unique([assetId, metricName, date], name: "assetId_metricName_date")
+}
+
+model MetaToken {
+  id            String    @id @default(cuid())
+  assetId       String    @unique
+  pageToken     String
+  userToken     String?
+  expiresAt     DateTime?
+  lastRefreshed DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model PendingMetaConnection {
+  id        String   @id @default(cuid())
+  clientId  String
+  userToken String
+  pagesJson String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+}
+
+model AudienceBreakdown {
+  id        String   @id @default(cuid())
+  assetId   String
+  date      DateTime
+  ageGroup  String
+  gender    String
+  value     Float
+  createdAt DateTime @default(now())
+
+  @@unique([assetId, date, ageGroup, gender], name: "assetId_date_ageGroup_gender")
+}
+
+model CityBreakdown {
+  id        String   @id @default(cuid())
+  assetId   String
+  date      DateTime
+  city      String
+  value     Float
+  createdAt DateTime @default(now())
+
+  @@unique([assetId, date, city], name: "assetId_date_city")
+}
+
+model UserClient {
+  id        String   @id @default(cuid())
+  userId    String
+  clientId  String
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId], name: "userId_clientId")
+}
+
+model GaProperty {
+  id           String          @id @default(cuid())
+  clientId     String
+  propertyId   String
+  propertyName String?
+  status       String          @default("active")
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  lastSyncedAt DateTime?
+  dailyMetrics GaDailyMetric[]
+  client       Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  syncLogs     GaSyncLog[]
+
+  @@unique([clientId, propertyId])
+}
+
+model GaDailyMetric {
+  id                     String     @id @default(cuid())
+  gaPropertyId           String
+  date                   DateTime
+  source                 String?
+  medium                 String?
+  landingPage            String?
+  sessions               Int        @default(0)
+  users                  Int        @default(0)
+  conversions            Int        @default(0)
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+  engagedSessions        Int        @default(0)
+  engagementRate         Float      @default(0)
+  userEngagementDuration Float      @default(0)
+  gaProperty             GaProperty @relation(fields: [gaPropertyId], references: [id], onDelete: Cascade)
+
+  @@unique([gaPropertyId, date, source, medium, landingPage], name: "gaPropertyId_date_source_medium_landingPage")
+  @@index([gaPropertyId, date])
+}
+
+model GaSyncLog {
+  id           String     @id @default(cuid())
+  gaPropertyId String
+  status       String
+  message      String?
+  startedAt    DateTime
+  finishedAt   DateTime?
+  gaProperty   GaProperty @relation(fields: [gaPropertyId], references: [id], onDelete: Cascade)
+
+  @@index([gaPropertyId, startedAt])
+}
+
+model AdCampaignMetric {
+  id                            String   @id @default(cuid())
+  assetId                       String
+  date                          DateTime
+  campaignId                    String
+  campaignName                  String
+  spend                         Float    @default(0)
+  impressions                   Float    @default(0)
+  clicks                        Float    @default(0)
+  reach                         Float    @default(0)
+  ctr                           Float    @default(0)
+  cpc                           Float    @default(0)
+  cpm                           Float    @default(0)
+  createdAt                     DateTime @default(now())
+  costPerResult                 Float    @default(0)
+  dailyBudget                   Float?
+  lifetimeBudget                Float?
+  objective                     String?
+  platform                      String?
+  resultType                    String?
+  results                       Float    @default(0)
+  status                        String?
+  updatedAt                     DateTime @updatedAt
+  frequency                     Float    @default(0)
+  linkClicks                    Float    @default(0)
+  messagingConversationsStarted Float    @default(0)
+  newMessagingContacts          Float    @default(0)
+
+  @@unique([assetId, date, campaignId], name: "assetId_date_campaignId")
+  @@index([assetId, date])
+  @@index([campaignId])
+  @@index([status])
+}
+
+model AdSetMetric {
+  id                            String   @id @default(cuid())
+  assetId                       String
+  date                          DateTime
+  campaignId                    String
+  campaignName                  String?
+  adSetId                       String
+  adSetName                     String
+  status                        String?
+  platform                      String?
+  dailyBudget                   Float?
+  lifetimeBudget                Float?
+  spend                         Float    @default(0)
+  impressions                   Float    @default(0)
+  clicks                        Float    @default(0)
+  reach                         Float    @default(0)
+  ctr                           Float    @default(0)
+  cpc                           Float    @default(0)
+  cpm                           Float    @default(0)
+  results                       Float    @default(0)
+  resultType                    String?
+  costPerResult                 Float    @default(0)
+  createdAt                     DateTime @default(now())
+  updatedAt                     DateTime @updatedAt
+  frequency                     Float    @default(0)
+  linkClicks                    Float    @default(0)
+  messagingConversationsStarted Float    @default(0)
+  newMessagingContacts          Float    @default(0)
+
+  @@unique([assetId, date, adSetId], name: "assetId_date_adSetId")
+  @@index([assetId, date])
+  @@index([campaignId])
+  @@index([adSetId])
+  @@index([status])
+}
+
+model AdMetric {
+  id                            String   @id @default(cuid())
+  assetId                       String
+  date                          DateTime
+  campaignId                    String
+  campaignName                  String?
+  adSetId                       String
+  adSetName                     String?
+  adId                          String
+  adName                        String
+  status                        String?
+  platform                      String?
+  spend                         Float    @default(0)
+  impressions                   Float    @default(0)
+  clicks                        Float    @default(0)
+  reach                         Float    @default(0)
+  ctr                           Float    @default(0)
+  cpc                           Float    @default(0)
+  cpm                           Float    @default(0)
+  results                       Float    @default(0)
+  resultType                    String?
+  costPerResult                 Float    @default(0)
+  createdAt                     DateTime @default(now())
+  updatedAt                     DateTime @updatedAt
+  frequency                     Float    @default(0)
+  linkClicks                    Float    @default(0)
+  messagingConversationsStarted Float    @default(0)
+  newMessagingContacts          Float    @default(0)
+
+  @@unique([assetId, date, adId], name: "assetId_date_adId")
+  @@index([assetId, date])
+  @@index([campaignId])
+  @@index([adSetId])
+  @@index([adId])
+  @@index([status])
+}
+
+model GoogleAdsAccount {
+  id                    String                    @id @default(cuid())
+  clientId              String
+  customerId            String
+  accountName           String?
+  managerCustomerId     String?
+  currencyCode          String?
+  timeZone              String?
+  status                String                    @default("active")
+  lastSyncedAt          DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  googleAdsCredentialId String?
+  client                Client                    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  googleAdsCredential   GoogleAdsCredential?      @relation(fields: [googleAdsCredentialId], references: [id], onDelete: Cascade)
+  campaignMetrics       GoogleAdsCampaignMetric[]
+  syncLogs              GoogleAdsSyncLog[]
+
+  @@unique([clientId, customerId])
+  @@index([clientId, status])
+  @@index([googleAdsCredentialId])
+}
+
+model GoogleAdsCredential {
+  id                    String             @id @default(cuid())
+  clientId              String             @unique
+  connectedByUserId     String
+  googleEmail           String?
+  encryptedRefreshToken String
+  scopes                String?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  accounts              GoogleAdsAccount[]
+  client                Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectedBy           User               @relation("GoogleAdsCredentialConnectedBy", fields: [connectedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([connectedByUserId])
+}
+
+model GoogleAdsCampaignMetric {
+  id                 String           @id @default(cuid())
+  googleAdsAccountId String
+  date               DateTime
+  campaignId         String
+  campaignName       String
+  status             String?
+  channelType        String?
+  dailyBudget        Float?
+  spend              Float            @default(0)
+  impressions        Float            @default(0)
+  clicks             Float            @default(0)
+  conversions        Float            @default(0)
+  conversionValue    Float            @default(0)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  googleAdsAccount   GoogleAdsAccount @relation(fields: [googleAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([googleAdsAccountId, date, campaignId], name: "googleAdsAccountId_date_campaignId")
+  @@index([googleAdsAccountId, date])
+  @@index([campaignId])
+  @@index([status])
+}
+
+model GoogleAdsSyncLog {
+  id                 String           @id @default(cuid())
+  googleAdsAccountId String
+  status             String
+  message            String?
+  startedAt          DateTime
+  finishedAt         DateTime?
+  googleAdsAccount   GoogleAdsAccount @relation(fields: [googleAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@index([googleAdsAccountId, startedAt])
+}
+
+model GoogleKeywordSettings {
+  id          String   @id @default(cuid())
+  clientId    String   @unique
+  dailyBudget Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+model GoogleKeyword {
+  id               String   @id @default(cuid())
+  clientId         String
+  property         String   @default("")
+  country          String   @default("")
+  keywordType      String   @default("")
+  keyword          String
+  volume12m        Int?
+  volume3m         Int?
+  competition      String?
+  competitionIndex Int?
+  lowBid           Float?
+  highBid          Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  client           Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, property, country, keywordType, keyword])
+  @@index([clientId])
+  @@index([clientId, property])
+  @@index([clientId, country])
+  @@index([clientId, keywordType])
+}
+
+model GoogleKeywordSource {
+  id               String   @id @default(cuid())
+  clientId         String
+  country          String
+  keyword          String
+  volume12m        Int?
+  volume3m         Int?
+  competition      String?
+  competitionIndex Int?
+  lowBid           Float?
+  highBid          Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  client           Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, country, keyword], name: "clientId_country_keyword")
+  @@index([clientId, country])
+  @@index([clientId, keyword])
+}
+
+model TikTokAdsAccount {
+  id              String                 @id @default(cuid())
+  clientId        String
+  advertiserId    String
+  advertiserName  String?
+  currencyCode    String?
+  timeZone        String?
+  encryptedToken  String
+  tokenExpiresAt  DateTime?
+  status          String                 @default("active")
+  lastSyncedAt    DateTime?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  client          Client                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  syncLogs        TikTokAdsSyncLog[]
+  campaignMetrics TikTokCampaignMetric[]
+
+  @@unique([clientId, advertiserId])
+  @@index([clientId, status])
+}
+
+model TikTokCampaignMetric {
+  id                 String           @id @default(cuid())
+  tiktokAdsAccountId String
+  date               DateTime
+  campaignId         String
+  campaignName       String
+  status             String?
+  objective          String?
+  budget             Float?
+  budgetMode         String?
+  spend              Float            @default(0)
+  impressions        Float            @default(0)
+  reach              Float            @default(0)
+  clicks             Float            @default(0)
+  conversions        Float            @default(0)
+  videoViews         Float            @default(0)
+  likes              Float            @default(0)
+  comments           Float            @default(0)
+  shares             Float            @default(0)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  tiktokAdsAccount   TikTokAdsAccount @relation(fields: [tiktokAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([tiktokAdsAccountId, date, campaignId], name: "tiktokAdsAccountId_date_campaignId")
+  @@index([tiktokAdsAccountId, date])
+  @@index([campaignId])
+  @@index([status])
+}
+
+model TikTokAdsSyncLog {
+  id                 String           @id @default(cuid())
+  tiktokAdsAccountId String
+  status             String
+  message            String?
+  startedAt          DateTime
+  finishedAt         DateTime?
+  tiktokAdsAccount   TikTokAdsAccount @relation(fields: [tiktokAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@index([tiktokAdsAccountId, startedAt])
+}
+
+

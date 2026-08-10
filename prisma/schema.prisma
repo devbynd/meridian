@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 model User {
@@ -449,7 +450,8 @@ model TikTokAdsAccount {
   advertiserName String?
   currencyCode   String?
   timeZone       String?
-  encryptedToken String
+  encryptedToken String?
+  connectionMode String    @default("api")
   tokenExpiresAt DateTime?
   status         String    @default("active")
   lastSyncedAt   DateTime?
@@ -458,10 +460,95 @@ model TikTokAdsAccount {
 
   client          Client                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
   campaignMetrics TikTokCampaignMetric[]
+  adGroupMetrics  TikTokAdGroupMetric[]
+  adMetrics       TikTokAdMetric[]
+  reportImports   TikTokReportImport[]
   syncLogs        TikTokAdsSyncLog[]
 
   @@unique([clientId, advertiserId])
   @@index([clientId, status])
+}
+
+model TikTokAdGroupMetric {
+  id                          String   @id @default(cuid())
+  tiktokAdsAccountId          String
+  date                        DateTime
+  campaignId                  String
+  adGroupId                   String
+  adGroupName                 String
+  status                      String?
+  spend                       Float    @default(0)
+  impressions                 Float    @default(0)
+  reach                       Float    @default(0)
+  destinationClicks           Float    @default(0)
+  clicksAll                   Float    @default(0)
+  conversions                 Float    @default(0)
+  videoViews2s                Float    @default(0)
+  videoViews6s                Float    @default(0)
+  videoViews25                Float    @default(0)
+  videoViews50                Float    @default(0)
+  videoViews75                Float    @default(0)
+  videoViews100               Float    @default(0)
+  averagePlayTimePerUser      Float    @default(0)
+  averagePlayTimePerVideoView Float    @default(0)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  tiktokAdsAccount TikTokAdsAccount @relation(fields: [tiktokAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([tiktokAdsAccountId, date, adGroupId], name: "tiktokAdsAccountId_date_adGroupId")
+  @@index([tiktokAdsAccountId, campaignId, date])
+}
+
+model TikTokAdMetric {
+  id                          String   @id @default(cuid())
+  tiktokAdsAccountId          String
+  date                        DateTime
+  campaignId                  String
+  adGroupId                   String
+  adGroupName                 String
+  adId                        String
+  adName                      String
+  status                      String?
+  adFormat                    String?
+  spend                       Float    @default(0)
+  impressions                 Float    @default(0)
+  reach                       Float    @default(0)
+  destinationClicks           Float    @default(0)
+  clicksAll                   Float    @default(0)
+  conversions                 Float    @default(0)
+  videoViews2s                Float    @default(0)
+  videoViews6s                Float    @default(0)
+  videoViews25                Float    @default(0)
+  videoViews50                Float    @default(0)
+  videoViews75                Float    @default(0)
+  videoViews100               Float    @default(0)
+  averagePlayTimePerUser      Float    @default(0)
+  averagePlayTimePerVideoView Float    @default(0)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  tiktokAdsAccount TikTokAdsAccount @relation(fields: [tiktokAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([tiktokAdsAccountId, date, adId], name: "tiktokAdsAccountId_date_adId")
+  @@index([tiktokAdsAccountId, campaignId, date])
+  @@index([adGroupId])
+}
+
+model TikTokReportImport {
+  id                 String   @id @default(cuid())
+  tiktokAdsAccountId String
+  fileName           String
+  status             String
+  rowsRead           Int      @default(0)
+  rowsImported       Int      @default(0)
+  rowsSkipped        Int      @default(0)
+  message            String?
+  createdAt          DateTime @default(now())
+
+  tiktokAdsAccount TikTokAdsAccount @relation(fields: [tiktokAdsAccountId], references: [id], onDelete: Cascade)
+
+  @@index([tiktokAdsAccountId, createdAt])
 }
 
 model TikTokCampaignMetric {
@@ -474,17 +561,33 @@ model TikTokCampaignMetric {
   objective          String?
   budget             Float?
   budgetMode         String?
-  spend              Float    @default(0)
-  impressions        Float    @default(0)
-  reach              Float    @default(0)
-  clicks             Float    @default(0)
-  conversions        Float    @default(0)
-  videoViews         Float    @default(0)
-  likes              Float    @default(0)
-  comments           Float    @default(0)
-  shares             Float    @default(0)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+
+  spend       Float @default(0)
+  impressions Float @default(0)
+  reach       Float @default(0)
+  conversions Float @default(0)
+
+  // Existing API metrics retained to preserve historical data
+  clicks     Float @default(0)
+  comments   Float @default(0)
+  likes      Float @default(0)
+  shares     Float @default(0)
+  videoViews Float @default(0)
+
+  // New CSV import metrics
+  destinationClicks           Float @default(0)
+  clicksAll                   Float @default(0)
+  videoViews2s                Float @default(0)
+  videoViews6s                Float @default(0)
+  videoViews25                Float @default(0)
+  videoViews50                Float @default(0)
+  videoViews75                Float @default(0)
+  videoViews100               Float @default(0)
+  averagePlayTimePerUser      Float @default(0)
+  averagePlayTimePerVideoView Float @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   tiktokAdsAccount TikTokAdsAccount @relation(fields: [tiktokAdsAccountId], references: [id], onDelete: Cascade)
 

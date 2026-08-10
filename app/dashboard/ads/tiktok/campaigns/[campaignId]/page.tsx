@@ -37,13 +37,6 @@ const METRICS: { id: Metric; label: string; kind?: "currency" | "percent" | "dec
   { id: "conversions", label: "Conversions" },
 ];
 const EMPTY = Object.fromEntries(METRICS.map(({ id }) => [id, 0])) as Values;
-const PREVIEW_CAMPAIGNS: Record<string, Campaign> = {
-  "1846502384019281": { campaignId: "1846502384019281", campaignName: "August Hotel Awareness", status: "ENABLE", objective: "REACH", budget: 1800, budgetMode: "BUDGET_MODE_DAY" },
-  "1846502384019282": { campaignId: "1846502384019282", campaignName: "Direct Booking Retargeting", status: "ENABLE", objective: "WEB_CONVERSIONS", budget: 1200, budgetMode: "BUDGET_MODE_DAY" },
-  "1846502384019283": { campaignId: "1846502384019283", campaignName: "Villa Experience Video Views", status: "ENABLE", objective: "VIDEO_VIEWS", budget: 900, budgetMode: "BUDGET_MODE_DAY" },
-  "1846502384019284": { campaignId: "1846502384019284", campaignName: "Rainy Season Offer", status: "DISABLE", objective: "TRAFFIC", budget: 750, budgetMode: "BUDGET_MODE_DAY" },
-  "1846502384019285": { campaignId: "1846502384019285", campaignName: "Local Dining Discovery", status: "ENABLE", objective: "TRAFFIC", budget: 600, budgetMode: "BUDGET_MODE_DAY" },
-};
 
 function dateString(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }
 function initialDates() { const end = new Date(); end.setDate(end.getDate() - 1); const start = new Date(end); start.setDate(start.getDate() - 29); return { start: dateString(start), end: dateString(end) }; }
@@ -51,52 +44,10 @@ function chartDate(value: string) { return new Date(`${value}T00:00:00`).toLocal
 function title(value?: string | null) { return value ? value.toLowerCase().split("_").map((word) => word[0].toUpperCase() + word.slice(1)).join(" ") : "—"; }
 function statusClass(value?: string | null) { return value === "ENABLE" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"; }
 
-function mockValues(seed: number, index: number): Values {
-  const impressions = Math.round(11500 / seed + index * 420 + (index % 4) * 940);
-  const reach = Math.round(impressions * 0.78);
-  const spend = 68 / Math.sqrt(seed) + index * 3.2 + (index % 3) * 9;
-  const destinationClicks = Math.round(150 / Math.sqrt(seed) + index * 7 + (index % 3) * 18);
-  const views2 = Math.round(impressions * 0.72);
-  return {
-    impressions, reach, cpm: spend / impressions * 1000, costPer1000Reached: spend / reach * 1000,
-    frequency: impressions / reach, destinationClicks, destinationCpc: spend / destinationClicks,
-    destinationCtr: destinationClicks / impressions * 100, videoViews2s: views2,
-    videoViews6s: Math.round(views2 * 0.73), videoViews25: Math.round(views2 * 0.82),
-    videoViews50: Math.round(views2 * 0.61), videoViews75: Math.round(views2 * 0.44),
-    videoViews100: Math.round(views2 * 0.31), averagePlayTimePerUser: 7.4 + index * 0.13,
-    averagePlayTimePerVideoView: 5.9 + index * 0.1, clicksAll: Math.round(destinationClicks * 1.22),
-    conversions: Math.round(5 + index * 0.65 + (index % 3)),
-  };
-}
-function summarize(rows: Values[]): Values {
-  if (!rows.length) return { ...EMPTY };
-  const totals = rows.reduce((sum, row) => {
-    (["impressions", "reach", "destinationClicks", "videoViews2s", "videoViews6s", "videoViews25", "videoViews50", "videoViews75", "videoViews100", "clicksAll", "conversions"] as Metric[]).forEach((key) => { sum[key] += row[key]; });
-    return sum;
-  }, { ...EMPTY });
-  const spend = rows.reduce((sum, row) => sum + row.cpm * row.impressions / 1000, 0);
-  totals.cpm = totals.impressions ? spend / totals.impressions * 1000 : 0;
-  totals.costPer1000Reached = totals.reach ? spend / totals.reach * 1000 : 0;
-  totals.frequency = totals.reach ? totals.impressions / totals.reach : 0;
-  totals.destinationCpc = totals.destinationClicks ? spend / totals.destinationClicks : 0;
-  totals.destinationCtr = totals.impressions ? totals.destinationClicks / totals.impressions * 100 : 0;
-  totals.averagePlayTimePerUser = rows.reduce((sum, row) => sum + row.averagePlayTimePerUser * row.reach, 0) / Math.max(totals.reach, 1);
-  totals.averagePlayTimePerVideoView = rows.reduce((sum, row) => sum + row.averagePlayTimePerVideoView * row.videoViews2s, 0) / Math.max(totals.videoViews2s, 1);
-  return totals;
-}
-function previewData(campaignId: string) {
-  const campaign = PREVIEW_CAMPAIGNS[campaignId] || { campaignId, campaignName: `Campaign ${campaignId}`, status: "ENABLE", objective: "TRAFFIC", budget: 800 };
-  const seed = Math.max(1, Object.keys(PREVIEW_CAMPAIGNS).indexOf(campaignId) + 1);
-  const daily: Daily[] = Array.from({ length: 30 }, (_, index) => { const date = new Date(); date.setDate(date.getDate() - (30 - index)); return { date: dateString(date), ...mockValues(seed, index) }; });
-  const adGroups: Breakdown[] = ["Prospecting Audience", "Retargeting Audience", "High Intent Audience"].map((name, index) => ({ id: `${campaignId}-ag-${index + 1}`, name, secondary: `${campaignId}-ag-${index + 1}`, status: index === 2 ? "DISABLE" : "ENABLE", ...mockValues(seed + index + 1, 8 + index) }));
-  const ads: Breakdown[] = ["Poolside Escape", "Room Tour", "Direct Booking Offer", "Dining Experience", "Guest Testimonial"].map((name, index) => ({ id: `${campaignId}-ad-${index + 1}`, name, secondary: `${adGroups[index % 3].name} · ${index === 2 ? "Spark Ad" : "Video"}`, status: index === 4 ? "DISABLE" : "ENABLE", ...mockValues(seed + index + 2, 5 + index) }));
-  return { campaign, daily, adGroups, ads, summary: summarize(daily), currency: "PHP" };
-}
-
 function CampaignDetailContent() {
   const { status } = useSession(); const router = useRouter();
   const route = useParams<{ campaignId: string }>(); const search = useSearchParams();
-  const clientId = search.get("clientId") || ""; const preview = search.get("preview") === "1";
+  const clientId = search.get("clientId") || "";
   const defaults = useMemo(initialDates, []); const [collapsed, setCollapsed] = useState(false);
   const [campaign, setCampaign] = useState<Campaign | null>(null); const [summary, setSummary] = useState<Values>({ ...EMPTY });
   const [daily, setDaily] = useState<Daily[]>([]); const [adGroups, setAdGroups] = useState<Breakdown[]>([]); const [ads, setAds] = useState<Breakdown[]>([]);
@@ -109,7 +60,6 @@ function CampaignDetailContent() {
     if (status !== "authenticated" || !clientId || !route.campaignId) return;
     setLoading(true); setError("");
     try {
-      if (preview) { const data = previewData(route.campaignId); setCampaign(data.campaign); setSummary(data.summary); setDaily(data.daily); setAdGroups(data.adGroups); setAds(data.ads); setCurrency(data.currency); return; }
       const params = new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd });
       const response = await fetch(`/api/tiktok-ads/campaigns/${encodeURIComponent(route.campaignId)}?${params}`, { cache: "no-store" });
       const data = await response.json(); if (!response.ok || data.error) throw new Error(data.error || "Unable to load campaign.");
@@ -119,18 +69,17 @@ function CampaignDetailContent() {
       setCurrency(data.currency || "USD");
     } catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Unable to load campaign."); }
     finally { setLoading(false); }
-  }, [status, clientId, route.campaignId, appliedStart, appliedEnd, preview]);
+  }, [status, clientId, route.campaignId, appliedStart, appliedEnd]);
   useEffect(() => { void load(); }, [load]);
 
   const money = useCallback((amount: number) => new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount || 0), [currency]);
   const format = useCallback((key: Metric, amount: number) => { const kind = METRICS.find((item) => item.id === key)?.kind; if (kind === "currency") return money(amount); if (kind === "percent") return `${Number(amount || 0).toFixed(2)}%`; if (kind === "decimal") return Number(amount || 0).toFixed(2); if (kind === "seconds") return `${Number(amount || 0).toFixed(2)}s`; return Math.round(amount || 0).toLocaleString(); }, [money]);
-  const back = `/dashboard/ads/tiktok?${new URLSearchParams({ clientId, ...(preview ? { preview: "1" } : {}) })}`;
+  const back = `/dashboard/ads/tiktok?${new URLSearchParams({ clientId })}`;
   if (status === "loading") return <AudienceSkeleton />;
 
   return <div className="flex min-h-screen bg-[var(--app-bg)]"><Sidebar collapsed={collapsed} onToggle={() => setCollapsed((value) => !value)} /><main className={`ml-0 min-w-0 w-full transition-all duration-300 ${collapsed ? "lg:ml-20 lg:w-[calc(100%-5rem)]" : "lg:ml-56 lg:w-[calc(100%-14rem)]"}`}><div className="p-4 sm:p-6">
     <Link href={back} className="mb-3 inline-flex text-xs font-semibold text-[#FE2C55] hover:underline">← Back to TikTok campaigns</Link>
     <header className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between"><div><p className="text-xs text-[var(--text-muted)]">TikTok Ads / Campaign Details</p><h1 className="mt-1 text-xl font-black text-[var(--text-main)]">{campaign?.campaignName || "Campaign details"}</h1><p className="mt-1 text-[10px] text-[var(--text-muted)]">Campaign ID: {route.campaignId}</p></div><div className="flex flex-wrap items-end gap-2"><DateField label="Start" value={start} onChange={setStart} /><DateField label="End" value={end} onChange={setEnd} /><button onClick={() => start <= end ? (setAppliedStart(start), setAppliedEnd(end)) : setError("The start date must be before the end date.")} className="rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white">Apply</button></div></header>
-    {preview && <div className="mb-4 rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-xs text-violet-800"><strong>Preview mode:</strong> This campaign detail uses sample performance data.</div>}
     {error && <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div>}
     {loading ? <AudienceSkeleton /> : campaign && <>
       <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm"><div className="flex flex-wrap gap-5 text-xs"><Info label="Status" value={title(campaign.status)} /><Info label="Objective" value={title(campaign.objective)} /><Info label="Budget" value={campaign.budget == null ? "—" : money(campaign.budget)} /><Info label="Budget Mode" value={title(campaign.budgetMode)} /></div></section>

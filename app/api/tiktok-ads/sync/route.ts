@@ -65,6 +65,12 @@ export async function POST(request: Request) {
       },
     });
     logId = log.id;
+    if (!account.encryptedToken || account.connectionMode === "import") {
+      return Response.json(
+        { error: "This TikTok account currently uses report imports. Connect the approved TikTok API before using Sync Now." },
+        { status: 400 },
+      );
+    }
     const token = decryptTikTokToken(account.encryptedToken);
 
     const campaignData = await tikTokRequest<{ list?: Campaign[] }>(
@@ -96,8 +102,11 @@ export async function POST(request: Request) {
           data_level: "AUCTION_CAMPAIGN",
           dimensions: JSON.stringify(["campaign_id", "stat_time_day"]),
           metrics: JSON.stringify([
-            "spend", "impressions", "reach", "clicks", "conversion",
-            "video_play_actions", "likes", "comments", "shares",
+            "spend", "impressions", "reach", "clicks", "clicks_all",
+            "conversion", "video_watched_2s", "video_watched_6s",
+            "video_views_p25", "video_views_p50", "video_views_p75",
+            "video_views_p100", "average_video_play_per_user",
+            "average_video_play",
           ]),
           start_date: start,
           end_date: end,
@@ -128,12 +137,17 @@ export async function POST(request: Request) {
         spend: number(metrics.spend),
         impressions: number(metrics.impressions),
         reach: number(metrics.reach),
-        clicks: number(metrics.clicks),
+        destinationClicks: number(metrics.clicks),
+        clicksAll: number(metrics.clicks_all),
         conversions: number(metrics.conversion),
-        videoViews: number(metrics.video_play_actions),
-        likes: number(metrics.likes),
-        comments: number(metrics.comments),
-        shares: number(metrics.shares),
+        videoViews2s: number(metrics.video_watched_2s),
+        videoViews6s: number(metrics.video_watched_6s),
+        videoViews25: number(metrics.video_views_p25),
+        videoViews50: number(metrics.video_views_p50),
+        videoViews75: number(metrics.video_views_p75),
+        videoViews100: number(metrics.video_views_p100),
+        averagePlayTimePerUser: number(metrics.average_video_play_per_user),
+        averagePlayTimePerVideoView: number(metrics.average_video_play),
       }];
     });
     const finishedAt = new Date();
