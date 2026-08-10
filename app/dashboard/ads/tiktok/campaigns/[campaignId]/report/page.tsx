@@ -1,0 +1,626 @@
+"use client";
+
+export const dynamic = "force-dynamic";
+
+import { downloadReportPdf } from "@/lib/report-pdf";
+import { useSession } from "next-auth/react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+type Metric =
+  | "spend"
+  | "impressions"
+  | "cpm"
+  | "reach"
+  | "costPer1000Reached"
+  | "frequency"
+  | "destinationClicks"
+  | "destinationCpc"
+  | "destinationCtr"
+  | "videoViews2s"
+  | "videoViews6s"
+  | "videoViews25"
+  | "videoViews50"
+  | "videoViews75"
+  | "videoViews100"
+  | "averagePlayTimePerUser"
+  | "averagePlayTimePerVideoView"
+  | "clicksAll"
+  | "conversions";
+type Values = Record<Metric, number>;
+type Campaign = {
+  campaignId: string;
+  campaignName: string;
+  status?: string | null;
+  objective?: string | null;
+  budget?: number | null;
+  budgetMode?: string | null;
+};
+type Daily = Values & { date: string };
+type Breakdown = Values & {
+  id: string;
+  name: string;
+  secondary: string;
+  status?: string | null;
+};
+
+const METRICS: {
+  id: Metric;
+  label: string;
+  kind?: "currency" | "percent" | "decimal" | "seconds";
+}[] = [
+  { id: "spend", label: "Spend", kind: "currency" },
+  { id: "impressions", label: "Impressions" },
+  { id: "cpm", label: "CPM", kind: "currency" },
+  { id: "reach", label: "Reach" },
+  {
+    id: "costPer1000Reached",
+    label: "Cost per 1,000 People Reached",
+    kind: "currency",
+  },
+  { id: "frequency", label: "Frequency", kind: "decimal" },
+  { id: "destinationClicks", label: "Clicks (Destination)" },
+  { id: "destinationCpc", label: "CPC (Destination)", kind: "currency" },
+  { id: "destinationCtr", label: "CTR (Destination)", kind: "percent" },
+  { id: "videoViews2s", label: "2-Second Video Views" },
+  { id: "videoViews6s", label: "6-Second Video Views" },
+  { id: "videoViews25", label: "Video Views at 25%" },
+  { id: "videoViews50", label: "Video Views at 50%" },
+  { id: "videoViews75", label: "Video Views at 75%" },
+  { id: "videoViews100", label: "Video Views at 100%" },
+  {
+    id: "averagePlayTimePerUser",
+    label: "Average Play Time per User",
+    kind: "seconds",
+  },
+  {
+    id: "averagePlayTimePerVideoView",
+    label: "Average Play Time per Video View",
+    kind: "seconds",
+  },
+  { id: "clicksAll", label: "Clicks (All)" },
+  { id: "conversions", label: "Conversions" },
+];
+const ALL_METRICS = METRICS.map((item) => item.id);
+const DEFAULT_KPIS: Metric[] = [
+  "spend",
+  "impressions",
+  "reach",
+  "destinationClicks",
+  "conversions",
+];
+const DEFAULT_COLUMNS: Metric[] = [
+  "spend",
+  "impressions",
+  "reach",
+  "frequency",
+  "destinationClicks",
+  "conversions",
+];
+const EMPTY = Object.fromEntries(
+  ALL_METRICS.map((metric) => [metric, 0]),
+) as Values;
+
+function formatDate(value: string, includeYear = true) {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(includeYear ? { year: "numeric" as const } : {}),
+  });
+}
+
+function title(value?: string | null) {
+  return value
+    ? value
+        .toLowerCase()
+        .split("_")
+        .map((word) => word[0].toUpperCase() + word.slice(1))
+        .join(" ")
+    : "—";
+}
+
+function parseMetricList(raw: string | null, fallback: Metric[]) {
+  if (raw === null) return fallback;
+  return raw
+    .split(",")
+    .filter((item): item is Metric => ALL_METRICS.includes(item as Metric));
+}
+
+function normalizeBreakdown(row: any, kind: "adGroup" | "ad"): Breakdown {
+  const id = kind === "adGroup" ? row.adGroupId || row.id : row.adId || row.id;
+  const name =
+    kind === "adGroup" ? row.adGroupName || row.name : row.adName || row.name;
+  const secondary =
+    kind === "adGroup"
+      ? row.secondary || row.adGroupId || row.id
+      : row.secondary ||
+        `${row.adGroupName || "Ad"}${row.adFormat || row.assetType ? ` · ${row.adFormat || row.assetType}` : ""}`;
+  return {
+    ...EMPTY,
+    ...row,
+    id: String(id || ""),
+    name: String(name || "Unnamed"),
+    secondary: String(secondary || ""),
+    status: row.status,
+  };
+}
+
+function CampaignReportContent() {
+  const { status } = useSession();
+  const router = useRouter();
+  const route = useParams<{ campaignId: string }>();
+  const search = useSearchParams();
+  const reportRef = useRef<HTMLDivElement>(null);
+  const campaignId = route.campaignId || "";
+  const clientId = search.get("clientId") || "";
+  const start = search.get("start") || "";
+  const end = search.get("end") || "";
+  const kpiMetrics = useMemo(
+    () => parseMetricList(search.get("kpis"), DEFAULT_KPIS),
+    [search],
+  );
+  const chartMetrics = useMemo(
+    () => parseMetricList(search.get("charts"), ["spend"]),
+    [search],
+  );
+  const tableMetrics = useMemo(
+    () => parseMetricList(search.get("tables"), []),
+    [search],
+  );
+  const sections = useMemo(
+    () =>
+      new Set(
+        (search.get("sections") ?? "adGroupsTable,adsTable")
+          .split(",")
+          .filter(Boolean),
+      ),
+    [search],
+  );
+  const adGroupColumns = useMemo(
+    () => parseMetricList(search.get("adGroupColumns"), DEFAULT_COLUMNS),
+    [search],
+  );
+  const adColumns = useMemo(
+    () => parseMetricList(search.get("adColumns"), DEFAULT_COLUMNS),
+    [search],
+  );
+
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [summary, setSummary] = useState<Values>({ ...EMPTY });
+  const [daily, setDaily] = useState<Daily[]>([]);
+  const [adGroups, setAdGroups] = useState<Breakdown[]>([]);
+  const [ads, setAds] = useState<Breakdown[]>([]);
+  const [currency, setCurrency] = useState("USD");
+  const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState("");
+  const [exportError, setExportError] = useState("");
+
+  useEffect(() => {
+    if (status === "unauthenticated") router.push("/login");
+  }, [status, router]);
+  const load = useCallback(async () => {
+    if (
+      status !== "authenticated" ||
+      !clientId ||
+      !campaignId ||
+      !start ||
+      !end
+    )
+      return;
+    setLoading(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({ clientId, start, end });
+      const response = await fetch(
+        `/api/tiktok-ads/campaigns/${encodeURIComponent(campaignId)}?${params}`,
+        { cache: "no-store" },
+      );
+      const data = await response.json();
+      if (!response.ok || data.error)
+        throw new Error(data.error || "Unable to load campaign report.");
+      setCampaign(data.campaign);
+      setSummary({ ...EMPTY, ...(data.summary || {}) });
+      setDaily((data.daily || []).map((row: Daily) => ({ ...EMPTY, ...row })));
+      setAdGroups(
+        (data.adGroups || []).map((row: any) =>
+          normalizeBreakdown(row, "adGroup"),
+        ),
+      );
+      setAds((data.ads || []).map((row: any) => normalizeBreakdown(row, "ad")));
+      setCurrency(data.currency || "USD");
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to load campaign report.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [status, clientId, campaignId, start, end]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const money = useCallback(
+    (amount: number) =>
+      new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency,
+        maximumFractionDigits: 2,
+      }).format(amount || 0),
+    [currency],
+  );
+  const format = useCallback(
+    (key: Metric, amount: number) => {
+      const kind = METRICS.find((item) => item.id === key)?.kind;
+      if (kind === "currency") return money(amount);
+      if (kind === "percent") return `${Number(amount || 0).toFixed(2)}%`;
+      if (kind === "decimal") return Number(amount || 0).toFixed(2);
+      if (kind === "seconds") return `${Number(amount || 0).toFixed(2)}s`;
+      return Math.round(amount || 0).toLocaleString();
+    },
+    [money],
+  );
+  const label = (metric: Metric) =>
+    METRICS.find((item) => item.id === metric)?.label || metric;
+
+  const downloadPdf = async () => {
+    if (!reportRef.current || exporting) return;
+    const reportRoot = reportRef.current;
+    setExporting(true);
+    setExportError("");
+    reportRoot.classList.add("pdf-export-safe");
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      await Promise.all(
+        Array.from(reportRoot.querySelectorAll("img")).map(async (image) => {
+          if (image.complete) return;
+          try {
+            await image.decode();
+          } catch {
+            // html2canvas can still render the rest of the report.
+          }
+        }),
+      );
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      await downloadReportPdf(
+        reportRoot,
+        `${(campaign?.campaignName || "TikTok-Campaign").replace(/[^a-z0-9]+/gi, "-")}-${start}-${end}.pdf`,
+      );
+    } catch (downloadError) {
+      console.error("TikTok campaign PDF export failed:", downloadError);
+      setExportError(
+        "Unable to create the PDF. Please try again, or select fewer report sections.",
+      );
+    } finally {
+      reportRoot.classList.remove("pdf-export-safe");
+      setExporting(false);
+    }
+  };
+
+  if (status === "loading" || loading)
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
+        Preparing TikTok campaign report...
+      </div>
+    );
+
+  return (
+    <div className="min-h-screen bg-slate-100 px-4 py-8 text-slate-950 sm:px-8">
+      <style>{`
+        .pdf-export-safe,
+        .pdf-export-safe * {
+          color: #111827 !important;
+          border-color: #e5e7eb !important;
+          background-color: transparent !important;
+          background-image: none !important;
+          box-shadow: none !important;
+          text-shadow: none !important;
+          outline-color: #e5e7eb !important;
+          text-decoration-color: #111827 !important;
+        }
+        .pdf-export-safe {
+          background-color: #ffffff !important;
+        }
+        .pdf-export-safe thead,
+        .pdf-export-safe thead tr,
+        .pdf-export-safe thead th {
+          background-color: #f8fafc !important;
+        }
+        .pdf-export-safe svg text {
+          fill: #111827 !important;
+        }
+        .pdf-export-safe .recharts-cartesian-grid line {
+          stroke: #e5e7eb !important;
+        }
+        .pdf-export-safe .recharts-line path {
+          stroke: #fe2c55 !important;
+        }
+      `}</style>
+      <div className="no-export mx-auto mb-4 flex max-w-6xl items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => window.close()}
+          className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+        >
+          Close
+        </button>
+        <button
+          type="button"
+          onClick={downloadPdf}
+          disabled={exporting || !!error}
+          className="rounded-full bg-[#FE2C55] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+        >
+          {exporting ? "Creating PDF..." : "Download PDF"}
+        </button>
+      </div>
+      {exportError && (
+        <div className="no-export mx-auto mb-4 max-w-6xl rounded-xl border border-red-200 bg-white px-4 py-3 text-sm text-red-700">
+          {exportError}
+        </div>
+      )}
+      {error ? (
+        <div className="mx-auto max-w-6xl rounded-xl border border-red-200 bg-white p-8 text-sm text-red-700">
+          {error}
+        </div>
+      ) : (
+        <div ref={reportRef} className="mx-auto max-w-6xl bg-white p-8 sm:p-10">
+          <header
+            className="mb-8 border-b border-slate-200 pb-6"
+            data-pdf-section
+          >
+            <p className="text-sm font-black tracking-[0.18em] text-[#FE2C55]">
+              MERIDIAN · TIKTOK ADS
+            </p>
+            <h1 className="mt-2 text-3xl font-black">
+              {campaign?.campaignName || "Campaign Report"}
+            </h1>
+            <p className="mt-2 text-sm text-slate-500">
+              {title(campaign?.objective)} · ID {campaignId}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {formatDate(start)} to {formatDate(end)}
+            </p>
+          </header>
+
+          {kpiMetrics.length > 0 && (
+            <section className="mb-10" data-pdf-section>
+              <h2 className="mb-4 text-lg font-black">Campaign Summary</h2>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {kpiMetrics.map((selectedMetric) => (
+                  <div
+                    key={selectedMetric}
+                    className="rounded-xl border border-slate-200 p-5"
+                  >
+                    <p className="text-xs font-semibold text-slate-500">
+                      {label(selectedMetric)}
+                    </p>
+                    <p className="mt-2 text-2xl font-black">
+                      {format(selectedMetric, summary[selectedMetric])}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {chartMetrics.map((selectedMetric) => (
+            <section key={selectedMetric} className="mb-10" data-pdf-section>
+              <h2 className="text-lg font-black">
+                {label(selectedMetric)} Over Time
+              </h2>
+              <p className="mb-5 mt-1 text-xs text-slate-500">
+                Daily {label(selectedMetric).toLowerCase()}
+              </p>
+              {daily.length ? (
+                <div className="h-[360px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      data={daily}
+                      margin={{ top: 10, right: 24, left: 8, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis
+                        dataKey="date"
+                        tickFormatter={(value) =>
+                          formatDate(String(value), false)
+                        }
+                        tick={{ fontSize: 11 }}
+                      />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip
+                        labelFormatter={(value) => formatDate(String(value))}
+                        formatter={(value: number) => [
+                          format(selectedMetric, Number(value || 0)),
+                          label(selectedMetric),
+                        ]}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey={selectedMetric}
+                        stroke="#FE2C55"
+                        strokeWidth={2.5}
+                        dot={false}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-slate-50 py-16 text-center text-sm text-slate-400">
+                  No performance data for this date range.
+                </div>
+              )}
+            </section>
+          ))}
+
+          {Array.from(
+            { length: Math.ceil(tableMetrics.length / 4) },
+            (_, index) => tableMetrics.slice(index * 4, index * 4 + 4),
+          ).map((metricGroup, index) => (
+            <section
+              key={metricGroup.join("-")}
+              className="mb-10"
+              data-pdf-section
+            >
+              <h2 className="mb-4 text-lg font-black">
+                Daily Performance
+                {tableMetrics.length > 4 ? ` ${index + 1}` : ""}
+              </h2>
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-xs text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3 text-left">Date</th>
+                      {metricGroup.map((selectedMetric) => (
+                        <th
+                          key={selectedMetric}
+                          className="px-4 py-3 text-right"
+                        >
+                          {label(selectedMetric)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {daily.map((row) => (
+                      <tr key={row.date} className="border-t border-slate-200">
+                        <td className="px-4 py-3">{formatDate(row.date)}</td>
+                        {metricGroup.map((selectedMetric) => (
+                          <td
+                            key={selectedMetric}
+                            className="px-4 py-3 text-right"
+                          >
+                            {format(selectedMetric, row[selectedMetric])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))}
+
+          {sections.has("adGroupsTable") && (
+            <BreakdownReportTable
+              title="Ad Groups"
+              rows={adGroups}
+              columns={adGroupColumns}
+              format={format}
+            />
+          )}
+          {sections.has("adsTable") && (
+            <BreakdownReportTable
+              title="Ads"
+              rows={ads}
+              columns={adColumns}
+              format={format}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BreakdownReportTable({
+  title: heading,
+  rows,
+  columns,
+  format,
+}: {
+  title: string;
+  rows: Breakdown[];
+  columns: Metric[];
+  format: (metric: Metric, value: number) => string;
+}) {
+  const label = (metric: Metric) =>
+    METRICS.find((item) => item.id === metric)?.label || metric;
+  return (
+    <section className="mb-10" data-pdf-section>
+      <h2 className="mb-1 text-lg font-black">{heading}</h2>
+      <p className="mb-4 text-xs text-slate-500">
+        {rows.length} {heading.toLowerCase()}
+      </p>
+      <div className="overflow-hidden rounded-xl border border-slate-200">
+        <table className="w-full text-[10px]">
+          <thead className="bg-slate-50 text-slate-500">
+            <tr>
+              <th className="px-3 py-3 text-left">Name</th>
+              <th className="px-3 py-3 text-left">Status</th>
+              {columns.map((column) => (
+                <th key={column} className="px-3 py-3 text-right">
+                  {label(column)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length ? (
+              rows.map((row) => (
+                <tr key={row.id} className="border-t border-slate-200">
+                  <td className="max-w-[240px] px-3 py-3">
+                    <p className="font-semibold">{row.name}</p>
+                    <p className="mt-0.5 text-[9px] text-slate-400">
+                      {row.secondary}
+                    </p>
+                  </td>
+                  <td className="px-3 py-3">{title(row.status)}</td>
+                  {columns.map((column) => (
+                    <td key={column} className="px-3 py-3 text-right">
+                      {format(column, row[column])}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={columns.length + 2}
+                  className="px-3 py-10 text-center text-slate-400"
+                >
+                  No {heading.toLowerCase()} available for this report.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export default function TikTokCampaignReportPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-sm">Preparing TikTok campaign report...</div>
+      }
+    >
+      <CampaignReportContent />
+    </Suspense>
+  );
+}

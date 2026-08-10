@@ -198,6 +198,13 @@ function TikTokCampaignList() {
     setImportError("");
   };
 
+  const openImport = () => {
+    setImportError("");
+    setReportFile(null);
+    setImportPreview(null);
+    setImportOpen(true);
+  };
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return needle
@@ -236,6 +243,15 @@ function TikTokCampaignList() {
                 breakdown.
               </p>
             </div>
+            {clientId && connected && !loading && (
+              <button
+                type="button"
+                onClick={openImport}
+                className="rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white"
+              >
+                Import Report
+              </button>
+            )}
           </header>
           {error && (
             <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
@@ -263,12 +279,7 @@ function TikTokCampaignList() {
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setImportError("");
-                  setReportFile(null);
-                  setImportPreview(null);
-                  setImportOpen(true);
-                }}
+                onClick={openImport}
                 className="rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white"
               >
                 Import Report
