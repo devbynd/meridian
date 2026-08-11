@@ -40,6 +40,7 @@ type AdGroup = Values & {
   status?: string | null;
 };
 type Column = keyof Values;
+type MetricReportFormat = "kpi" | "chart" | "table";
 type DatePreset = "last7" | "last30" | "thisMonth" | "custom";
 
 const EMPTY: Values = {
@@ -63,6 +64,12 @@ const COLUMNS: { id: Column; label: string }[] = [
   { id: "costPerConversion", label: "Cost / Conversion" },
 ];
 const DEFAULT_COLUMNS: Column[] = [
+  "spend",
+  "impressions",
+  "clicks",
+  "conversions",
+];
+const RECOMMENDED_KPIS: Column[] = [
   "spend",
   "impressions",
   "clicks",
@@ -147,6 +154,14 @@ function PageContent() {
   const [adGroupColumns, setAdGroupColumns] =
     useState<Column[]>(DEFAULT_COLUMNS);
   const [showAdGroupColumns, setShowAdGroupColumns] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [reportKpiMetrics, setReportKpiMetrics] =
+    useState<Column[]>(RECOMMENDED_KPIS);
+  const [reportChartMetrics, setReportChartMetrics] = useState<Column[]>([
+    "spend",
+  ]);
+  const [reportTableMetrics, setReportTableMetrics] = useState<Column[]>([]);
+  const [includeAdGroupsTable, setIncludeAdGroupsTable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -223,6 +238,54 @@ function PageContent() {
 
       return [...current, column];
     });
+  };
+  const toggleMetricFormat = (
+    column: Column,
+    reportFormat: MetricReportFormat,
+  ) => {
+    const toggle = (current: Column[]) =>
+      current.includes(column)
+        ? current.filter((item) => item !== column)
+        : [...current, column];
+    if (reportFormat === "kpi") setReportKpiMetrics(toggle);
+    if (reportFormat === "chart") setReportChartMetrics(toggle);
+    if (reportFormat === "table") setReportTableMetrics(toggle);
+  };
+  const selectedReportItems =
+    reportKpiMetrics.length +
+    reportChartMetrics.length +
+    reportTableMetrics.length +
+    Number(includeAdGroupsTable);
+  const applyRecommendedReportSelection = () => {
+    setReportKpiMetrics(RECOMMENDED_KPIS);
+    setReportChartMetrics(chartMetrics);
+    setReportTableMetrics([]);
+    setIncludeAdGroupsTable(true);
+  };
+  const clearReportSelection = () => {
+    setReportKpiMetrics([]);
+    setReportChartMetrics([]);
+    setReportTableMetrics([]);
+    setIncludeAdGroupsTable(false);
+  };
+  const openReportPreview = () => {
+    if (!clientId || !route.campaignId || selectedReportItems === 0) return;
+    const params = new URLSearchParams({
+      clientId,
+      start: appliedStart,
+      end: appliedEnd,
+      kpis: reportKpiMetrics.join(","),
+      charts: reportChartMetrics.join(","),
+      tables: reportTableMetrics.join(","),
+      sections: includeAdGroupsTable ? "adGroupsTable" : "",
+      adGroupColumns: adGroupColumns.join(","),
+    });
+    window.open(
+      `/dashboard/ads/google/${encodeURIComponent(route.campaignId)}/report?${params}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+    setShowExportModal(false);
   };
   const applyPreset = (preset: Exclude<DatePreset, "custom">) => {
     const nextEnd = new Date();
@@ -553,9 +616,19 @@ function PageContent() {
                   {campaign?.campaignId || route.campaignId}
                 </p>
               </div>
-              <p className="shrink-0 text-xs text-[var(--text-muted)]">
-                {displayDate(appliedStart)} to {displayDate(appliedEnd)}
-              </p>
+              <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
+                <p className="text-xs text-[var(--text-muted)]">
+                  {displayDate(appliedStart)} to {displayDate(appliedEnd)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowExportModal(true)}
+                  disabled={loading || !campaign}
+                  className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                >
+                  Export Report
+                </button>
+              </div>
             </div>
           </header>
 
@@ -860,6 +933,211 @@ function PageContent() {
           />
         </div>
       </main>
+      {showExportModal && (
+        <ExportReportModal
+          reportKpiMetrics={reportKpiMetrics}
+          reportChartMetrics={reportChartMetrics}
+          reportTableMetrics={reportTableMetrics}
+          includeAdGroupsTable={includeAdGroupsTable}
+          selectedReportItems={selectedReportItems}
+          onToggleMetricFormat={toggleMetricFormat}
+          onIncludeAdGroupsTable={setIncludeAdGroupsTable}
+          onRecommended={applyRecommendedReportSelection}
+          onClear={clearReportSelection}
+          onPreview={openReportPreview}
+          onClose={() => setShowExportModal(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ExportReportModal({
+  reportKpiMetrics,
+  reportChartMetrics,
+  reportTableMetrics,
+  includeAdGroupsTable,
+  selectedReportItems,
+  onToggleMetricFormat,
+  onIncludeAdGroupsTable,
+  onRecommended,
+  onClear,
+  onPreview,
+  onClose,
+}: {
+  reportKpiMetrics: Column[];
+  reportChartMetrics: Column[];
+  reportTableMetrics: Column[];
+  includeAdGroupsTable: boolean;
+  selectedReportItems: number;
+  onToggleMetricFormat: (metric: Column, format: MetricReportFormat) => void;
+  onIncludeAdGroupsTable: (value: boolean) => void;
+  onRecommended: () => void;
+  onClear: () => void;
+  onPreview: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+      onMouseDown={(event) => {
+        if (event.currentTarget === event.target) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="google-export-title"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+      >
+        <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-6 py-5">
+          <div>
+            <h2
+              id="google-export-title"
+              className="text-lg font-black text-[var(--text-main)]"
+            >
+              Customize Campaign Report
+            </h2>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Choose the KPIs, performance data, and breakdown table to include
+              in the PDF.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close export options"
+            className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+          >
+            ×
+          </button>
+        </div>
+        <div className="space-y-5 px-6 py-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-[var(--text-muted)]">
+              {selectedReportItems} report item
+              {selectedReportItems === 1 ? "" : "s"} selected
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={onRecommended}
+                className="text-xs font-semibold text-[var(--primary)]"
+              >
+                Recommended
+              </button>
+              <button
+                type="button"
+                onClick={onClear}
+                className="text-xs font-semibold text-[var(--text-muted)]"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+          <section>
+            <h3 className="text-sm font-black text-[var(--text-main)]">
+              Metric Format
+            </h3>
+            <p className="mb-3 mt-1 text-[11px] text-[var(--text-muted)]">
+              Choose one or more formats for each metric. Charts are placed one
+              per row in the PDF.
+            </p>
+            <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
+              <div className="min-w-[520px]">
+                <div className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center bg-[var(--app-bg)] px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                  <span>Metric</span>
+                  <span className="text-center">KPI</span>
+                  <span className="text-center">Chart</span>
+                  <span className="text-center">Table</span>
+                </div>
+                {COLUMNS.map((item) => (
+                  <div
+                    key={item.id}
+                    className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center border-t border-[var(--border-soft)] px-3 py-2"
+                  >
+                    <span className="pr-3 text-xs font-semibold text-[var(--text-main)]">
+                      {item.label}
+                    </span>
+                    {(["kpi", "chart", "table"] as MetricReportFormat[]).map(
+                      (reportFormat) => {
+                        const selected =
+                          reportFormat === "kpi"
+                            ? reportKpiMetrics.includes(item.id)
+                            : reportFormat === "chart"
+                              ? reportChartMetrics.includes(item.id)
+                              : reportTableMetrics.includes(item.id);
+                        return (
+                          <div
+                            key={reportFormat}
+                            className="flex justify-center"
+                          >
+                            <button
+                              type="button"
+                              aria-label={`${item.label} as ${reportFormat}`}
+                              aria-pressed={selected}
+                              onClick={() =>
+                                onToggleMetricFormat(item.id, reportFormat)
+                              }
+                              className={`flex h-7 w-9 items-center justify-center rounded-md border text-xs font-bold transition ${selected ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] bg-[var(--card-bg)] text-transparent hover:border-[var(--primary)]"}`}
+                            >
+                              ✓
+                            </button>
+                          </div>
+                        );
+                      },
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+          <section>
+            <h3 className="text-sm font-black text-[var(--text-main)]">
+              Breakdown Table
+            </h3>
+            <p className="mb-3 mt-1 text-[11px] text-[var(--text-muted)]">
+              This uses the columns currently selected in the campaign table.
+            </p>
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)] hover:bg-[var(--app-bg)]">
+              <input
+                type="checkbox"
+                checked={includeAdGroupsTable}
+                onChange={(event) =>
+                  onIncludeAdGroupsTable(event.target.checked)
+                }
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              Ad Groups Table
+            </label>
+          </section>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onPreview}
+            disabled={selectedReportItems === 0}
+            className="rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+          >
+            Preview Report
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

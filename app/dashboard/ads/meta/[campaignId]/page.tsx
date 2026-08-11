@@ -51,6 +51,21 @@ const ALL_REPORT_METRICS: TrendMetric[] = [
   "cpm",
 ];
 
+const MAX_CHART_METRICS = 3;
+const CHART_COLORS: Record<TrendMetric, string> = {
+  spend: "#7C3AED",
+  reach: "#16A34A",
+  impressions: "#2563EB",
+  clicks: "#F97316",
+  frequency: "#0891B2",
+  messagingConversationsStarted: "#DB2777",
+  newMessagingContacts: "#0D9488",
+  costPerResult: "#DC2626",
+  linkClicks: "#CA8A04",
+  cpm: "#4F46E5",
+};
+const CURRENCY_TREND_METRICS: TrendMetric[] = ["spend", "costPerResult", "cpm"];
+
 type PerformanceValues = {
   spend: number;
   reach: number;
@@ -278,7 +293,8 @@ function CampaignDetailContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("chart");
-  const [trendMetric, setTrendMetric] = useState<TrendMetric>("spend");
+  const [trendMetrics, setTrendMetrics] = useState<TrendMetric[]>(["spend"]);
+  const [chartSelectionMessage, setChartSelectionMessage] = useState("");
   const [showExportModal, setShowExportModal] = useState(false);
   const [reportKpiMetrics, setReportKpiMetrics] =
     useState<TrendMetric[]>(ALL_REPORT_METRICS);
@@ -510,6 +526,27 @@ function CampaignDetailContent() {
     cpm: "Cost per Mille (CPM)",
   };
 
+  const toggleTrendMetric = (metric: TrendMetric) => {
+    setChartSelectionMessage("");
+    setTrendMetrics((current) => {
+      if (current.includes(metric)) {
+        if (current.length === 1) {
+          setChartSelectionMessage("Keep at least one metric selected.");
+          return current;
+        }
+
+        return current.filter((item) => item !== metric);
+      }
+
+      if (current.length >= MAX_CHART_METRICS) {
+        setChartSelectionMessage("You can compare up to 3 metrics at a time.");
+        return current;
+      }
+
+      return [...current, metric];
+    });
+  };
+
   const hasMetric = useCallback(
     (metric: keyof PerformanceValues) =>
       Number(summary[metric] || 0) > 0 ||
@@ -562,7 +599,7 @@ function CampaignDetailContent() {
 
   const applyRecommendedReportSelection = () => {
     setReportKpiMetrics(availableReportMetrics);
-    setReportChartMetrics([trendMetric]);
+    setReportChartMetrics(trendMetrics);
     setReportTableMetrics([]);
     setIncludeAdSetsTable(true);
     setIncludeAdsTable(true);
@@ -577,10 +614,16 @@ function CampaignDetailContent() {
   };
 
   useEffect(() => {
-    if (!availableTrendMetrics.includes(trendMetric)) {
-      setTrendMetric("spend");
-    }
-  }, [availableTrendMetrics, trendMetric]);
+    setTrendMetrics((current) => {
+      const supported = current.filter((metric) =>
+        availableTrendMetrics.includes(metric),
+      );
+
+      return supported.length > 0
+        ? supported
+        : [availableTrendMetrics[0] || "spend"];
+    });
+  }, [availableTrendMetrics]);
 
   const summaryCards = [
     { label: "Total Spend", value: formatCurrency(summary.spend) },
@@ -838,21 +881,46 @@ function CampaignDetailContent() {
 
                     {viewMode === "chart" ? (
                       <>
-                        <div className="mb-4 flex flex-wrap gap-2">
-                          {availableTrendMetrics.map((metric) => (
-                            <button
-                              key={metric}
-                              type="button"
-                              onClick={() => setTrendMetric(metric)}
-                              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                                trendMetric === metric
-                                  ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                                  : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
-                              }`}
+                        <div className="mb-2 flex flex-wrap gap-2">
+                          {availableTrendMetrics.map((metric) => {
+                            const selected = trendMetrics.includes(metric);
+
+                            return (
+                              <button
+                                key={metric}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => toggleTrendMetric(metric)}
+                                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                                  selected
+                                    ? "border-transparent bg-[var(--text-main)] text-[var(--card-bg)]"
+                                    : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                                }`}
+                              >
+                                <span
+                                  className="h-2 w-2 rounded-full"
+                                  style={{
+                                    backgroundColor: CHART_COLORS[metric],
+                                  }}
+                                />
+                                {metricLabel[metric]}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="mb-4 flex min-h-5 items-center justify-between gap-3">
+                          <p className="text-[10px] text-[var(--text-muted)]">
+                            Select up to 3 metrics to compare.
+                          </p>
+                          {chartSelectionMessage && (
+                            <p
+                              role="status"
+                              className="text-[10px] font-semibold text-amber-600"
                             >
-                              {metricLabel[metric]}
-                            </button>
-                          ))}
+                              {chartSelectionMessage}
+                            </p>
+                          )}
                         </div>
 
                         {metrics.length > 0 ? (
@@ -882,35 +950,79 @@ function CampaignDetailContent() {
                                   tickLine={false}
                                 />
                                 <YAxis
+                                  yAxisId="currency"
+                                  orientation="left"
+                                  hide={
+                                    !trendMetrics.some((metric) =>
+                                      CURRENCY_TREND_METRICS.includes(metric),
+                                    )
+                                  }
+                                  tickFormatter={(value: number) =>
+                                    formatCurrency(Number(value))
+                                  }
                                   tick={{
                                     fontSize: 11,
                                     fill: "var(--text-muted)",
                                   }}
                                   axisLine={false}
                                   tickLine={false}
+                                  width={72}
+                                />
+                                <YAxis
+                                  yAxisId="standard"
+                                  orientation="right"
+                                  hide={
+                                    !trendMetrics.some(
+                                      (metric) =>
+                                        !CURRENCY_TREND_METRICS.includes(
+                                          metric,
+                                        ),
+                                    )
+                                  }
+                                  tick={{
+                                    fontSize: 11,
+                                    fill: "var(--text-muted)",
+                                  }}
+                                  axisLine={false}
+                                  tickLine={false}
+                                  width={48}
                                 />
                                 <Tooltip
                                   labelFormatter={(label: string | number) =>
                                     formatDisplayDate(String(label))
                                   }
-                                  formatter={(value: string | number) => [
-                                    formatMetric(trendMetric, Number(value)),
-                                    metricLabel[trendMetric],
-                                  ]}
+                                  formatter={(
+                                    value: string | number,
+                                    name: string,
+                                  ) => {
+                                    const metric = name as TrendMetric;
+                                    return [
+                                      formatMetric(metric, Number(value)),
+                                      metricLabel[metric] || name,
+                                    ];
+                                  }}
                                   contentStyle={{
                                     borderRadius: "10px",
                                     borderColor: "var(--border-soft)",
                                     fontSize: "12px",
                                   }}
                                 />
-                                <Line
-                                  type="monotone"
-                                  dataKey={trendMetric}
-                                  stroke="var(--primary)"
-                                  strokeWidth={3}
-                                  dot={false}
-                                  activeDot={{ r: 5 }}
-                                />
+                                {trendMetrics.map((metric) => (
+                                  <Line
+                                    key={metric}
+                                    type="monotone"
+                                    dataKey={metric}
+                                    yAxisId={
+                                      CURRENCY_TREND_METRICS.includes(metric)
+                                        ? "currency"
+                                        : "standard"
+                                    }
+                                    stroke={CHART_COLORS[metric]}
+                                    strokeWidth={3}
+                                    dot={false}
+                                    activeDot={{ r: 5 }}
+                                  />
+                                ))}
                               </LineChart>
                             </ResponsiveContainer>
                           </div>
@@ -1243,7 +1355,10 @@ function CampaignDetailContent() {
                             {metricLabel[metric]}
                           </span>
                           {formats.map((format) => (
-                            <div key={format.id} className="flex justify-center">
+                            <div
+                              key={format.id}
+                              className="flex justify-center"
+                            >
                               <button
                                 type="button"
                                 aria-label={`${metricLabel[metric]} as ${format.id}`}

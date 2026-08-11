@@ -1,9 +1,17 @@
 "use client";
 
+export const dynamic = "force-dynamic";
+
 import { downloadReportPdf } from "@/lib/report-pdf";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   CartesianGrid,
   Line,
@@ -14,101 +22,99 @@ import {
   YAxis,
 } from "recharts";
 
-type TrendMetric =
+type Metric =
   | "spend"
-  | "reach"
   | "impressions"
-  | "clicks"
+  | "cpm"
+  | "reach"
+  | "costPer1000Reached"
   | "frequency"
-  | "messagingConversationsStarted"
-  | "newMessagingContacts"
-  | "costPerResult"
-  | "linkClicks"
-  | "cpm";
-
-type PerformanceValues = {
-  spend: number;
-  reach: number;
-  impressions: number;
-  clicks: number;
-  ctr: number;
-  cpc: number;
-  cpm: number;
-  frequency: number;
-  results: number;
-  costPerResult: number;
-  linkClicks: number;
-  messagingConversationsStarted: number;
-  newMessagingContacts: number;
-};
-
-type DailyMetric = PerformanceValues & { date: string };
-type Campaign = Partial<PerformanceValues> & {
+  | "destinationClicks"
+  | "destinationCpc"
+  | "destinationCtr"
+  | "videoViews2s"
+  | "videoViews6s"
+  | "videoViews25"
+  | "videoViews50"
+  | "videoViews75"
+  | "videoViews100"
+  | "averagePlayTimePerUser"
+  | "averagePlayTimePerVideoView"
+  | "clicksAll"
+  | "conversions";
+type Values = Record<Metric, number>;
+type Campaign = {
   campaignId: string;
   campaignName: string;
-  status?: string;
-  objective?: string;
+  status?: string | null;
+  objective?: string | null;
+  budget?: number | null;
+  budgetMode?: string | null;
 };
-type AdSetRow = PerformanceValues & {
-  adSetId: string;
-  adSetName: string;
-  status?: string;
-};
-type AdRow = PerformanceValues & {
-  adId: string;
-  adName: string;
-  adSetName?: string;
-  status?: string;
+type Daily = Values & { date: string };
+type Breakdown = Values & {
+  id: string;
+  name: string;
+  secondary: string;
+  status?: string | null;
 };
 
-type BreakdownMetricKey =
-  | "spend"
-  | "reach"
-  | "impressions"
-  | "frequency"
-  | "clicks"
-  | "linkClicks"
-  | "messagingConversationsStarted"
-  | "newMessagingContacts"
-  | "ctr"
-  | "cpc"
-  | "costPerResult"
-  | "cpm";
-
-const ALL_REPORT_METRICS: TrendMetric[] = [
-  "spend",
-  "reach",
-  "impressions",
-  "clicks",
-  "frequency",
-  "messagingConversationsStarted",
-  "newMessagingContacts",
-  "costPerResult",
-  "linkClicks",
-  "cpm",
+const METRICS: {
+  id: Metric;
+  label: string;
+  kind?: "currency" | "percent" | "decimal" | "seconds";
+}[] = [
+  { id: "spend", label: "Spend", kind: "currency" },
+  { id: "impressions", label: "Impressions" },
+  { id: "cpm", label: "CPM", kind: "currency" },
+  { id: "reach", label: "Reach" },
+  {
+    id: "costPer1000Reached",
+    label: "Cost per 1,000 People Reached",
+    kind: "currency",
+  },
+  { id: "frequency", label: "Frequency", kind: "decimal" },
+  { id: "destinationClicks", label: "Clicks (Destination)" },
+  { id: "destinationCpc", label: "CPC (Destination)", kind: "currency" },
+  { id: "destinationCtr", label: "CTR (Destination)", kind: "percent" },
+  { id: "videoViews2s", label: "2-Second Video Views" },
+  { id: "videoViews6s", label: "6-Second Video Views" },
+  { id: "videoViews25", label: "Video Views at 25%" },
+  { id: "videoViews50", label: "Video Views at 50%" },
+  { id: "videoViews75", label: "Video Views at 75%" },
+  { id: "videoViews100", label: "Video Views at 100%" },
+  {
+    id: "averagePlayTimePerUser",
+    label: "Average Play Time per User",
+    kind: "seconds",
+  },
+  {
+    id: "averagePlayTimePerVideoView",
+    label: "Average Play Time per Video View",
+    kind: "seconds",
+  },
+  { id: "clicksAll", label: "Clicks (All)" },
+  { id: "conversions", label: "Conversions" },
 ];
-
-const ALL_COLUMNS: BreakdownMetricKey[] = [
+const ALL_METRICS = METRICS.map((item) => item.id);
+const DEFAULT_KPIS: Metric[] = [
   "spend",
-  "reach",
   "impressions",
-  "frequency",
-  "clicks",
-  "linkClicks",
-  "messagingConversationsStarted",
-  "newMessagingContacts",
-  "ctr",
-  "cpc",
-  "costPerResult",
-  "cpm",
+  "reach",
+  "destinationClicks",
+  "conversions",
 ];
-
-const DEFAULT_COLUMNS: BreakdownMetricKey[] = [
+const DEFAULT_COLUMNS: Metric[] = [
   "spend",
-  "reach",
   "impressions",
+  "reach",
   "frequency",
+  "destinationClicks",
+  "conversions",
 ];
+const EMPTY = Object.fromEntries(
+  ALL_METRICS.map((metric) => [metric, 0]),
+) as Values;
 
 function formatDate(value: string, includeYear = true) {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
@@ -121,177 +127,124 @@ function formatDate(value: string, includeYear = true) {
   });
 }
 
-function summarize(
-  apiSummary: Partial<PerformanceValues> | undefined,
-  campaign: Campaign | undefined,
-  metrics: DailyMetric[],
-): PerformanceValues {
-  const totals = metrics.reduce(
-    (result, row) => ({
-      spend: result.spend + Number(row.spend || 0),
-      reach: result.reach + Number(row.reach || 0),
-      impressions: result.impressions + Number(row.impressions || 0),
-      clicks: result.clicks + Number(row.clicks || 0),
-      results: result.results + Number(row.results || 0),
-      linkClicks: result.linkClicks + Number(row.linkClicks || 0),
-      messagingConversationsStarted:
-        result.messagingConversationsStarted +
-        Number(row.messagingConversationsStarted || 0),
-      newMessagingContacts:
-        result.newMessagingContacts + Number(row.newMessagingContacts || 0),
-    }),
-    {
-      spend: 0,
-      reach: 0,
-      impressions: 0,
-      clicks: 0,
-      results: 0,
-      linkClicks: 0,
-      messagingConversationsStarted: 0,
-      newMessagingContacts: 0,
-    },
-  );
+function title(value?: string | null) {
+  return value
+    ? value
+        .toLowerCase()
+        .split("_")
+        .map((word) => word[0].toUpperCase() + word.slice(1))
+        .join(" ")
+    : "—";
+}
 
-  const value = <K extends keyof typeof totals>(key: K) =>
-    Number(apiSummary?.[key] ?? campaign?.[key] ?? totals[key] ?? 0);
-  const spend = value("spend");
-  const reach = value("reach");
-  const impressions = value("impressions");
-  const clicks = value("clicks");
-  const results = value("results");
+function parseMetricList(raw: string | null, fallback: Metric[]) {
+  if (raw === null) return fallback;
+  return raw
+    .split(",")
+    .filter((item): item is Metric => ALL_METRICS.includes(item as Metric));
+}
 
+function normalizeBreakdown(row: any, kind: "adGroup" | "ad"): Breakdown {
+  const id = kind === "adGroup" ? row.adGroupId || row.id : row.adId || row.id;
+  const name =
+    kind === "adGroup" ? row.adGroupName || row.name : row.adName || row.name;
+  const secondary =
+    kind === "adGroup"
+      ? row.secondary || row.adGroupId || row.id
+      : row.secondary ||
+        `${row.adGroupName || "Ad"}${row.adFormat || row.assetType ? ` · ${row.adFormat || row.assetType}` : ""}`;
   return {
-    spend,
-    reach,
-    impressions,
-    clicks,
-    results,
-    linkClicks: value("linkClicks"),
-    messagingConversationsStarted: value("messagingConversationsStarted"),
-    newMessagingContacts: value("newMessagingContacts"),
-    ctr: Number(
-      apiSummary?.ctr ??
-        campaign?.ctr ??
-        (impressions > 0 ? (clicks / impressions) * 100 : 0),
-    ),
-    cpc: Number(
-      apiSummary?.cpc ?? campaign?.cpc ?? (clicks > 0 ? spend / clicks : 0),
-    ),
-    cpm: Number(
-      apiSummary?.cpm ??
-        campaign?.cpm ??
-        (impressions > 0 ? (spend / impressions) * 1000 : 0),
-    ),
-    frequency: Number(
-      apiSummary?.frequency ??
-        campaign?.frequency ??
-        (reach > 0 ? impressions / reach : 0),
-    ),
-    costPerResult: Number(
-      apiSummary?.costPerResult ??
-        campaign?.costPerResult ??
-        (results > 0 ? spend / results : 0),
-    ),
+    ...EMPTY,
+    ...row,
+    id: String(id || ""),
+    name: String(name || "Unnamed"),
+    secondary: String(secondary || ""),
+    status: row.status,
   };
 }
 
 function CampaignReportContent() {
   const { status } = useSession();
   const router = useRouter();
-  const params = useParams();
-  const searchParams = useSearchParams();
-  const reportRef = useRef<HTMLDivElement>(null);
-
-  const rawCampaignId = params.campaignId;
-  const campaignId = Array.isArray(rawCampaignId)
-    ? rawCampaignId[0]
-    : String(rawCampaignId || "");
-  const clientId = searchParams.get("clientId") || "";
-  const start = searchParams.get("start") || "";
-  const end = searchParams.get("end") || "";
-
-  const parseMetrics = (key: string, fallback: TrendMetric[]) => {
-    const raw = searchParams.get(key);
-    if (raw === null) return fallback;
-    return raw
-      .split(",")
-      .filter((item): item is TrendMetric =>
-        ALL_REPORT_METRICS.includes(item as TrendMetric),
-      );
-  };
-
-  const kpiMetrics = parseMetrics("kpis", ALL_REPORT_METRICS);
-  const chartMetrics = parseMetrics("charts", ["spend"]);
-  const tableMetrics = parseMetrics("tables", []);
-  const selectedSections = new Set(
-    (searchParams.get("sections") ?? "adSetsTable,adsTable")
-      .split(",")
-      .filter(Boolean),
+  const route = useParams<{ campaignId: string }>();
+  const search = useSearchParams();
+  const campaignId = route.campaignId || "";
+  const clientId = search.get("clientId") || "";
+  const start = search.get("start") || "";
+  const end = search.get("end") || "";
+  const kpiMetrics = useMemo(
+    () => parseMetricList(search.get("kpis"), DEFAULT_KPIS),
+    [search],
+  );
+  const chartMetrics = useMemo(
+    () => parseMetricList(search.get("charts"), ["spend"]),
+    [search],
+  );
+  const tableMetrics = useMemo(
+    () => parseMetricList(search.get("tables"), []),
+    [search],
+  );
+  const sections = useMemo(
+    () =>
+      new Set(
+        (search.get("sections") ?? "adGroupsTable,adsTable")
+          .split(",")
+          .filter(Boolean),
+      ),
+    [search],
+  );
+  const adGroupColumns = useMemo(
+    () => parseMetricList(search.get("adGroupColumns"), DEFAULT_COLUMNS),
+    [search],
+  );
+  const adColumns = useMemo(
+    () => parseMetricList(search.get("adColumns"), DEFAULT_COLUMNS),
+    [search],
   );
 
-  const parseColumns = (key: string) => {
-    const raw = searchParams.get(key);
-    if (!raw) return DEFAULT_COLUMNS;
-    const columns = raw
-      .split(",")
-      .filter((item): item is BreakdownMetricKey =>
-        ALL_COLUMNS.includes(item as BreakdownMetricKey),
-      );
-    return columns.length > 0 ? columns : DEFAULT_COLUMNS;
-  };
-
-  const adSetColumns = parseColumns("adSetColumns");
-  const adColumns = parseColumns("adColumns");
-
   const [campaign, setCampaign] = useState<Campaign | null>(null);
-  const [summary, setSummary] = useState<PerformanceValues | null>(null);
-  const [metrics, setMetrics] = useState<DailyMetric[]>([]);
-  const [adSets, setAdSets] = useState<AdSetRow[]>([]);
-  const [ads, setAds] = useState<AdRow[]>([]);
+  const [summary, setSummary] = useState<Values>({ ...EMPTY });
+  const [daily, setDaily] = useState<Daily[]>([]);
+  const [adGroups, setAdGroups] = useState<Breakdown[]>([]);
+  const [ads, setAds] = useState<Breakdown[]>([]);
   const [currency, setCurrency] = useState("USD");
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
+  const [exportError, setExportError] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
-
-  const loadReport = useCallback(async () => {
-    if (status !== "authenticated" || !clientId || !campaignId) {
-      setLoading(false);
+  const load = useCallback(async () => {
+    if (
+      status !== "authenticated" ||
+      !clientId ||
+      !campaignId ||
+      !start ||
+      !end
+    )
       return;
-    }
-
     setLoading(true);
     setError("");
     try {
-      const query = new URLSearchParams({ clientId, start, end, campaignId });
+      const params = new URLSearchParams({ clientId, start, end });
       const response = await fetch(
-        `/api/meta/ads-breakdown?${query.toString()}`,
+        `/api/tiktok-ads/campaigns/${encodeURIComponent(campaignId)}?${params}`,
         { cache: "no-store" },
       );
       const data = await response.json();
-      if (!response.ok || data.error) {
+      if (!response.ok || data.error)
         throw new Error(data.error || "Unable to load campaign report.");
-      }
-
-      const nextMetrics: DailyMetric[] = data.metrics || [];
-      const nextCampaign: Campaign =
-        data.campaign ||
-        (data.campaignBreakdown || []).find(
-          (item: Campaign) => item.campaignId === campaignId,
-        ) ||
-        data.campaignBreakdown?.[0] || {
-          campaignId,
-          campaignName: `Campaign ${campaignId}`,
-        };
-
-      setCampaign(nextCampaign);
-      setMetrics(nextMetrics);
-      setAdSets(data.adSetBreakdown || []);
-      setAds(data.adBreakdown || []);
-      setSummary(summarize(data.summary, nextCampaign, nextMetrics));
+      setCampaign(data.campaign);
+      setSummary({ ...EMPTY, ...(data.summary || {}) });
+      setDaily((data.daily || []).map((row: Daily) => ({ ...EMPTY, ...row })));
+      setAdGroups(
+        (data.adGroups || []).map((row: any) =>
+          normalizeBreakdown(row, "adGroup"),
+        ),
+      );
+      setAds((data.ads || []).map((row: any) => normalizeBreakdown(row, "ad")));
       setCurrency(data.currency || "USD");
     } catch (requestError) {
       setError(
@@ -303,137 +256,195 @@ function CampaignReportContent() {
       setLoading(false);
     }
   }, [status, clientId, campaignId, start, end]);
-
   useEffect(() => {
-    void loadReport();
-  }, [loadReport]);
+    void load();
+  }, [load]);
 
-  const formatCurrency = useCallback(
-    (value: number) =>
+  const money = useCallback(
+    (amount: number) =>
       new Intl.NumberFormat("en-US", {
         style: "currency",
         currency,
         maximumFractionDigits: 2,
-      }).format(Number(value || 0)),
+      }).format(amount || 0),
     [currency],
   );
-
-  const metricLabels: Record<TrendMetric, string> = {
-    spend: "Spend",
-    reach: "Reach",
-    impressions: "Impressions",
-    clicks: "Clicks",
-    frequency: "Frequency",
-    messagingConversationsStarted: "Messaging Conversations Started",
-    newMessagingContacts: "New Messaging Contacts",
-    costPerResult: "Cost per Result",
-    linkClicks: "Link Clicks",
-    cpm: "Cost per Mille (CPM)",
-  };
-
-  const formatMetric = (metric: TrendMetric, value: number) => {
-    if (["spend", "costPerResult", "cpm"].includes(metric)) {
-      return formatCurrency(value);
-    }
-    if (metric === "frequency") return Number(value || 0).toFixed(2);
-    return Number(value || 0).toLocaleString();
-  };
-
-  const kpis = summary
-    ? [
-        { id: "spend" as const, label: "Total Spend", value: formatCurrency(summary.spend) },
-        { id: "reach" as const, label: "Total Reach", value: summary.reach.toLocaleString() },
-        { id: "impressions" as const, label: "Impressions", value: summary.impressions.toLocaleString() },
-        { id: "clicks" as const, label: "Clicks", value: summary.clicks.toLocaleString() },
-        { id: "frequency" as const, label: "Frequency", value: summary.frequency.toFixed(2) },
-        {
-          id: "messagingConversationsStarted" as const,
-          label: "Messaging Conversations Started",
-          value: summary.messagingConversationsStarted.toLocaleString(),
-        },
-        {
-          id: "newMessagingContacts" as const,
-          label: "New Messaging Contacts",
-          value: summary.newMessagingContacts.toLocaleString(),
-        },
-        {
-          id: "costPerResult" as const,
-          label: "Cost per Result",
-          value: formatCurrency(summary.costPerResult),
-        },
-        { id: "linkClicks" as const, label: "Link Clicks", value: summary.linkClicks.toLocaleString() },
-        { id: "cpm" as const, label: "Cost per Mille (CPM)", value: formatCurrency(summary.cpm) },
-      ].filter((item) => kpiMetrics.includes(item.id))
-    : [];
+  const format = useCallback(
+    (key: Metric, amount: number) => {
+      const kind = METRICS.find((item) => item.id === key)?.kind;
+      if (kind === "currency") return money(amount);
+      if (kind === "percent") return `${Number(amount || 0).toFixed(2)}%`;
+      if (kind === "decimal") return Number(amount || 0).toFixed(2);
+      if (kind === "seconds") return `${Number(amount || 0).toFixed(2)}s`;
+      return Math.round(amount || 0).toLocaleString();
+    },
+    [money],
+  );
+  const label = (metric: Metric) =>
+    METRICS.find((item) => item.id === metric)?.label || metric;
 
   const downloadPdf = async () => {
-    if (!reportRef.current || exporting) return;
+    if (exporting) return;
     setExporting(true);
+    setExportError("");
     try {
+      const reportTables = Array.from(
+        { length: Math.ceil(tableMetrics.length / 4) },
+        (_, index) => tableMetrics.slice(index * 4, index * 4 + 4),
+      ).map((metricGroup, index) => ({
+        title: `Daily Performance${tableMetrics.length > 4 ? ` ${index + 1}` : ""}`,
+        columns: ["Date", ...metricGroup.map(label)],
+        rows: daily.map((row) => [
+          formatDate(row.date),
+          ...metricGroup.map((metric) => format(metric, row[metric])),
+        ]),
+      }));
+
+      if (sections.has("adGroupsTable")) {
+        reportTables.push({
+          title: "Ad Groups",
+          columns: ["Name", "Status", ...adGroupColumns.map(label)],
+          rows: adGroups.map((row) => [
+            `${row.name}\n${row.secondary}`,
+            title(row.status),
+            ...adGroupColumns.map((metric) => format(metric, row[metric])),
+          ]),
+        });
+      }
+      if (sections.has("adsTable")) {
+        reportTables.push({
+          title: "Ads",
+          columns: ["Name", "Status", ...adColumns.map(label)],
+          rows: ads.map((row) => [
+            `${row.name}\n${row.secondary}`,
+            title(row.status),
+            ...adColumns.map((metric) => format(metric, row[metric])),
+          ]),
+        });
+      }
+
       await downloadReportPdf(
-        reportRef.current,
-        `${(campaign?.campaignName || "Campaign").replace(/[^a-z0-9]+/gi, "-")}-${start}-${end}.pdf`,
+        {
+          brand: "MERIDIAN | TIKTOK ADS",
+          brandColor: [254, 44, 85],
+          title: campaign?.campaignName || "Campaign Report",
+          meta: [
+            `${title(campaign?.objective)} | ID ${campaignId}`,
+            `${formatDate(start)} to ${formatDate(end)}`,
+          ],
+          kpis: kpiMetrics.map((metric) => ({
+            label: label(metric),
+            value: format(metric, summary[metric]),
+          })),
+          charts: chartMetrics.map((metric) => ({
+            title: `${label(metric)} Over Time`,
+            subtitle: `Daily ${label(metric).toLowerCase()}`,
+            labels: daily.map((row) => formatDate(row.date, false)),
+            values: daily.map((row) => Number(row[metric] || 0)),
+            color: [254, 44, 85] as [number, number, number],
+            formatValue: (value: number) => format(metric, value),
+          })),
+          tables: reportTables,
+        },
+        `${(campaign?.campaignName || "TikTok-Campaign").replace(/[^a-z0-9]+/gi, "-")}-${start}-${end}.pdf`,
       );
     } catch (downloadError) {
-      console.error("Campaign PDF export failed:", downloadError);
+      console.error("TikTok campaign PDF export failed:", downloadError);
+      setExportError("Unable to create the PDF. Please try again.");
     } finally {
       setExporting(false);
     }
   };
 
-  if (status === "loading" || loading) {
-    return <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">Preparing campaign report...</div>;
-  }
+  if (status === "loading" || loading)
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
+        Preparing TikTok campaign report...
+      </div>
+    );
 
   return (
     <div className="min-h-screen bg-slate-100 px-4 py-8 text-slate-950 sm:px-8">
       <div className="no-export mx-auto mb-4 flex max-w-6xl items-center justify-between gap-3">
-        <button type="button" onClick={() => window.close()} className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700">Close</button>
-        <button type="button" onClick={downloadPdf} disabled={exporting || !!error} className="rounded-full bg-red-500 px-5 py-2 text-xs font-semibold text-white disabled:opacity-50">
+        <button
+          type="button"
+          onClick={() => window.close()}
+          className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+        >
+          Close
+        </button>
+        <button
+          type="button"
+          onClick={downloadPdf}
+          disabled={exporting || !!error}
+          className="rounded-full bg-[#FE2C55] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+        >
           {exporting ? "Creating PDF..." : "Download PDF"}
         </button>
       </div>
-
+      {exportError && (
+        <div className="no-export mx-auto mb-4 max-w-6xl rounded-xl border border-red-200 bg-white px-4 py-3 text-sm text-red-700">
+          {exportError}
+        </div>
+      )}
       {error ? (
-        <div className="mx-auto max-w-6xl rounded-xl border border-red-200 bg-white p-8 text-sm text-red-700">{error}</div>
+        <div className="mx-auto max-w-6xl rounded-xl border border-red-200 bg-white p-8 text-sm text-red-700">
+          {error}
+        </div>
       ) : (
-        <div ref={reportRef} className="mx-auto max-w-6xl bg-white p-8 sm:p-10">
-          <header className="mb-8 border-b border-slate-200 pb-6" data-pdf-section>
-            <p className="text-sm font-black tracking-[0.18em] text-red-500">MERIDIAN</p>
-            <h1 className="mt-2 text-3xl font-black">{campaign?.campaignName || "Campaign Report"}</h1>
-            <p className="mt-2 text-sm text-slate-500">
-              {campaign?.objective || "Campaign performance"} · ID {campaignId}
+        <div className="mx-auto max-w-6xl bg-white p-8 sm:p-10">
+          <header
+            className="mb-8 border-b border-slate-200 pb-6"
+            data-pdf-section
+          >
+            <p className="text-sm font-black tracking-[0.18em] text-[#FE2C55]">
+              MERIDIAN · TIKTOK ADS
             </p>
-            <p className="mt-1 text-xs text-slate-500">{formatDate(start)} to {formatDate(end)}</p>
+            <h1 className="mt-2 text-3xl font-black">
+              {campaign?.campaignName || "Campaign Report"}
+            </h1>
+            <p className="mt-2 text-sm text-slate-500">
+              {title(campaign?.objective)} · ID {campaignId}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {formatDate(start)} to {formatDate(end)}
+            </p>
           </header>
 
-          {kpis.length > 0 && (
+          {kpiMetrics.length > 0 && (
             <section className="mb-10" data-pdf-section>
               <h2 className="mb-4 text-lg font-black">Campaign Summary</h2>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {kpis.map((item) => (
-                  <div key={item.id} className="rounded-xl border border-slate-200 p-5">
-                    <p className="text-xs font-semibold text-slate-500">{item.label}</p>
-                    <p className="mt-2 text-2xl font-black">{item.value}</p>
+                {kpiMetrics.map((selectedMetric) => (
+                  <div
+                    key={selectedMetric}
+                    className="rounded-xl border border-slate-200 p-5"
+                  >
+                    <p className="text-xs font-semibold text-slate-500">
+                      {label(selectedMetric)}
+                    </p>
+                    <p className="mt-2 text-2xl font-black">
+                      {format(selectedMetric, summary[selectedMetric])}
+                    </p>
                   </div>
                 ))}
               </div>
             </section>
           )}
 
-          {chartMetrics.map((chartMetric) => (
-            <section key={chartMetric} className="mb-10" data-pdf-section>
+          {chartMetrics.map((selectedMetric) => (
+            <section key={selectedMetric} className="mb-10" data-pdf-section>
               <h2 className="text-lg font-black">
-                {metricLabels[chartMetric]} Over Time
+                {label(selectedMetric)} Over Time
               </h2>
               <p className="mb-5 mt-1 text-xs text-slate-500">
-                Daily {metricLabels[chartMetric].toLowerCase()}
+                Daily {label(selectedMetric).toLowerCase()}
               </p>
-              {metrics.length > 0 ? (
+              {daily.length ? (
                 <div className="h-[360px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart
-                      data={metrics}
+                      data={daily}
                       margin={{ top: 10, right: 24, left: 8, bottom: 5 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -448,17 +459,16 @@ function CampaignReportContent() {
                       <Tooltip
                         labelFormatter={(value) => formatDate(String(value))}
                         formatter={(value: number) => [
-                          formatMetric(chartMetric, Number(value || 0)),
-                          metricLabels[chartMetric],
+                          format(selectedMetric, Number(value || 0)),
+                          label(selectedMetric),
                         ]}
                       />
                       <Line
                         type="monotone"
-                        dataKey={chartMetric}
-                        stroke="#ef4444"
+                        dataKey={selectedMetric}
+                        stroke="#FE2C55"
                         strokeWidth={2.5}
                         dot={false}
-                        connectNulls={false}
                       />
                     </LineChart>
                   </ResponsiveContainer>
@@ -489,32 +499,26 @@ function CampaignReportContent() {
                   <thead className="bg-slate-50 text-xs text-slate-500">
                     <tr>
                       <th className="px-4 py-3 text-left">Date</th>
-                      {metricGroup.map((tableMetric) => (
+                      {metricGroup.map((selectedMetric) => (
                         <th
-                          key={tableMetric}
+                          key={selectedMetric}
                           className="px-4 py-3 text-right"
                         >
-                          {metricLabels[tableMetric]}
+                          {label(selectedMetric)}
                         </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {metrics.map((row) => (
-                      <tr
-                        key={row.date}
-                        className="border-t border-slate-200"
-                      >
+                    {daily.map((row) => (
+                      <tr key={row.date} className="border-t border-slate-200">
                         <td className="px-4 py-3">{formatDate(row.date)}</td>
-                        {metricGroup.map((tableMetric) => (
+                        {metricGroup.map((selectedMetric) => (
                           <td
-                            key={tableMetric}
+                            key={selectedMetric}
                             className="px-4 py-3 text-right"
                           >
-                            {formatMetric(
-                              tableMetric,
-                              Number(row[tableMetric] || 0),
-                            )}
+                            {format(selectedMetric, row[selectedMetric])}
                           </td>
                         ))}
                       </tr>
@@ -525,12 +529,21 @@ function CampaignReportContent() {
             </section>
           ))}
 
-          {selectedSections.has("adSetsTable") && (
-            <BreakdownReportTable title="Ad Sets" rows={adSets.map((row) => ({ ...row, id: row.adSetId, name: row.adSetName }))} columns={adSetColumns} formatCurrency={formatCurrency} />
+          {sections.has("adGroupsTable") && (
+            <BreakdownReportTable
+              title="Ad Groups"
+              rows={adGroups}
+              columns={adGroupColumns}
+              format={format}
+            />
           )}
-
-          {selectedSections.has("adsTable") && (
-            <BreakdownReportTable title="Ads" rows={ads.map((row) => ({ ...row, id: row.adId, name: row.adName, parentName: row.adSetName }))} columns={adColumns} formatCurrency={formatCurrency} />
+          {sections.has("adsTable") && (
+            <BreakdownReportTable
+              title="Ads"
+              rows={ads}
+              columns={adColumns}
+              format={format}
+            />
           )}
         </div>
       )}
@@ -538,37 +551,80 @@ function CampaignReportContent() {
   );
 }
 
-type BreakdownRow = PerformanceValues & { id: string; name: string; parentName?: string; status?: string };
-
-function BreakdownReportTable({ title, rows, columns, formatCurrency }: { title: string; rows: BreakdownRow[]; columns: BreakdownMetricKey[]; formatCurrency: (value: number) => string }) {
-  const labels: Record<BreakdownMetricKey, string> = {
-    spend: "Spend", reach: "Reach", impressions: "Impressions", frequency: "Frequency", clicks: "Clicks", linkClicks: "Link Clicks", messagingConversationsStarted: "Messaging Conversations", newMessagingContacts: "New Contacts", ctr: "CTR", cpc: "CPC", costPerResult: "Cost per Result", cpm: "CPM",
-  };
-  const renderValue = (row: BreakdownRow, column: BreakdownMetricKey) => {
-    const value = Number(row[column] || 0);
-    if (["spend", "cpc", "costPerResult", "cpm"].includes(column)) return formatCurrency(value);
-    if (column === "frequency") return value.toFixed(2);
-    if (column === "ctr") return `${value.toFixed(2)}%`;
-    return value.toLocaleString();
-  };
-
+function BreakdownReportTable({
+  title: heading,
+  rows,
+  columns,
+  format,
+}: {
+  title: string;
+  rows: Breakdown[];
+  columns: Metric[];
+  format: (metric: Metric, value: number) => string;
+}) {
+  const label = (metric: Metric) =>
+    METRICS.find((item) => item.id === metric)?.label || metric;
   return (
     <section className="mb-10" data-pdf-section>
-      <h2 className="mb-1 text-lg font-black">{title}</h2>
-      <p className="mb-4 text-xs text-slate-500">{rows.length} {title.toLowerCase()}</p>
+      <h2 className="mb-1 text-lg font-black">{heading}</h2>
+      <p className="mb-4 text-xs text-slate-500">
+        {rows.length} {heading.toLowerCase()}
+      </p>
       <div className="overflow-hidden rounded-xl border border-slate-200">
-        <table className="w-full text-[11px]">
-          <thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-3 text-left">Name</th><th className="px-3 py-3 text-left">Status</th>{columns.map((column) => <th key={column} className="px-3 py-3 text-right">{labels[column]}</th>)}</tr></thead>
-          <tbody>{rows.map((row) => <tr key={row.id} className="border-t border-slate-200"><td className="max-w-[260px] px-3 py-3"><p className="font-semibold">{row.name}</p><p className="mt-0.5 text-[9px] text-slate-400">{row.parentName ? `${row.parentName} · ` : ""}ID {row.id}</p></td><td className="px-3 py-3">{row.status || "Unknown"}</td>{columns.map((column) => <td key={column} className="px-3 py-3 text-right">{renderValue(row, column)}</td>)}</tr>)}</tbody>
+        <table className="w-full text-[10px]">
+          <thead className="bg-slate-50 text-slate-500">
+            <tr>
+              <th className="px-3 py-3 text-left">Name</th>
+              <th className="px-3 py-3 text-left">Status</th>
+              {columns.map((column) => (
+                <th key={column} className="px-3 py-3 text-right">
+                  {label(column)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length ? (
+              rows.map((row) => (
+                <tr key={row.id} className="border-t border-slate-200">
+                  <td className="max-w-[240px] px-3 py-3">
+                    <p className="font-semibold">{row.name}</p>
+                    <p className="mt-0.5 text-[9px] text-slate-400">
+                      {row.secondary}
+                    </p>
+                  </td>
+                  <td className="px-3 py-3">{title(row.status)}</td>
+                  {columns.map((column) => (
+                    <td key={column} className="px-3 py-3 text-right">
+                      {format(column, row[column])}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={columns.length + 2}
+                  className="px-3 py-10 text-center text-slate-400"
+                >
+                  No {heading.toLowerCase()} available for this report.
+                </td>
+              </tr>
+            )}
+          </tbody>
         </table>
       </div>
     </section>
   );
 }
 
-export default function CampaignReportPage() {
+export default function TikTokCampaignReportPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm">Preparing campaign report...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-8 text-sm">Preparing TikTok campaign report...</div>
+      }
+    >
       <CampaignReportContent />
     </Suspense>
   );

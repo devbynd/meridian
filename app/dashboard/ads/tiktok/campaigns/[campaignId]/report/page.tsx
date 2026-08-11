@@ -2,7 +2,6 @@
 
 export const dynamic = "force-dynamic";
 
-import { downloadReportPdf } from "@/lib/report-pdf";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -10,7 +9,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import {
@@ -117,6 +115,26 @@ const EMPTY = Object.fromEntries(
   ALL_METRICS.map((metric) => [metric, 0]),
 ) as Values;
 
+function finiteNumber(value: unknown) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  const normalized = String(value ?? "")
+    .trim()
+    .replace(/[,%$€£₱\s]/g, "")
+    .replace(/^\((.*)\)$/, "-$1");
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function normalizeValues(source: unknown): Values {
+  const row = source && typeof source === "object" ? source : {};
+  return Object.fromEntries(
+    ALL_METRICS.map((metric) => [
+      metric,
+      finiteNumber((row as Record<string, unknown>)[metric]),
+    ]),
+  ) as Values;
+}
+
 function formatDate(value: string, includeYear = true) {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
   const date = new Date(year, month - 1, day);
@@ -155,8 +173,8 @@ function normalizeBreakdown(row: any, kind: "adGroup" | "ad"): Breakdown {
       : row.secondary ||
         `${row.adGroupName || "Ad"}${row.adFormat || row.assetType ? ` · ${row.adFormat || row.assetType}` : ""}`;
   return {
-    ...EMPTY,
     ...row,
+    ...normalizeValues(row),
     id: String(id || ""),
     name: String(name || "Unnamed"),
     secondary: String(secondary || ""),
@@ -169,7 +187,6 @@ function CampaignReportContent() {
   const router = useRouter();
   const route = useParams<{ campaignId: string }>();
   const search = useSearchParams();
-  const reportRef = useRef<HTMLDivElement>(null);
   const campaignId = route.campaignId || "";
   const clientId = search.get("clientId") || "";
   const start = search.get("start") || "";
@@ -239,8 +256,13 @@ function CampaignReportContent() {
       if (!response.ok || data.error)
         throw new Error(data.error || "Unable to load campaign report.");
       setCampaign(data.campaign);
-      setSummary({ ...EMPTY, ...(data.summary || {}) });
-      setDaily((data.daily || []).map((row: Daily) => ({ ...EMPTY, ...row })));
+      setSummary(normalizeValues(data.summary));
+      setDaily(
+        (data.daily || []).map((row: Record<string, unknown>) => ({
+          ...normalizeValues(row),
+          date: String(row.date || ""),
+        })),
+      );
       setAdGroups(
         (data.adGroups || []).map((row: any) =>
           normalizeBreakdown(row, "adGroup"),
@@ -263,22 +285,30 @@ function CampaignReportContent() {
   }, [load]);
 
   const money = useCallback(
-    (amount: number) =>
-      new Intl.NumberFormat("en-US", {
+    (amount: number) => {
+      const currencyCode = String(currency || "USD")
+        .trim()
+        .toUpperCase();
+      const safeCurrency = /^[A-Z]{3}$/.test(currencyCode)
+        ? currencyCode
+        : "USD";
+      return new Intl.NumberFormat("en-US", {
         style: "currency",
-        currency,
+        currency: safeCurrency,
         maximumFractionDigits: 2,
-      }).format(amount || 0),
+      }).format(finiteNumber(amount));
+    },
     [currency],
   );
   const format = useCallback(
     (key: Metric, amount: number) => {
       const kind = METRICS.find((item) => item.id === key)?.kind;
-      if (kind === "currency") return money(amount);
-      if (kind === "percent") return `${Number(amount || 0).toFixed(2)}%`;
-      if (kind === "decimal") return Number(amount || 0).toFixed(2);
-      if (kind === "seconds") return `${Number(amount || 0).toFixed(2)}s`;
-      return Math.round(amount || 0).toLocaleString();
+      const value = finiteNumber(amount);
+      if (kind === "currency") return money(value);
+      if (kind === "percent") return `${value.toFixed(2)}%`;
+      if (kind === "decimal") return value.toFixed(2);
+      if (kind === "seconds") return `${value.toFixed(2)}s`;
+      return Math.round(value).toLocaleString();
     },
     [money],
   );
@@ -286,37 +316,97 @@ function CampaignReportContent() {
     METRICS.find((item) => item.id === metric)?.label || metric;
 
   const downloadPdf = async () => {
-    if (!reportRef.current || exporting) return;
-    const reportRoot = reportRef.current;
+    if (exporting) return;
     setExporting(true);
     setExportError("");
-    reportRoot.classList.add("pdf-export-safe");
     try {
-      if (document.fonts?.ready) await document.fonts.ready;
-      await Promise.all(
-        Array.from(reportRoot.querySelectorAll("img")).map(async (image) => {
-          if (image.complete) return;
-          try {
-            await image.decode();
-          } catch {
-            // html2canvas can still render the rest of the report.
-          }
-        }),
-      );
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
-      await downloadReportPdf(
-        reportRoot,
-        `${(campaign?.campaignName || "TikTok-Campaign").replace(/[^a-z0-9]+/gi, "-")}-${start}-${end}.pdf`,
-      );
+      const reportTables = Array.from(
+        { length: Math.ceil(tableMetrics.length / 4) },
+        (_, index) => tableMetrics.slice(index * 4, index * 4 + 4),
+      ).map((metricGroup, index) => ({
+        title: `Daily Performance${tableMetrics.length > 4 ? ` ${index + 1}` : ""}`,
+        columns: ["Date", ...metricGroup.map(label)],
+        rows: daily.map((row) => [
+          formatDate(row.date),
+          ...metricGroup.map((metric) => format(metric, row[metric])),
+        ]),
+      }));
+
+      if (sections.has("adGroupsTable")) {
+        reportTables.push({
+          title: "Ad Groups",
+          columns: ["Name", "Status", ...adGroupColumns.map(label)],
+          rows: adGroups.map((row) => [
+            `${row.name}\n${row.secondary}`,
+            title(row.status),
+            ...adGroupColumns.map((metric) => format(metric, row[metric])),
+          ]),
+        });
+      }
+      if (sections.has("adsTable")) {
+        reportTables.push({
+          title: "Ads",
+          columns: ["Name", "Status", ...adColumns.map(label)],
+          rows: ads.map((row) => [
+            `${row.name}\n${row.secondary}`,
+            title(row.status),
+            ...adColumns.map((metric) => format(metric, row[metric])),
+          ]),
+        });
+      }
+
+      const report = {
+          brand: "MERIDIAN | TIKTOK ADS",
+          brandColor: [254, 44, 85],
+          title: campaign?.campaignName || "Campaign Report",
+          meta: [
+            `${title(campaign?.objective)} | ID ${campaignId}`,
+            `${formatDate(start)} to ${formatDate(end)}`,
+          ],
+          kpis: kpiMetrics.map((metric) => ({
+            label: label(metric),
+            value: format(metric, summary[metric]),
+          })),
+          charts: chartMetrics.map((metric) => ({
+            title: `${label(metric)} Over Time`,
+            subtitle: `Daily ${label(metric).toLowerCase()}`,
+            labels: daily.map((row) => formatDate(row.date, false)),
+            values: daily.map((row) => finiteNumber(row[metric])),
+            color: [254, 44, 85],
+          })),
+          tables: reportTables,
+        };
+      const filename = `${(campaign?.campaignName || "TikTok-Campaign").replace(/[^a-z0-9]+/gi, "-")}-${start}-${end}.pdf`;
+      const response = await fetch("/api/tiktok-ads/report-pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId, filename, report }),
+      });
+      if (!response.ok) {
+        const contentType = response.headers.get("content-type") || "";
+        const detail = contentType.includes("application/json")
+          ? (await response.json()).error
+          : await response.text();
+        throw new Error(detail || `PDF service returned ${response.status}.`);
+      }
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("The PDF service returned an empty file.");
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
     } catch (downloadError) {
       console.error("TikTok campaign PDF export failed:", downloadError);
       setExportError(
-        "Unable to create the PDF. Please try again, or select fewer report sections.",
+        downloadError instanceof Error && downloadError.message
+          ? `Unable to create the PDF: ${downloadError.message}`
+          : "Unable to create the PDF. Please try again.",
       );
     } finally {
-      reportRoot.classList.remove("pdf-export-safe");
       setExporting(false);
     }
   };
@@ -330,36 +420,6 @@ function CampaignReportContent() {
 
   return (
     <div className="min-h-screen bg-slate-100 px-4 py-8 text-slate-950 sm:px-8">
-      <style>{`
-        .pdf-export-safe,
-        .pdf-export-safe * {
-          color: #111827 !important;
-          border-color: #e5e7eb !important;
-          background-color: transparent !important;
-          background-image: none !important;
-          box-shadow: none !important;
-          text-shadow: none !important;
-          outline-color: #e5e7eb !important;
-          text-decoration-color: #111827 !important;
-        }
-        .pdf-export-safe {
-          background-color: #ffffff !important;
-        }
-        .pdf-export-safe thead,
-        .pdf-export-safe thead tr,
-        .pdf-export-safe thead th {
-          background-color: #f8fafc !important;
-        }
-        .pdf-export-safe svg text {
-          fill: #111827 !important;
-        }
-        .pdf-export-safe .recharts-cartesian-grid line {
-          stroke: #e5e7eb !important;
-        }
-        .pdf-export-safe .recharts-line path {
-          stroke: #fe2c55 !important;
-        }
-      `}</style>
       <div className="no-export mx-auto mb-4 flex max-w-6xl items-center justify-between gap-3">
         <button
           type="button"
@@ -387,7 +447,7 @@ function CampaignReportContent() {
           {error}
         </div>
       ) : (
-        <div ref={reportRef} className="mx-auto max-w-6xl bg-white p-8 sm:p-10">
+        <div className="mx-auto max-w-6xl bg-white p-8 sm:p-10">
           <header
             className="mb-8 border-b border-slate-200 pb-6"
             data-pdf-section

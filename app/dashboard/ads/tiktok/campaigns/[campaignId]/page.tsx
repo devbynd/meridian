@@ -6,7 +6,11 @@ import Sidebar from "@/components/sidebar";
 import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  useParams,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
@@ -39,6 +43,7 @@ type Metric =
   | "clicksAll"
   | "conversions";
 type MetricReportFormat = "kpi" | "chart" | "table";
+type DatePreset = "last7" | "last30" | "thisMonth" | "custom";
 type Values = Record<Metric, number>;
 type Campaign = {
   campaignId: string;
@@ -109,6 +114,34 @@ const RECOMMENDED_KPIS: Metric[] = [
   "destinationClicks",
   "conversions",
 ];
+const MAX_CHART_METRICS = 3;
+const CHART_COLORS: Record<Metric, string> = {
+  spend: "#FE2C55",
+  impressions: "#2563EB",
+  cpm: "#7C3AED",
+  reach: "#16A34A",
+  costPer1000Reached: "#DC2626",
+  frequency: "#0891B2",
+  destinationClicks: "#F97316",
+  destinationCpc: "#4F46E5",
+  destinationCtr: "#CA8A04",
+  videoViews2s: "#DB2777",
+  videoViews6s: "#0D9488",
+  videoViews25: "#9333EA",
+  videoViews50: "#0284C7",
+  videoViews75: "#65A30D",
+  videoViews100: "#EA580C",
+  averagePlayTimePerUser: "#C026D3",
+  averagePlayTimePerVideoView: "#0F766E",
+  clicksAll: "#D97706",
+  conversions: "#059669",
+};
+const CURRENCY_METRICS: Metric[] = [
+  "spend",
+  "cpm",
+  "costPer1000Reached",
+  "destinationCpc",
+];
 
 function dateString(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -126,6 +159,13 @@ function chartDate(value: string) {
     day: "numeric",
   });
 }
+function displayDate(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
 function title(value?: string | null) {
   return value
     ? value
@@ -136,7 +176,7 @@ function title(value?: string | null) {
     : "—";
 }
 function statusClass(value?: string | null) {
-  return value === "ENABLE"
+  return value === "ENABLE" || value === "ENABLED"
     ? "border-emerald-200 bg-emerald-50 text-emerald-700"
     : "border-amber-200 bg-amber-50 text-amber-700";
 }
@@ -159,7 +199,10 @@ function CampaignDetailContent() {
   const [end, setEnd] = useState(search.get("end") || defaults.end);
   const [appliedStart, setAppliedStart] = useState(start);
   const [appliedEnd, setAppliedEnd] = useState(end);
-  const [metric, setMetric] = useState<Metric>("impressions");
+  const [datePreset, setDatePreset] = useState<DatePreset>("custom");
+  const [viewMode, setViewMode] = useState<"chart" | "table">("chart");
+  const [trendMetrics, setTrendMetrics] = useState<Metric[]>(["impressions"]);
+  const [chartSelectionMessage, setChartSelectionMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showExportModal, setShowExportModal] = useState(false);
@@ -276,11 +319,70 @@ function CampaignDetailContent() {
     Number(includeAdsTable);
   const applyRecommendedReportSelection = () => {
     setReportKpiMetrics(RECOMMENDED_KPIS);
-    setReportChartMetrics([metric]);
+    setReportChartMetrics(trendMetrics);
     setReportTableMetrics([]);
     setIncludeAdGroupsTable(true);
     setIncludeAdsTable(true);
   };
+  const toggleTrendMetric = (selectedMetric: Metric) => {
+    setChartSelectionMessage("");
+    setTrendMetrics((current) => {
+      if (current.includes(selectedMetric)) {
+        if (current.length === 1) {
+          setChartSelectionMessage("Keep at least one metric selected.");
+          return current;
+        }
+
+        return current.filter((item) => item !== selectedMetric);
+      }
+
+      if (current.length >= MAX_CHART_METRICS) {
+        setChartSelectionMessage("You can compare up to 3 metrics at a time.");
+        return current;
+      }
+
+      return [...current, selectedMetric];
+    });
+  };
+  const applyPreset = (preset: Exclude<DatePreset, "custom">) => {
+    const nextEnd = new Date();
+    nextEnd.setDate(nextEnd.getDate() - 1);
+    let nextStart: Date;
+
+    if (preset === "last7") {
+      nextStart = new Date(nextEnd);
+      nextStart.setDate(nextStart.getDate() - 6);
+    } else if (preset === "last30") {
+      nextStart = new Date(nextEnd);
+      nextStart.setDate(nextStart.getDate() - 29);
+    } else {
+      nextStart = new Date(nextEnd.getFullYear(), nextEnd.getMonth(), 1);
+    }
+
+    const nextStartValue = dateString(nextStart);
+    const nextEndValue = dateString(nextEnd);
+    setStart(nextStartValue);
+    setEnd(nextEndValue);
+    setAppliedStart(nextStartValue);
+    setAppliedEnd(nextEndValue);
+    setDatePreset(preset);
+  };
+  const applyCustomRange = () => {
+    if (start > end) {
+      setError("The start date must be before the end date.");
+      return;
+    }
+    setError("");
+    setAppliedStart(start);
+    setAppliedEnd(end);
+    setDatePreset("custom");
+  };
+  const presetButtonClass = (preset: DatePreset) =>
+    `rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+      datePreset === preset
+        ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+        : "border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+    }`;
   const clearReportSelection = () => {
     setReportKpiMetrics([]);
     setReportChartMetrics([]);
@@ -304,11 +406,10 @@ function CampaignDetailContent() {
       adGroupColumns: adGroupReportColumns.join(","),
       adColumns: adReportColumns.join(","),
     });
-    window.open(
-      `/dashboard/ads/tiktok/campaigns/${encodeURIComponent(route.campaignId)}/report?${params}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
+    const reportUrl = `/dashboard/ads/tiktok/campaigns/${encodeURIComponent(
+      route.campaignId,
+    )}/report?${params.toString()}`;
+    window.open(reportUrl, "_blank", "noopener,noreferrer");
     setShowExportModal(false);
   };
   const back = `/dashboard/ads/tiktok?${new URLSearchParams({ clientId })}`;
@@ -326,45 +427,107 @@ function CampaignDetailContent() {
         <div className="p-4 sm:p-6">
           <Link
             href={back}
-            className="mb-3 inline-flex text-xs font-semibold text-[#FE2C55] hover:underline"
+            className="mb-3 inline-flex text-xs font-semibold text-[var(--primary)] hover:underline"
           >
-            ← Back to TikTok campaigns
+            ← Back to all campaigns
           </Link>
-          <header className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-xs text-[var(--text-muted)]">
-                TikTok Ads / Campaign Details
-              </p>
-              <h1 className="mt-1 text-xl font-black text-[var(--text-main)]">
-                {campaign?.campaignName || "Campaign details"}
-              </h1>
-              <p className="mt-1 text-[10px] text-[var(--text-muted)]">
-                Campaign ID: {route.campaignId}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowExportModal(true)}
-                disabled={loading || !campaign}
-                className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] hover:border-[#FE2C55] hover:text-[#FE2C55] disabled:opacity-50"
-              >
-                Export Report
-              </button>
-              <DateField label="Start" value={start} onChange={setStart} />
-              <DateField label="End" value={end} onChange={setEnd} />
-              <button
-                onClick={() =>
-                  start <= end
-                    ? (setAppliedStart(start), setAppliedEnd(end))
-                    : setError("The start date must be before the end date.")
-                }
-                className="rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white"
-              >
-                Apply
-              </button>
+          <header className="mb-6">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="truncate text-xl font-black text-[var(--text-main)]">
+                    {campaign?.campaignName || "Campaign Details"}
+                  </h1>
+                  {campaign?.status && (
+                    <span
+                      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(campaign.status)}`}
+                    >
+                      {title(campaign.status)}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  {title(campaign?.objective) || "Campaign performance"} · ID{" "}
+                  {route.campaignId}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
+                <p className="text-xs text-[var(--text-muted)]">
+                  {displayDate(appliedStart)} to {displayDate(appliedEnd)}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowExportModal(true)}
+                  disabled={loading || !campaign}
+                  className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                >
+                  Export Report
+                </button>
+              </div>
             </div>
           </header>
+          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <p className="text-xs font-semibold text-[var(--text-main)]">
+                  Date Range:
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={start}
+                    max={end}
+                    onChange={(event) => {
+                      setStart(event.target.value);
+                      setDatePreset("custom");
+                    }}
+                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  />
+                  <span className="text-xs text-[var(--text-muted)]">to</span>
+                  <input
+                    type="date"
+                    value={end}
+                    min={start}
+                    onChange={(event) => {
+                      setEnd(event.target.value);
+                      setDatePreset("custom");
+                    }}
+                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 xl:ml-auto">
+                <button
+                  type="button"
+                  onClick={() => applyPreset("last7")}
+                  className={presetButtonClass("last7")}
+                >
+                  Last 7 days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset("last30")}
+                  className={presetButtonClass("last30")}
+                >
+                  Last 30 days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyPreset("thisMonth")}
+                  className={presetButtonClass("thisMonth")}
+                >
+                  This month
+                </button>
+                <button
+                  type="button"
+                  onClick={applyCustomRange}
+                  className="rounded-full bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+          </section>
           {error && (
             <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
               {error}
@@ -375,94 +538,245 @@ function CampaignDetailContent() {
           ) : (
             campaign && (
               <>
-                <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm">
-                  <div className="flex flex-wrap gap-5 text-xs">
-                    <Info label="Status" value={title(campaign.status)} />
-                    <Info label="Objective" value={title(campaign.objective)} />
-                    <Info
-                      label="Budget"
-                      value={
-                        campaign.budget == null ? "—" : money(campaign.budget)
-                      }
-                    />
-                    <Info
-                      label="Budget Mode"
-                      value={title(campaign.budgetMode)}
-                    />
-                  </div>
-                </section>
-                <section className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+                <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   {METRICS.map((item) => (
-                    <div
+                    <article
                       key={item.id}
-                      className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm"
+                      className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3.5 shadow-sm sm:p-4"
                     >
-                      <p className="min-h-8 text-[10px] font-semibold leading-4 text-[var(--text-muted)]">
+                      <p className="break-words text-[11px] font-semibold leading-4 text-[var(--text-muted)] sm:text-xs">
                         {item.label}
                       </p>
-                      <p className="mt-1 truncate text-lg font-black text-[var(--text-main)]">
+                      <p className="mt-1.5 break-words text-xl font-black leading-tight text-[var(--text-main)] sm:text-2xl">
                         {format(item.id, summary[item.id])}
                       </p>
-                    </div>
+                    </article>
                   ))}
                 </section>
                 <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
-                  <div className="mb-4">
-                    <h2 className="text-sm font-black text-[var(--text-main)]">
-                      Campaign Performance Over Time
-                    </h2>
-                    <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      Choose any KPI to chart for this campaign.
-                    </p>
+                  <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h2 className="text-sm font-black text-[var(--text-main)]">
+                        Performance Over Time
+                      </h2>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        CPM {format("cpm", summary.cpm)} · Frequency{" "}
+                        {format("frequency", summary.frequency)} · CTR{" "}
+                        {format("destinationCtr", summary.destinationCtr)}
+                      </p>
+                    </div>
+                    <div className="inline-flex w-fit rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] p-1">
+                      {(["chart", "table"] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setViewMode(mode)}
+                          className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${viewMode === mode ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm" : "text-[var(--text-muted)]"}`}
+                        >
+                          {mode}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="mb-4 flex flex-wrap gap-2">
-                    {METRICS.map((item) => (
-                      <button
-                        key={item.id}
-                        onClick={() => setMetric(item.id)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${metric === item.id ? "border-[#FE2C55] bg-[#FE2C55] text-white" : "border-[var(--border-soft)] text-[var(--text-muted)]"}`}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="h-80 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={daily}>
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke="var(--border-soft)"
-                        />
-                        <XAxis
-                          dataKey="date"
-                          tickFormatter={chartDate}
-                          tick={{ fontSize: 11, fill: "var(--text-muted)" }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 11, fill: "var(--text-muted)" }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <Tooltip
-                          labelFormatter={(value) => chartDate(String(value))}
-                          formatter={(value: number) => [
-                            format(metric, value),
-                            METRICS.find((item) => item.id === metric)?.label,
-                          ]}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey={metric}
-                          stroke="#FE2C55"
-                          strokeWidth={2.5}
-                          dot={false}
-                          activeDot={{ r: 4 }}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
+                  {viewMode === "chart" ? (
+                    <>
+                      <div className="mb-2 flex flex-wrap gap-2">
+                        {METRICS.map((item) => {
+                          const selected = trendMetrics.includes(item.id);
+
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => toggleTrendMetric(item.id)}
+                              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${selected ? "border-transparent bg-[var(--text-main)] text-[var(--card-bg)]" : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"}`}
+                            >
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{
+                                  backgroundColor: CHART_COLORS[item.id],
+                                }}
+                              />
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="mb-4 flex min-h-5 items-center justify-between gap-3">
+                        <p className="text-[10px] text-[var(--text-muted)]">
+                          Select up to 3 metrics to compare.
+                        </p>
+                        {chartSelectionMessage && (
+                          <p
+                            role="status"
+                            className="text-[10px] font-semibold text-amber-600"
+                          >
+                            {chartSelectionMessage}
+                          </p>
+                        )}
+                      </div>
+                      {daily.length > 0 ? (
+                        <div className="h-80 w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <LineChart
+                              data={daily}
+                              margin={{
+                                top: 8,
+                                right: 16,
+                                left: 0,
+                                bottom: 0,
+                              }}
+                            >
+                              <CartesianGrid
+                                strokeDasharray="3 3"
+                                stroke="var(--border-soft)"
+                              />
+                              <XAxis
+                                dataKey="date"
+                                tickFormatter={chartDate}
+                                tick={{
+                                  fontSize: 11,
+                                  fill: "var(--text-muted)",
+                                }}
+                                axisLine={false}
+                                tickLine={false}
+                              />
+                              <YAxis
+                                yAxisId="currency"
+                                orientation="left"
+                                hide={
+                                  !trendMetrics.some((selectedMetric) =>
+                                    CURRENCY_METRICS.includes(selectedMetric),
+                                  )
+                                }
+                                tickFormatter={(value: number) => money(value)}
+                                tick={{
+                                  fontSize: 11,
+                                  fill: "var(--text-muted)",
+                                }}
+                                axisLine={false}
+                                tickLine={false}
+                                width={72}
+                              />
+                              <YAxis
+                                yAxisId="standard"
+                                orientation="right"
+                                hide={
+                                  !trendMetrics.some(
+                                    (selectedMetric) =>
+                                      !CURRENCY_METRICS.includes(
+                                        selectedMetric,
+                                      ),
+                                  )
+                                }
+                                tick={{
+                                  fontSize: 11,
+                                  fill: "var(--text-muted)",
+                                }}
+                                axisLine={false}
+                                tickLine={false}
+                                width={48}
+                              />
+                              <Tooltip
+                                labelFormatter={(value) =>
+                                  displayDate(String(value))
+                                }
+                                formatter={(
+                                  value: string | number,
+                                  name: string,
+                                ) => {
+                                  const selectedMetric = name as Metric;
+                                  return [
+                                    format(selectedMetric, Number(value)),
+                                    METRICS.find(
+                                      (item) => item.id === selectedMetric,
+                                    )?.label || name,
+                                  ];
+                                }}
+                                contentStyle={{
+                                  borderRadius: "10px",
+                                  borderColor: "var(--border-soft)",
+                                  fontSize: "12px",
+                                }}
+                              />
+                              {trendMetrics.map((selectedMetric) => (
+                                <Line
+                                  key={selectedMetric}
+                                  type="monotone"
+                                  dataKey={selectedMetric}
+                                  yAxisId={
+                                    CURRENCY_METRICS.includes(selectedMetric)
+                                      ? "currency"
+                                      : "standard"
+                                  }
+                                  stroke={CHART_COLORS[selectedMetric]}
+                                  strokeWidth={3}
+                                  dot={false}
+                                  activeDot={{ r: 5 }}
+                                />
+                              ))}
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </div>
+                      ) : (
+                        <div className="py-16 text-center text-xs text-[var(--text-muted)]">
+                          No daily performance data for this date range.
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="max-w-full overflow-x-auto">
+                      <table className="w-full min-w-[2200px] text-sm">
+                        <thead>
+                          <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+                            <th className="py-2 text-left font-semibold">
+                              Date
+                            </th>
+                            {METRICS.map((item) => (
+                              <th
+                                key={item.id}
+                                className="whitespace-nowrap px-3 py-2 text-right font-semibold"
+                              >
+                                {item.label}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {daily.length > 0 ? (
+                            daily.map((row) => (
+                              <tr
+                                key={row.date}
+                                className="border-b border-[var(--border-soft)] last:border-0"
+                              >
+                                <td className="py-3 text-[var(--text-main)]">
+                                  {displayDate(row.date)}
+                                </td>
+                                {METRICS.map((item) => (
+                                  <td
+                                    key={item.id}
+                                    className="whitespace-nowrap px-3 py-3 text-right text-[var(--text-main)]"
+                                  >
+                                    {format(item.id, row[item.id])}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td
+                                colSpan={METRICS.length + 1}
+                                className="py-12 text-center text-xs text-[var(--text-muted)]"
+                              >
+                                No daily performance data for this date range.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </section>
                 <BreakdownTable
                   title="Ad Group Breakdown"
@@ -504,35 +818,6 @@ function CampaignDetailContent() {
   );
 }
 
-function DateField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="text-[10px] font-semibold text-[var(--text-muted)]">
-      {label}
-      <input
-        type="date"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 block rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] px-3 py-2 text-xs"
-      />
-    </label>
-  );
-}
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-[var(--text-muted)]">{label}</p>
-      <p className="mt-1 font-semibold text-[var(--text-main)]">{value}</p>
-    </div>
-  );
-}
 function ExportReportModal({
   reportKpiMetrics,
   reportChartMetrics,
@@ -615,7 +900,7 @@ function ExportReportModal({
               <button
                 type="button"
                 onClick={onRecommended}
-                className="text-xs font-semibold text-[#FE2C55]"
+                className="text-xs font-semibold text-[var(--primary)]"
               >
                 Recommended
               </button>
@@ -672,7 +957,7 @@ function ExportReportModal({
                               onClick={() =>
                                 onToggleMetricFormat(item.id, reportFormat)
                               }
-                              className={`flex h-7 w-9 items-center justify-center rounded-md border text-xs font-bold transition ${selected ? "border-[#FE2C55] bg-[#FE2C55] text-white" : "border-[var(--border-soft)] bg-[var(--card-bg)] text-transparent hover:border-[#FE2C55]"}`}
+                              className={`flex h-7 w-9 items-center justify-center rounded-md border text-xs font-bold transition ${selected ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] bg-[var(--card-bg)] text-transparent hover:border-[var(--primary)]"}`}
                             >
                               ✓
                             </button>
@@ -701,7 +986,7 @@ function ExportReportModal({
                   onChange={(event) =>
                     onIncludeAdGroupsTable(event.target.checked)
                   }
-                  className="h-4 w-4 accent-[#FE2C55]"
+                  className="h-4 w-4 accent-[var(--primary)]"
                 />
                 Ad Groups Table
               </label>
@@ -710,7 +995,7 @@ function ExportReportModal({
                   type="checkbox"
                   checked={includeAdsTable}
                   onChange={(event) => onIncludeAdsTable(event.target.checked)}
-                  className="h-4 w-4 accent-[#FE2C55]"
+                  className="h-4 w-4 accent-[var(--primary)]"
                 />
                 Ads Table
               </label>
@@ -729,7 +1014,7 @@ function ExportReportModal({
             type="button"
             onClick={onPreview}
             disabled={selectedReportItems === 0}
-            className="rounded-full bg-[#FE2C55] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            className="rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
           >
             Preview Report
           </button>
@@ -904,7 +1189,7 @@ function BreakdownTable({
                     type="checkbox"
                     checked={draftColumns.includes(column.id)}
                     onChange={() => toggleColumn(column.id)}
-                    className="h-4 w-4 accent-[#FE2C55]"
+                    className="h-4 w-4 accent-[var(--primary)]"
                   />
                   <span>{column.label}</span>
                 </label>
@@ -933,7 +1218,7 @@ function BreakdownTable({
                     setSelectedColumns(draftColumns);
                     setColumnModalOpen(false);
                   }}
-                  className="rounded-lg bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Apply Columns
                 </button>
