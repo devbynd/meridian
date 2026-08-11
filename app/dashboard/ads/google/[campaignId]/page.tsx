@@ -7,7 +7,6 @@ import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Menu } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -69,6 +68,23 @@ const DEFAULT_COLUMNS: Column[] = [
   "clicks",
   "conversions",
 ];
+const MAX_CHART_METRICS = 3;
+const CHART_COLORS: Record<Column, string> = {
+  spend: "#7C3AED",
+  impressions: "#2563EB",
+  clicks: "#F97316",
+  conversions: "#16A34A",
+  conversionValue: "#DB2777",
+  ctr: "#0891B2",
+  cpc: "#CA8A04",
+  costPerConversion: "#DC2626",
+};
+const CURRENCY_METRICS: Column[] = [
+  "spend",
+  "conversionValue",
+  "cpc",
+  "costPerConversion",
+];
 
 function dateLocal(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -115,7 +131,6 @@ function PageContent() {
   const clientId = query.get("clientId") || "";
   const defaults = useMemo(initialDates, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [summary, setSummary] = useState<Values>(EMPTY);
   const [daily, setDaily] = useState<Daily[]>([]);
@@ -127,7 +142,8 @@ function PageContent() {
   const [appliedEnd, setAppliedEnd] = useState(end);
   const [datePreset, setDatePreset] = useState<DatePreset>("custom");
   const [view, setView] = useState<"chart" | "table">("chart");
-  const [metric, setMetric] = useState<Column>("spend");
+  const [chartMetrics, setChartMetrics] = useState<Column[]>(["spend"]);
+  const [chartSelectionMessage, setChartSelectionMessage] = useState("");
   const [adGroupColumns, setAdGroupColumns] =
     useState<Column[]>(DEFAULT_COLUMNS);
   const [showAdGroupColumns, setShowAdGroupColumns] = useState(false);
@@ -187,6 +203,25 @@ function PageContent() {
     if (column === "ctr") return `${Number(amount || 0).toFixed(2)}%`;
     return Number(amount || 0).toLocaleString("en-US", {
       maximumFractionDigits: 2,
+    });
+  };
+  const toggleChartMetric = (column: Column) => {
+    setChartSelectionMessage("");
+    setChartMetrics((current) => {
+      if (current.includes(column)) {
+        if (current.length === 1) {
+          setChartSelectionMessage("Keep at least one metric selected.");
+          return current;
+        }
+        return current.filter((item) => item !== column);
+      }
+
+      if (current.length >= MAX_CHART_METRICS) {
+        setChartSelectionMessage("You can compare up to 3 metrics at a time.");
+        return current;
+      }
+
+      return [...current, column];
     });
   };
   const applyPreset = (preset: Exclude<DatePreset, "custom">) => {
@@ -273,7 +308,7 @@ function PageContent() {
           role="dialog"
           aria-modal="true"
           aria-labelledby={modalTitleId}
-          className="max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-2xl sm:p-5"
+          className="w-full max-w-xl rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-2xl"
         >
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
@@ -361,9 +396,9 @@ function PageContent() {
     extra,
     onRowClick,
   }: any) => (
-    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
+    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
           <h2 className="text-sm font-black text-[var(--text-main)]">
             {title}
           </h2>
@@ -375,7 +410,7 @@ function PageContent() {
         <div>
           <button
             onClick={() => setMenuOpen(!menuOpen)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] sm:w-auto"
+            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
           >
             Columns
             <span className="rounded-full bg-[var(--card-bg)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
@@ -392,7 +427,7 @@ function PageContent() {
           )}
         </div>
       </div>
-      <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+      <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead>
             <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
@@ -432,10 +467,14 @@ function PageContent() {
                 <td className="max-w-[320px] py-3 pr-4 font-semibold text-[var(--text-main)]">
                   <span className="flex items-center gap-2">
                     <span className="block truncate">{row[nameKey]}</span>
-                    <span
-                      aria-hidden="true"
-                      className="text-[var(--primary)]"
-                    ></span>
+                    {onRowClick && (
+                      <span
+                        aria-hidden="true"
+                        className="text-[var(--primary)]"
+                      >
+                        →
+                      </span>
+                    )}
                   </span>
                   <span className="mt-0.5 block truncate text-[10px] font-normal text-[var(--text-muted)]">
                     ID {row[idKey]}
@@ -478,39 +517,24 @@ function PageContent() {
   if (loading) return <AudienceSkeleton />;
 
   return (
-    <div className="flex min-h-screen min-w-0 overflow-x-hidden bg-[var(--app-bg)]">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed((previous) => !previous)}
-        mobileOpen={mobileSidebarOpen}
-        onMobileClose={() => setMobileSidebarOpen(false)}
-      />
+    <div className="flex min-h-screen overflow-x-hidden bg-[var(--app-bg)]">
+      <Sidebar onCollapseChange={setSidebarCollapsed} />
       <main
-        className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"}`}
+        className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"}`}
       >
         <div className="min-w-0 p-4 sm:p-6">
           <header className="mb-6">
-            <div className="mb-3 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileSidebarOpen(true)}
-                aria-label="Open navigation"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <button
-                onClick={() =>
-                  router.push(
-                    `/dashboard/ads/google?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
-                  )
-                }
-                className="text-left text-xs font-semibold text-[var(--primary)] hover:underline"
-              >
-                ← Back to all campaigns
-              </button>
-            </div>
-            <div className="flex flex-col gap-3 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
+            <button
+              onClick={() =>
+                router.push(
+                  `/dashboard/ads/google?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
+                )
+              }
+              className="mb-3 text-xs font-semibold text-[var(--primary)] hover:underline"
+            >
+              ← Back to all campaigns
+            </button>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate text-xl font-black text-[var(--text-main)]">
@@ -535,13 +559,13 @@ function PageContent() {
             </div>
           </header>
 
-          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
+          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <p className="text-xs font-semibold text-[var(--text-main)]">
                   Date Range:
                 </p>
-                <div className="grid w-full grid-cols-1 items-center gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
+                <div className="flex items-center gap-2">
                   <input
                     type="date"
                     value={start}
@@ -550,11 +574,9 @@ function PageContent() {
                       setStart(event.target.value);
                       setDatePreset("custom");
                     }}
-                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto sm:py-1.5"
+                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                   />
-                  <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
-                    to
-                  </span>
+                  <span className="text-xs text-[var(--text-muted)]">to</span>
                   <input
                     type="date"
                     value={end}
@@ -563,7 +585,7 @@ function PageContent() {
                       setEnd(event.target.value);
                       setDatePreset("custom");
                     }}
-                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto sm:py-1.5"
+                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
                   />
                 </div>
               </div>
@@ -588,7 +610,7 @@ function PageContent() {
                 </button>
                 <button
                   onClick={applyCustomRange}
-                  className="rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] sm:py-1.5"
+                  className="rounded-full bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]"
                 >
                   Apply
                 </button>
@@ -626,7 +648,7 @@ function PageContent() {
             ))}
           </section>
 
-          <section className="mb-4 min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+          <section className="mb-4 min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-black text-[var(--text-main)]">
@@ -651,64 +673,118 @@ function PageContent() {
             </div>
             {view === "chart" ? (
               <>
-                <div className="mb-4 flex flex-wrap gap-2">
-                  {COLUMNS.map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => setMetric(item.id)}
-                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${metric === item.id ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"}`}
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {COLUMNS.map((item) => {
+                    const selected = chartMetrics.includes(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleChartMetric(item.id)}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${selected ? "border-transparent bg-[var(--text-main)] text-[var(--card-bg)]" : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"}`}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: CHART_COLORS[item.id] }}
+                        />
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mb-4 flex min-h-5 items-center justify-between gap-3">
+                  <p className="text-[10px] text-[var(--text-muted)]">
+                    Select up to 3 metrics to compare.
+                  </p>
+                  {chartSelectionMessage && (
+                    <p
+                      role="status"
+                      className="text-[10px] font-semibold text-amber-600"
                     >
-                      {item.label}
-                    </button>
-                  ))}
+                      {chartSelectionMessage}
+                    </p>
+                  )}
                 </div>
                 {daily.length ? (
-                  <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
-                    <div className="h-80 min-w-[640px]">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart
-                          data={daily}
-                          margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="var(--border-soft)"
-                          />
-                          <XAxis
-                            dataKey="date"
-                            tickFormatter={chartDate}
-                            tick={{ fontSize: 11, fill: "var(--text-muted)" }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <YAxis
-                            tick={{ fontSize: 11, fill: "var(--text-muted)" }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <Tooltip
-                            labelFormatter={(date) => displayDate(String(date))}
-                            formatter={(amount: number) => [
-                              value(metric, amount),
-                              COLUMNS.find((item) => item.id === metric)?.label,
-                            ]}
-                            contentStyle={{
-                              borderRadius: "10px",
-                              borderColor: "var(--border-soft)",
-                              fontSize: "12px",
-                            }}
-                          />
+                  <div className="h-80 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart
+                        data={daily}
+                        margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                      >
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          stroke="var(--border-soft)"
+                        />
+                        <XAxis
+                          dataKey="date"
+                          tickFormatter={chartDate}
+                          tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          yAxisId="currency"
+                          orientation="left"
+                          hide={
+                            !chartMetrics.some((item) =>
+                              CURRENCY_METRICS.includes(item),
+                            )
+                          }
+                          tickFormatter={(amount) => money(Number(amount))}
+                          tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={72}
+                        />
+                        <YAxis
+                          yAxisId="standard"
+                          orientation="right"
+                          hide={
+                            !chartMetrics.some(
+                              (item) => !CURRENCY_METRICS.includes(item),
+                            )
+                          }
+                          tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={48}
+                        />
+                        <Tooltip
+                          labelFormatter={(date) => displayDate(String(date))}
+                          formatter={(amount: number, name: string) => {
+                            const column = name as Column;
+                            return [
+                              value(column, amount),
+                              COLUMNS.find((item) => item.id === column)
+                                ?.label || name,
+                            ];
+                          }}
+                          contentStyle={{
+                            borderRadius: "10px",
+                            borderColor: "var(--border-soft)",
+                            fontSize: "12px",
+                          }}
+                        />
+                        {chartMetrics.map((column) => (
                           <Line
+                            key={column}
                             type="monotone"
-                            dataKey={metric}
-                            stroke="var(--primary)"
+                            dataKey={column}
+                            yAxisId={
+                              CURRENCY_METRICS.includes(column)
+                                ? "currency"
+                                : "standard"
+                            }
+                            stroke={CHART_COLORS[column]}
                             strokeWidth={3}
                             dot={false}
                             activeDot={{ r: 5 }}
                           />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>
+                        ))}
+                      </LineChart>
+                    </ResponsiveContainer>
                   </div>
                 ) : (
                   <div className="py-16 text-center text-xs text-[var(--text-muted)]">
@@ -717,7 +793,7 @@ function PageContent() {
                 )}
               </>
             ) : (
-              <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+              <div className="max-w-full overflow-x-auto">
                 <table className="w-full min-w-[980px] text-sm">
                   <thead>
                     <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">

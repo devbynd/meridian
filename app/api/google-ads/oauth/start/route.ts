@@ -18,6 +18,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const clientId = searchParams.get("clientId")?.trim() || "";
+    const reconnect = searchParams.get("reconnect") === "1";
 
     if (!clientId) {
       return Response.json({ error: "clientId is required" }, { status: 400 });
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
     const { clientId: oauthClientId } = googleAdsOAuthAppCredentials();
     const state = randomBytes(32).toString("base64url");
     const statePayload = Buffer.from(
-      JSON.stringify({ state, clientId, userId }),
+      JSON.stringify({ state, clientId, userId, reconnect }),
     ).toString("base64url");
     const authorizationUrl = new URL(
       "https://accounts.google.com/o/oauth2/v2/auth",
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
       response_type: "code",
       scope: `${GOOGLE_ADS_SCOPE} openid email`,
       access_type: "offline",
-      prompt: "consent",
+      prompt: reconnect ? "select_account consent" : "consent",
       include_granted_scopes: "true",
       state,
     }).toString();

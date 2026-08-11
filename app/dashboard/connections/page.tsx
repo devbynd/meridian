@@ -53,6 +53,12 @@ export default function ConnectionsPage() {
   const [googleManagerCustomerId, setGoogleManagerCustomerId] = useState("");
   const [googleAdsLoading, setGoogleAdsLoading] = useState(false);
   const [googleAdsMessage, setGoogleAdsMessage] = useState("");
+  const [googleOAuthStarting, setGoogleOAuthStarting] = useState(false);
+  const [googleAdsOAuth, setGoogleAdsOAuth] = useState({
+    connected: false,
+    googleEmail: null as string | null,
+    connectedAt: null as string | null,
+  });
 
   const [tikTokAdsAccount, setTikTokAdsAccount] = useState<any>(null);
   const [tikTokAdvertiserId, setTikTokAdvertiserId] = useState("");
@@ -168,6 +174,11 @@ export default function ConnectionsPage() {
     setGoogleAccountName("");
     setGoogleManagerCustomerId("");
     setGoogleAdsMessage("");
+    setGoogleAdsOAuth({
+      connected: false,
+      googleEmail: null,
+      connectedAt: null,
+    });
 
     if (!clientId) return;
 
@@ -189,6 +200,12 @@ export default function ConnectionsPage() {
           setGoogleAccountName(data.account.accountName || "");
           setGoogleManagerCustomerId(data.account.managerCustomerId || "");
         }
+
+        setGoogleAdsOAuth({
+          connected: Boolean(data.oauth?.connected),
+          googleEmail: data.oauth?.googleEmail || null,
+          connectedAt: data.oauth?.connectedAt || null,
+        });
       } catch (error) {
         console.error(error);
       }
@@ -196,6 +213,24 @@ export default function ConnectionsPage() {
 
     loadGoogleAdsAccount();
   }, [clientId]);
+
+  useEffect(() => {
+    const googleAdsStatus = searchParams.get("googleAds");
+
+    if (googleAdsStatus === "connected") {
+      setGoogleAdsMessage(
+        "Google Ads authorization updated successfully. You can now save the account details or sync campaigns.",
+      );
+      return;
+    }
+
+    if (googleAdsStatus === "error") {
+      setGoogleAdsMessage(
+        searchParams.get("message") ||
+          "Google Ads authorization failed. Please try again.",
+      );
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     setTikTokAdsAccount(null);
@@ -408,6 +443,19 @@ export default function ConnectionsPage() {
     } finally {
       setGoogleAdsLoading(false);
     }
+  };
+
+  const connectGoogleAds = () => {
+    if (!clientId) {
+      setGoogleAdsMessage("Please select a client first.");
+      return;
+    }
+
+    setGoogleOAuthStarting(true);
+    setGoogleAdsMessage("");
+    window.location.assign(
+      `/api/google-ads/oauth/start?clientId=${encodeURIComponent(clientId)}&reconnect=1`,
+    );
   };
 
   const saveTikTokAdsAccount = async () => {
@@ -736,14 +784,56 @@ export default function ConnectionsPage() {
           </div>
 
           <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-              Google Ads
-            </h3>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+                  Google Ads
+                </h3>
 
-            <p className="text-xs text-[var(--text-muted)] mb-4">
-              Add the client account used to load Google campaign spend, clicks,
-              and conversions.
-            </p>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Authorize Google first, then save the client account used to
+                  load campaign spend, clicks, and conversions.
+                </p>
+              </div>
+
+              <span
+                className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                  googleAdsOAuth.connected
+                    ? "bg-green-500/10 text-green-600"
+                    : "bg-amber-500/10 text-amber-700"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    googleAdsOAuth.connected ? "bg-green-500" : "bg-amber-500"
+                  }`}
+                />
+                {googleAdsOAuth.connected
+                  ? "Google authorized"
+                  : "Authorization required"}
+              </span>
+            </div>
+
+            {googleAdsOAuth.googleEmail && (
+              <p className="mt-3 text-xs text-[var(--text-muted)]">
+                Connected as {googleAdsOAuth.googleEmail}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={connectGoogleAds}
+              disabled={!clientId || googleOAuthStarting}
+              className="mt-4 px-4 py-2 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white transition disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {googleOAuthStarting
+                ? "Opening Google..."
+                : googleAdsOAuth.connected
+                  ? "Reconnect Google Ads"
+                  : "Connect Google Ads"}
+            </button>
+
+            <div className="my-4 border-t border-[var(--border-soft)]" />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div>
@@ -791,7 +881,7 @@ export default function ConnectionsPage() {
 
             <button
               onClick={saveGoogleAdsAccount}
-              disabled={googleAdsLoading}
+              disabled={googleAdsLoading || !googleAdsOAuth.connected}
               className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
             >
               {googleAdsLoading ? "Saving..." : "Save Google Ads Account"}

@@ -4,11 +4,15 @@ import { NextResponse } from "next/server";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import {
   GOOGLE_ADS_OAUTH_STATE_COOKIE,
+  GOOGLE_ADS_SCOPE,
   googleAdsErrorMessage,
   googleAdsOAuthAppCredentials,
   googleAdsRedirectUri,
 } from "@/lib/google-ads-oauth";
-import { encryptGoogleAdsRefreshToken } from "@/lib/google-ads-token";
+import {
+  decryptGoogleAdsRefreshToken,
+  encryptGoogleAdsRefreshToken,
+} from "@/lib/google-ads-token";
 
 const prisma = new PrismaClient();
 
@@ -16,6 +20,7 @@ type OAuthState = {
   state: string;
   clientId: string;
   userId: string;
+  reconnect?: boolean;
 };
 
 function callbackRedirect(
@@ -57,9 +62,7 @@ export async function GET(request: Request) {
     }
 
     const cookieStore = await cookies();
-    const encodedState = cookieStore.get(
-      GOOGLE_ADS_OAUTH_STATE_COOKIE,
-    )?.value;
+    const encodedState = cookieStore.get(GOOGLE_ADS_OAUTH_STATE_COOKIE)?.value;
 
     if (!encodedState) {
       throw new Error("The Google authorization request expired. Try again.");
@@ -132,16 +135,62 @@ export async function GET(request: Request) {
       );
     }
 
+    const grantedScopes =
+      typeof tokenData.scope === "string"
+        ? tokenData.scope.split(/\s+/).filter(Boolean)
+        : [];
+
+    if (grantedScopes.length > 0 && !grantedScopes.includes(GOOGLE_ADS_SCOPE)) {
+      throw new Error(
+        "Google Ads permission was not granted. Reconnect and approve the requested access.",
+      );
+    }
+
     const existingCredential = await prisma.googleAdsCredential.findUnique({
       where: { clientId },
     });
-    const encryptedRefreshToken = tokenData.refresh_token
-      ? encryptGoogleAdsRefreshToken(String(tokenData.refresh_token))
-      : existingCredential?.encryptedRefreshToken;
+
+    let encryptedRefreshToken: string | undefined;
+
+    if (tokenData.refresh_token) {
+      encryptedRefreshToken = encryptGoogleAdsRefreshToken(
+        String(tokenData.refresh_token),
+      );
+    } else if (existingCredential?.encryptedRefreshToken) {
+      if (oauthState.reconnect) {
+        const storedRefreshToken = decryptGoogleAdsRefreshToken(
+          existingCredential.encryptedRefreshToken,
+        );
+        const refreshCheckResponse = await fetch(
+          "https://oauth2.googleapis.com/token",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({
+              client_id: oauthClientId,
+              client_secret: clientSecret,
+              refresh_token: storedRefreshToken,
+              grant_type: "refresh_token",
+            }),
+            cache: "no-store",
+          },
+        );
+
+        if (!refreshCheckResponse.ok) {
+          throw new Error(
+            "Google did not issue a new long-term authorization. Remove this app from your Google Account permissions, then reconnect Google Ads.",
+          );
+        }
+      }
+
+      encryptedRefreshToken = existingCredential.encryptedRefreshToken;
+    }
 
     if (!encryptedRefreshToken) {
       throw new Error(
-        "Google did not provide offline access. Disconnect Google Ads and connect again.",
+        "Google did not provide long-term authorization. Reconnect Google Ads and approve all requested permissions.",
       );
     }
 
@@ -158,8 +207,7 @@ export async function GET(request: Request) {
 
     if (userInfoResponse.ok) {
       const userInfo = await userInfoResponse.json();
-      googleEmail =
-        typeof userInfo?.email === "string" ? userInfo.email : null;
+      googleEmail = typeof userInfo?.email === "string" ? userInfo.email : null;
     }
 
     await prisma.googleAdsCredential.upsert({
@@ -169,15 +217,16 @@ export async function GET(request: Request) {
         googleEmail,
         encryptedRefreshToken,
         scopes:
-          typeof tokenData.scope === "string" ? tokenData.scope : null,
+          typeof tokenData.scope === "string"
+            ? tokenData.scope
+            : existingCredential?.scopes || null,
       },
       create: {
         clientId,
         connectedByUserId: userId,
         googleEmail,
         encryptedRefreshToken,
-        scopes:
-          typeof tokenData.scope === "string" ? tokenData.scope : null,
+        scopes: typeof tokenData.scope === "string" ? tokenData.scope : null,
       },
     });
 
@@ -187,9 +236,7 @@ export async function GET(request: Request) {
       request,
       clientId,
       "error",
-      error instanceof Error
-        ? error.message
-        : "Google Ads connection failed.",
+      error instanceof Error ? error.message : "Google Ads connection failed.",
     );
   }
 }
