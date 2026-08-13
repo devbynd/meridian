@@ -42,6 +42,8 @@ type AdGroup = Values & {
 type Column = keyof Values;
 type MetricReportFormat = "kpi" | "chart" | "table";
 type DatePreset = "last7" | "last30" | "thisMonth" | "custom";
+type MetricSection = "summary" | "chart" | "performanceTable" | "adGroups";
+type MetricSettings = Record<MetricSection, Column[]>;
 
 const EMPTY: Values = {
   spend: 0,
@@ -69,6 +71,12 @@ const DEFAULT_COLUMNS: Column[] = [
   "clicks",
   "conversions",
 ];
+const DEFAULT_METRIC_SETTINGS: MetricSettings = {
+  summary: DEFAULT_COLUMNS,
+  chart: [...COLUMNS.map((column) => column.id)],
+  performanceTable: [...COLUMNS.map((column) => column.id)],
+  adGroups: DEFAULT_COLUMNS,
+};
 const RECOMMENDED_KPIS: Column[] = [
   "spend",
   "impressions",
@@ -149,11 +157,15 @@ function PageContent() {
   const [appliedEnd, setAppliedEnd] = useState(end);
   const [datePreset, setDatePreset] = useState<DatePreset>("custom");
   const [view, setView] = useState<"chart" | "table">("chart");
+  const [metricSettings, setMetricSettings] = useState<MetricSettings>(
+    DEFAULT_METRIC_SETTINGS,
+  );
   const [chartMetrics, setChartMetrics] = useState<Column[]>(["spend"]);
   const [chartSelectionMessage, setChartSelectionMessage] = useState("");
-  const [adGroupColumns, setAdGroupColumns] =
-    useState<Column[]>(DEFAULT_COLUMNS);
-  const [showAdGroupColumns, setShowAdGroupColumns] = useState(false);
+  const [draftMetricSettings, setDraftMetricSettings] =
+    useState<MetricSettings>(DEFAULT_METRIC_SETTINGS);
+  const [showMetricSettings, setShowMetricSettings] = useState(false);
+  const [metricSettingsMessage, setMetricSettingsMessage] = useState("");
   const [showExportModal, setShowExportModal] = useState(false);
   const [reportKpiMetrics, setReportKpiMetrics] =
     useState<Column[]>(RECOMMENDED_KPIS);
@@ -220,6 +232,9 @@ function PageContent() {
       maximumFractionDigits: 2,
     });
   };
+  const availableChartMetrics = metricSettings.chart;
+  const adGroupColumns = metricSettings.adGroups;
+
   const toggleChartMetric = (column: Column) => {
     setChartSelectionMessage("");
     setChartMetrics((current) => {
@@ -230,15 +245,75 @@ function PageContent() {
         }
         return current.filter((item) => item !== column);
       }
-
       if (current.length >= MAX_CHART_METRICS) {
         setChartSelectionMessage("You can compare up to 3 metrics at a time.");
         return current;
       }
-
       return [...current, column];
     });
   };
+
+  const openMetricSettings = () => {
+    setDraftMetricSettings({
+      summary: [...metricSettings.summary],
+      chart: [...metricSettings.chart],
+      performanceTable: [...metricSettings.performanceTable],
+      adGroups: [...metricSettings.adGroups],
+    });
+    setMetricSettingsMessage("");
+    setShowMetricSettings(true);
+  };
+
+  const toggleDashboardMetric = (section: MetricSection, column: Column) => {
+    setMetricSettingsMessage("");
+    setDraftMetricSettings((current) => {
+      const selected = current[section];
+      if (selected.includes(column)) {
+        return {
+          ...current,
+          [section]: selected.filter((item) => item !== column),
+        };
+      }
+      return { ...current, [section]: [...selected, column] };
+    });
+  };
+  const setAllSectionMetrics = (section: MetricSection, columns: Column[]) => {
+    setDraftMetricSettings((current) => ({ ...current, [section]: columns }));
+    setMetricSettingsMessage("");
+  };
+
+  const resetDashboardMetrics = () => {
+    setDraftMetricSettings({
+      summary: [...DEFAULT_METRIC_SETTINGS.summary],
+      chart: [...DEFAULT_METRIC_SETTINGS.chart],
+      performanceTable: [...DEFAULT_METRIC_SETTINGS.performanceTable],
+      adGroups: [...DEFAULT_METRIC_SETTINGS.adGroups],
+    });
+    setMetricSettingsMessage("");
+  };
+
+  const saveDashboardMetrics = () => {
+    setMetricSettings({
+      summary: [...draftMetricSettings.summary],
+      chart: [...draftMetricSettings.chart],
+      performanceTable: [...draftMetricSettings.performanceTable],
+      adGroups: [...draftMetricSettings.adGroups],
+    });
+    setShowMetricSettings(false);
+  };
+
+  useEffect(() => {
+    setChartMetrics((current) => {
+      const supported = current.filter((column) =>
+        availableChartMetrics.includes(column),
+      );
+      return supported.length > 0
+        ? supported.slice(0, MAX_CHART_METRICS)
+        : availableChartMetrics.length > 0
+          ? [availableChartMetrics[0]]
+          : [];
+    });
+  }, [availableChartMetrics]);
   const toggleMetricFormat = (
     column: Column,
     reportFormat: MetricReportFormat,
@@ -328,134 +403,12 @@ function PageContent() {
         : "border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
     }`;
 
-  const ColumnMenu = ({
-    title,
-    selected,
-    setSelected,
-    close,
-  }: {
-    title: string;
-    selected: Column[];
-    setSelected: (next: Column[]) => void;
-    close: () => void;
-  }) => {
-    const [draftColumns, setDraftColumns] = useState<Column[]>(selected);
-    const modalTitleId = `${title.toLowerCase().replace(/\s+/g, "-")}-columns-title`;
-
-    useEffect(() => {
-      const closeOnEscape = (event: KeyboardEvent) => {
-        if (event.key === "Escape") close();
-      };
-
-      window.addEventListener("keydown", closeOnEscape);
-      return () => window.removeEventListener("keydown", closeOnEscape);
-    }, [close]);
-
-    const toggleDraftColumn = (column: Column) => {
-      setDraftColumns((current) =>
-        current.includes(column)
-          ? current.filter((item) => item !== column)
-          : [...current, column],
-      );
-    };
-
-    return (
-      <div
-        role="presentation"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) close();
-        }}
-        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4"
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={modalTitleId}
-          className="w-full max-w-xl rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-2xl"
-        >
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <div>
-              <h3
-                id={modalTitleId}
-                className="text-base font-black text-[var(--text-main)]"
-              >
-                Choose {title} Columns
-              </h3>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Name and Status are always shown. Choose at least one metric.
-              </p>
-            </div>
-            <button
-              type="button"
-              aria-label="Close column settings"
-              onClick={close}
-              className="rounded-lg px-2 py-1 text-lg leading-none text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
-            >
-              ×
-            </button>
-          </div>
-
-          <div className="grid max-h-[55vh] gap-2 overflow-y-auto sm:grid-cols-2">
-            {COLUMNS.map((column) => (
-              <label
-                key={column.id}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border border-[var(--border-soft)] px-3 py-2.5 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)]"
-              >
-                <input
-                  type="checkbox"
-                  checked={draftColumns.includes(column.id)}
-                  onChange={() => toggleDraftColumn(column.id)}
-                  className="h-4 w-4 accent-[var(--primary)]"
-                />
-                <span>{column.label}</span>
-              </label>
-            ))}
-          </div>
-
-          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <button
-              type="button"
-              onClick={() => setDraftColumns(DEFAULT_COLUMNS)}
-              className="rounded-lg px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
-            >
-              Reset to default
-            </button>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={close}
-                className="flex-1 rounded-lg border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:flex-none"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={draftColumns.length === 0}
-                onClick={() => {
-                  setSelected(draftColumns);
-                  close();
-                }}
-                className="flex-1 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-              >
-                Apply Columns
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   const Breakdown = ({
     title,
     rows,
     nameKey,
     idKey,
     selected,
-    setSelected,
-    menuOpen,
-    setMenuOpen,
     extra,
     onRowClick,
   }: any) => (
@@ -469,25 +422,6 @@ function PageContent() {
             {rows.length} {title.toLowerCase().replace(" breakdown", "")}
             {rows.length === 1 ? "" : "s"} in this campaign
           </p>
-        </div>
-        <div>
-          <button
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-          >
-            Columns
-            <span className="rounded-full bg-[var(--card-bg)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-              {selected.length}
-            </span>
-          </button>
-          {menuOpen && (
-            <ColumnMenu
-              title={title}
-              selected={selected}
-              setSelected={setSelected}
-              close={() => setMenuOpen(false)}
-            />
-          )}
         </div>
       </div>
       <div className="overflow-x-auto">
@@ -620,14 +554,24 @@ function PageContent() {
                 <p className="text-xs text-[var(--text-muted)]">
                   {displayDate(appliedStart)} to {displayDate(appliedEnd)}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setShowExportModal(true)}
-                  disabled={loading || !campaign}
-                  className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
-                >
-                  Export Report
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={openMetricSettings}
+                    disabled={loading || !campaign}
+                    className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                  >
+                    Customize Metrics
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowExportModal(true)}
+                    disabled={loading || !campaign}
+                    className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                  >
+                    Export Report
+                  </button>
+                </div>
               </div>
             </div>
           </header>
@@ -697,25 +641,18 @@ function PageContent() {
             </div>
           )}
           <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              ["Total Spend", money(summary.spend)],
-              ["Impressions", summary.impressions.toLocaleString()],
-              ["Clicks", summary.clicks.toLocaleString()],
-              ["Conversions", summary.conversions.toLocaleString()],
-              ["CTR", `${summary.ctr.toFixed(2)}%`],
-              ["CPC", money(summary.cpc)],
-              ["Conversion Value", money(summary.conversionValue)],
-              ["Cost / Conversion", money(summary.costPerConversion)],
-            ].map(([name, amount]) => (
+            {metricSettings.summary.map((column) => (
               <article
-                key={name}
+                key={column}
                 className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3.5 shadow-sm sm:p-4"
               >
                 <p className="break-words text-[11px] font-semibold leading-4 text-[var(--text-muted)] sm:text-xs">
-                  {name}
+                  {column === "spend"
+                    ? "Total Spend"
+                    : COLUMNS.find((item) => item.id === column)?.label}
                 </p>
                 <p className="mt-1.5 break-words text-xl font-black leading-tight text-[var(--text-main)] sm:text-2xl">
-                  {amount}
+                  {value(column, summary[column])}
                 </p>
               </article>
             ))}
@@ -747,21 +684,25 @@ function PageContent() {
             {view === "chart" ? (
               <>
                 <div className="mb-2 flex flex-wrap gap-2">
-                  {COLUMNS.map((item) => {
-                    const selected = chartMetrics.includes(item.id);
+                  {availableChartMetrics.map((column) => {
+                    const selected = chartMetrics.includes(column);
                     return (
                       <button
-                        key={item.id}
+                        key={column}
                         type="button"
                         aria-pressed={selected}
-                        onClick={() => toggleChartMetric(item.id)}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${selected ? "border-transparent bg-[var(--text-main)] text-[var(--card-bg)]" : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"}`}
+                        onClick={() => toggleChartMetric(column)}
+                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                          selected
+                            ? "border-transparent bg-[var(--text-main)] text-[var(--card-bg)]"
+                            : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                        }`}
                       >
                         <span
                           className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: CHART_COLORS[item.id] }}
+                          style={{ backgroundColor: CHART_COLORS[column] }}
                         />
-                        {item.label}
+                        {COLUMNS.find((item) => item.id === column)?.label}
                       </button>
                     );
                   })}
@@ -871,12 +812,12 @@ function PageContent() {
                   <thead>
                     <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
                       <th className="py-2 text-left font-semibold">Date</th>
-                      {COLUMNS.map((item) => (
+                      {metricSettings.performanceTable.map((column) => (
                         <th
-                          key={item.id}
+                          key={column}
                           className="whitespace-nowrap px-3 py-2 text-right font-semibold"
                         >
-                          {item.label}
+                          {COLUMNS.find((item) => item.id === column)?.label}
                         </th>
                       ))}
                     </tr>
@@ -891,12 +832,12 @@ function PageContent() {
                           <td className="py-3 text-[var(--text-main)]">
                             {displayDate(row.date)}
                           </td>
-                          {COLUMNS.map((item) => (
+                          {metricSettings.performanceTable.map((column) => (
                             <td
-                              key={item.id}
+                              key={column}
                               className="whitespace-nowrap px-3 py-3 text-right text-[var(--text-main)]"
                             >
-                              {value(item.id, row[item.id])}
+                              {value(column, row[column])}
                             </td>
                           ))}
                         </tr>
@@ -904,7 +845,7 @@ function PageContent() {
                     ) : (
                       <tr>
                         <td
-                          colSpan={COLUMNS.length + 1}
+                          colSpan={metricSettings.performanceTable.length + 1}
                           className="py-12 text-center text-xs text-[var(--text-muted)]"
                         >
                           No daily performance data for this date range.
@@ -922,9 +863,6 @@ function PageContent() {
             nameKey="adGroupName"
             idKey="adGroupId"
             selected={adGroupColumns}
-            setSelected={setAdGroupColumns}
-            menuOpen={showAdGroupColumns}
-            setMenuOpen={setShowAdGroupColumns}
             onRowClick={(row: AdGroup) =>
               router.push(
                 `/dashboard/ads/google/${encodeURIComponent(route.campaignId)}/ad-groups/${encodeURIComponent(row.adGroupId)}?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
@@ -933,6 +871,176 @@ function PageContent() {
           />
         </div>
       </main>
+      {showMetricSettings && (
+        <div
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget)
+              setShowMetricSettings(false);
+          }}
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="google-metric-settings-title"
+            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+          >
+            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-5 py-4 sm:px-6 sm:py-5">
+              <div>
+                <h2
+                  id="google-metric-settings-title"
+                  className="text-lg font-black text-[var(--text-main)]"
+                >
+                  Customize Metrics
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Choose which metrics appear in each campaign section, then
+                  save all changes at once.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close metric settings"
+                onClick={() => setShowMetricSettings(false)}
+                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="max-h-[calc(92vh-150px)] space-y-4 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+              {(
+                [
+                  {
+                    key: "summary",
+                    title: "Summary Cards",
+                    description:
+                      "Choose the KPI cards shown above performance.",
+                  },
+                  {
+                    key: "chart",
+                    title: "Performance Chart",
+                    description:
+                      "Choose which metrics are available for chart comparison.",
+                  },
+                  {
+                    key: "performanceTable",
+                    title: "Performance Table",
+                    description:
+                      "Choose the daily metric columns shown in Table view.",
+                  },
+                  {
+                    key: "adGroups",
+                    title: "Ad Groups",
+                    description: "Name and Status will always be shown.",
+                  },
+                ] as Array<{
+                  key: MetricSection;
+                  title: string;
+                  description: string;
+                }>
+              ).map((section) => (
+                <section
+                  key={section.key}
+                  className="rounded-xl border border-[var(--border-soft)] p-4"
+                >
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-black text-[var(--text-main)]">
+                        {section.title}
+                      </h3>
+                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                        {section.description}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAllSectionMetrics(
+                            section.key,
+                            COLUMNS.map((column) => column.id),
+                          )
+                        }
+                        className="text-[11px] font-semibold text-[var(--primary)]"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllSectionMetrics(section.key, [])}
+                        className="text-[11px] font-semibold text-[var(--text-muted)]"
+                      >
+                        Clear All
+                      </button>
+                      <span className="rounded-full bg-[var(--app-bg)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                        {draftMetricSettings[section.key].length} selected
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {COLUMNS.map((column) => {
+                      const selected = draftMetricSettings[
+                        section.key
+                      ].includes(column.id);
+                      return (
+                        <label
+                          key={column.id}
+                          className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${selected ? "border-[var(--primary)] bg-[var(--app-bg)] text-[var(--text-main)]" : "border-[var(--border-soft)] text-[var(--text-main)] hover:bg-[var(--app-bg)]"}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() =>
+                              toggleDashboardMetric(section.key, column.id)
+                            }
+                            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+                          />
+                          <span>{column.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+              <div className="min-h-5" aria-live="polite">
+                {metricSettingsMessage && (
+                  <p className="text-xs font-semibold text-amber-600">
+                    {metricSettingsMessage}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <button
+                type="button"
+                onClick={resetDashboardMetrics}
+                className="rounded-full px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+              >
+                Reset to default
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMetricSettings(false)}
+                  className="flex-1 rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:flex-none"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={saveDashboardMetrics}
+                  className="flex-1 rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] sm:flex-none"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {showExportModal && (
         <ExportReportModal
           reportKpiMetrics={reportKpiMetrics}

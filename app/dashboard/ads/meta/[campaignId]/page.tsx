@@ -38,6 +38,29 @@ type TrendMetric =
 
 type MetricReportFormat = "kpi" | "chart" | "table";
 
+type BreakdownMetricKey =
+  | "spend"
+  | "reach"
+  | "impressions"
+  | "frequency"
+  | "clicks"
+  | "linkClicks"
+  | "messagingConversationsStarted"
+  | "newMessagingContacts"
+  | "ctr"
+  | "cpc"
+  | "costPerResult"
+  | "cpm";
+
+type MetricSectionKey =
+  | "summary"
+  | "chart"
+  | "performanceTable"
+  | "adSets"
+  | "ads";
+
+type DashboardMetricSettings = Record<MetricSectionKey, BreakdownMetricKey[]>;
+
 const ALL_REPORT_METRICS: TrendMetric[] = [
   "spend",
   "reach",
@@ -65,6 +88,51 @@ const CHART_COLORS: Record<TrendMetric, string> = {
   cpm: "#4F46E5",
 };
 const CURRENCY_TREND_METRICS: TrendMetric[] = ["spend", "costPerResult", "cpm"];
+
+const ALL_BREAKDOWN_METRICS: BreakdownMetricKey[] = [
+  "spend",
+  "reach",
+  "impressions",
+  "frequency",
+  "clicks",
+  "linkClicks",
+  "messagingConversationsStarted",
+  "newMessagingContacts",
+  "ctr",
+  "cpc",
+  "costPerResult",
+  "cpm",
+];
+
+const BREAKDOWN_METRIC_LABELS: Record<BreakdownMetricKey, string> = {
+  spend: "Spend",
+  reach: "Reach",
+  impressions: "Impressions",
+  frequency: "Frequency",
+  clicks: "Clicks",
+  linkClicks: "Link Clicks",
+  messagingConversationsStarted: "Messaging Conversations Started",
+  newMessagingContacts: "New Messaging Contacts",
+  ctr: "CTR",
+  cpc: "CPC",
+  costPerResult: "Cost per Result",
+  cpm: "Cost per Mille (CPM)",
+};
+
+const DEFAULT_BREAKDOWN_COLUMNS: BreakdownMetricKey[] = [
+  "spend",
+  "reach",
+  "impressions",
+  "frequency",
+];
+
+const DEFAULT_DASHBOARD_METRIC_SETTINGS: DashboardMetricSettings = {
+  summary: ["spend", "reach", "impressions", "clicks"],
+  chart: ALL_REPORT_METRICS,
+  performanceTable: ["spend", "reach", "impressions", "clicks", "ctr", "cpc"],
+  adSets: DEFAULT_BREAKDOWN_COLUMNS,
+  ads: DEFAULT_BREAKDOWN_COLUMNS,
+};
 
 type PerformanceValues = {
   spend: number;
@@ -293,8 +361,15 @@ function CampaignDetailContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("chart");
+  const [metricSettings, setMetricSettings] = useState<DashboardMetricSettings>(
+    DEFAULT_DASHBOARD_METRIC_SETTINGS,
+  );
   const [trendMetrics, setTrendMetrics] = useState<TrendMetric[]>(["spend"]);
   const [chartSelectionMessage, setChartSelectionMessage] = useState("");
+  const [draftMetricSettings, setDraftMetricSettings] =
+    useState<DashboardMetricSettings>(DEFAULT_DASHBOARD_METRIC_SETTINGS);
+  const [showMetricSettingsModal, setShowMetricSettingsModal] = useState(false);
+  const [metricSettingsMessage, setMetricSettingsMessage] = useState("");
   const [showExportModal, setShowExportModal] = useState(false);
   const [reportKpiMetrics, setReportKpiMetrics] =
     useState<TrendMetric[]>(ALL_REPORT_METRICS);
@@ -306,12 +381,6 @@ function CampaignDetailContent() {
   );
   const [includeAdSetsTable, setIncludeAdSetsTable] = useState(true);
   const [includeAdsTable, setIncludeAdsTable] = useState(true);
-  const [adSetReportColumns, setAdSetReportColumns] = useState<
-    BreakdownMetricKey[]
-  >(DEFAULT_BREAKDOWN_COLUMNS);
-  const [adReportColumns, setAdReportColumns] = useState<BreakdownMetricKey[]>(
-    DEFAULT_BREAKDOWN_COLUMNS,
-  );
 
   const [startDate, setStartDate] = useState(initialStart);
   const [endDate, setEndDate] = useState(initialEnd);
@@ -492,8 +561,8 @@ function CampaignDetailContent() {
         ...(includeAdSetsTable ? ["adSetsTable"] : []),
         ...(includeAdsTable ? ["adsTable"] : []),
       ].join(","),
-      adSetColumns: adSetReportColumns.join(","),
-      adColumns: adReportColumns.join(","),
+      adSetColumns: metricSettings.adSets.join(","),
+      adColumns: metricSettings.ads.join(","),
     });
 
     window.open(
@@ -526,6 +595,14 @@ function CampaignDetailContent() {
     cpm: "Cost per Mille (CPM)",
   };
 
+  const availableTrendMetrics = useMemo(
+    () =>
+      metricSettings.chart.filter((metric): metric is TrendMetric =>
+        ALL_REPORT_METRICS.includes(metric as TrendMetric),
+      ),
+    [metricSettings.chart],
+  );
+
   const toggleTrendMetric = (metric: TrendMetric) => {
     setChartSelectionMessage("");
     setTrendMetrics((current) => {
@@ -534,18 +611,93 @@ function CampaignDetailContent() {
           setChartSelectionMessage("Keep at least one metric selected.");
           return current;
         }
-
         return current.filter((item) => item !== metric);
       }
-
       if (current.length >= MAX_CHART_METRICS) {
         setChartSelectionMessage("You can compare up to 3 metrics at a time.");
         return current;
       }
-
       return [...current, metric];
     });
   };
+
+  const openMetricSettings = () => {
+    setDraftMetricSettings({
+      summary: [...metricSettings.summary],
+      chart: [...metricSettings.chart],
+      performanceTable: [...metricSettings.performanceTable],
+      adSets: [...metricSettings.adSets],
+      ads: [...metricSettings.ads],
+    });
+    setMetricSettingsMessage("");
+    setShowMetricSettingsModal(true);
+  };
+
+  const toggleDashboardMetric = (
+    section: MetricSectionKey,
+    metric: BreakdownMetricKey,
+  ) => {
+    setMetricSettingsMessage("");
+    setDraftMetricSettings((current) => {
+      const selectedMetrics = current[section];
+
+      if (selectedMetrics.includes(metric)) {
+        return {
+          ...current,
+          [section]: selectedMetrics.filter((item) => item !== metric),
+        };
+      }
+
+      return {
+        ...current,
+        [section]: [...selectedMetrics, metric],
+      };
+    });
+  };
+
+  const setAllSectionMetrics = (
+    section: MetricSectionKey,
+    metrics: BreakdownMetricKey[],
+  ) => {
+    setDraftMetricSettings((current) => ({ ...current, [section]: metrics }));
+    setMetricSettingsMessage("");
+  };
+
+  const resetDashboardMetricSettings = () => {
+    setDraftMetricSettings({
+      summary: [...DEFAULT_DASHBOARD_METRIC_SETTINGS.summary],
+      chart: [...DEFAULT_DASHBOARD_METRIC_SETTINGS.chart],
+      performanceTable: [...DEFAULT_DASHBOARD_METRIC_SETTINGS.performanceTable],
+      adSets: [...DEFAULT_DASHBOARD_METRIC_SETTINGS.adSets],
+      ads: [...DEFAULT_DASHBOARD_METRIC_SETTINGS.ads],
+    });
+    setMetricSettingsMessage("");
+  };
+
+  const saveDashboardMetricSettings = () => {
+    setMetricSettings({
+      summary: [...draftMetricSettings.summary],
+      chart: [...draftMetricSettings.chart],
+      performanceTable: [...draftMetricSettings.performanceTable],
+      adSets: [...draftMetricSettings.adSets],
+      ads: [...draftMetricSettings.ads],
+    });
+    setShowMetricSettingsModal(false);
+    setMetricSettingsMessage("");
+  };
+
+  useEffect(() => {
+    setTrendMetrics((current) => {
+      const supported = current.filter((metric) =>
+        availableTrendMetrics.includes(metric),
+      );
+      return supported.length > 0
+        ? supported.slice(0, MAX_CHART_METRICS)
+        : availableTrendMetrics.length > 0
+          ? [availableTrendMetrics[0]]
+          : [];
+    });
+  }, [availableTrendMetrics]);
 
   const hasMetric = useCallback(
     (metric: keyof PerformanceValues) =>
@@ -555,10 +707,6 @@ function CampaignDetailContent() {
   );
 
   const hasFrequency = hasMetric("frequency");
-  const hasMessagingConversations = hasMetric("messagingConversationsStarted");
-  const hasNewMessagingContacts = hasMetric("newMessagingContacts");
-  const hasCostPerResult = hasMetric("costPerResult");
-  const hasLinkClicks = hasMetric("linkClicks");
   const hasCpm = hasMetric("cpm");
 
   const availableReportMetrics = useMemo(() => {
@@ -583,7 +731,6 @@ function CampaignDetailContent() {
     ];
   }, [hasMetric]);
 
-  const availableTrendMetrics = availableReportMetrics;
   const selectedMetricFormatCount = availableReportMetrics.reduce(
     (count, metric) =>
       count +
@@ -614,60 +761,91 @@ function CampaignDetailContent() {
   };
 
   useEffect(() => {
-    setTrendMetrics((current) => {
-      const supported = current.filter((metric) =>
-        availableTrendMetrics.includes(metric),
-      );
+    if (!showMetricSettingsModal) return;
 
-      return supported.length > 0
-        ? supported
-        : [availableTrendMetrics[0] || "spend"];
-    });
-  }, [availableTrendMetrics]);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowMetricSettingsModal(false);
+    };
 
-  const summaryCards = [
-    { label: "Total Spend", value: formatCurrency(summary.spend) },
-    { label: "Total Reach", value: summary.reach.toLocaleString() },
-    { label: "Impressions", value: summary.impressions.toLocaleString() },
-    { label: "Clicks", value: summary.clicks.toLocaleString() },
-    ...(hasFrequency
-      ? [{ label: "Frequency", value: summary.frequency.toFixed(2) }]
-      : []),
-    ...(hasMessagingConversations
-      ? [
-          {
-            label: "Messaging Conversations Started",
-            value: summary.messagingConversationsStarted.toLocaleString(),
-          },
-        ]
-      : []),
-    ...(hasNewMessagingContacts
-      ? [
-          {
-            label: "New Messaging Contacts",
-            value: summary.newMessagingContacts.toLocaleString(),
-          },
-        ]
-      : []),
-    ...(hasCostPerResult
-      ? [
-          {
-            label: "Cost per Result",
-            value: formatCurrency(summary.costPerResult),
-          },
-        ]
-      : []),
-    ...(hasLinkClicks
-      ? [{ label: "Link Clicks", value: summary.linkClicks.toLocaleString() }]
-      : []),
-    ...(hasCpm
-      ? [
-          {
-            label: "Cost per Mille (CPM)",
-            value: formatCurrency(summary.cpm),
-          },
-        ]
-      : []),
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [showMetricSettingsModal]);
+
+  const formatDashboardMetric = (
+    metric: BreakdownMetricKey,
+    values: PerformanceValues,
+  ) => {
+    const value = Number(values[metric] || 0);
+
+    if (
+      metric === "spend" ||
+      metric === "cpc" ||
+      metric === "costPerResult" ||
+      metric === "cpm"
+    ) {
+      return formatCurrency(value);
+    }
+
+    if (metric === "ctr") return `${value.toFixed(2)}%`;
+    if (metric === "frequency") return value.toFixed(2);
+    return value.toLocaleString();
+  };
+
+  const summaryCards = metricSettings.summary.map((metric) => ({
+    key: metric,
+    label:
+      metric === "spend"
+        ? "Total Spend"
+        : metric === "reach"
+          ? "Total Reach"
+          : BREAKDOWN_METRIC_LABELS[metric],
+    value: formatDashboardMetric(metric, summary),
+  }));
+
+  const performanceTableColumns = metricSettings.performanceTable.map(
+    (metric) => ({
+      key: metric,
+      label: BREAKDOWN_METRIC_LABELS[metric],
+    }),
+  );
+
+  const metricSettingSections: Array<{
+    key: MetricSectionKey;
+    title: string;
+    description: string;
+    metrics: BreakdownMetricKey[];
+  }> = [
+    {
+      key: "summary",
+      title: "Summary Cards",
+      description: "Choose the KPI cards shown above the performance section.",
+      metrics: ALL_BREAKDOWN_METRICS,
+    },
+    {
+      key: "chart",
+      title: "Performance Chart",
+      description:
+        "Add as many available metrics as needed. Users can still select up to 3 at a time in the comparison chart.",
+      metrics: ALL_REPORT_METRICS,
+    },
+    {
+      key: "performanceTable",
+      title: "Performance Table",
+      description: "Choose the daily metric columns shown in Table view.",
+      metrics: ALL_BREAKDOWN_METRICS,
+    },
+    {
+      key: "adSets",
+      title: "Ad Sets",
+      description: "Name and Status will always be shown.",
+      metrics: ALL_BREAKDOWN_METRICS,
+    },
+    {
+      key: "ads",
+      title: "Ads",
+      description: "Name and Status will always be shown.",
+      metrics: ALL_BREAKDOWN_METRICS,
+    },
   ];
 
   const presetButtonClass = (preset: DatePreset) =>
@@ -728,14 +906,24 @@ function CampaignDetailContent() {
                   {formatDisplayDate(appliedStartDate)} to{" "}
                   {formatDisplayDate(appliedEndDate)}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setShowExportModal(true)}
-                  disabled={loading || !campaign}
-                  className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
-                >
-                  Export Report
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={openMetricSettings}
+                    disabled={loading || !campaign}
+                    className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                  >
+                    Customize Metrics
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowExportModal(true)}
+                    disabled={loading || !campaign}
+                    className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                  >
+                    Export Report
+                  </button>
+                </div>
               </div>
             </div>
           </header>
@@ -830,7 +1018,7 @@ function CampaignDetailContent() {
                   <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {summaryCards.map((item) => (
                       <article
-                        key={item.label}
+                        key={item.key}
                         className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3.5 shadow-sm sm:p-4"
                       >
                         <p className="break-words text-[11px] font-semibold leading-4 text-[var(--text-muted)] sm:text-xs">
@@ -884,7 +1072,6 @@ function CampaignDetailContent() {
                         <div className="mb-2 flex flex-wrap gap-2">
                           {availableTrendMetrics.map((metric) => {
                             const selected = trendMetrics.includes(metric);
-
                             return (
                               <button
                                 key={metric}
@@ -908,7 +1095,6 @@ function CampaignDetailContent() {
                             );
                           })}
                         </div>
-
                         <div className="mb-4 flex min-h-5 items-center justify-between gap-3">
                           <p className="text-[10px] text-[var(--text-muted)]">
                             Select up to 3 metrics to compare.
@@ -1034,147 +1220,57 @@ function CampaignDetailContent() {
                       </>
                     ) : (
                       <div className="max-w-full overflow-x-auto">
-                        <table className="w-full min-w-[1200px] text-sm">
+                        <table
+                          className="w-full text-sm"
+                          style={{
+                            minWidth: `${Math.max(
+                              720,
+                              180 + performanceTableColumns.length * 125,
+                            )}px`,
+                          }}
+                        >
                           <thead>
                             <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
                               <th className="py-2 text-left font-semibold">
                                 Date
                               </th>
-                              <th className="px-3 py-2 text-right font-semibold">
-                                Spend
-                              </th>
-                              <th className="px-3 py-2 text-right font-semibold">
-                                Reach
-                              </th>
-                              <th className="px-3 py-2 text-right font-semibold">
-                                Impressions
-                              </th>
-                              {hasFrequency && (
-                                <th className="px-3 py-2 text-right font-semibold">
-                                  Frequency
+                              {performanceTableColumns.map((column) => (
+                                <th
+                                  key={column.key}
+                                  className="whitespace-nowrap px-3 py-2 text-right font-semibold"
+                                >
+                                  {column.label}
                                 </th>
-                              )}
-                              <th className="px-3 py-2 text-right font-semibold">
-                                Clicks
-                              </th>
-                              {hasLinkClicks && (
-                                <th className="px-3 py-2 text-right font-semibold">
-                                  Link Clicks
-                                </th>
-                              )}
-                              {hasMessagingConversations && (
-                                <th className="px-3 py-2 text-right font-semibold">
-                                  Messaging Conversations Started
-                                </th>
-                              )}
-                              {hasNewMessagingContacts && (
-                                <th className="px-3 py-2 text-right font-semibold">
-                                  New Messaging Contacts
-                                </th>
-                              )}
-                              <th className="px-3 py-2 text-right font-semibold">
-                                CTR
-                              </th>
-                              <th className="px-3 py-2 text-right font-semibold">
-                                CPC
-                              </th>
-                              {hasCostPerResult && (
-                                <th className="px-3 py-2 text-right font-semibold">
-                                  Cost per Result
-                                </th>
-                              )}
-                              {hasCpm && (
-                                <th className="py-2 pl-3 text-right font-semibold">
-                                  Cost per Mille (CPM)
-                                </th>
-                              )}
+                              ))}
                             </tr>
                           </thead>
                           <tbody>
                             {metrics.length > 0 ? (
-                              metrics.map((metric) => (
+                              metrics.map((dailyMetric) => (
                                 <tr
-                                  key={metric.date}
+                                  key={dailyMetric.date}
                                   className="border-b border-[var(--border-soft)] last:border-0"
                                 >
                                   <td className="py-3 text-[var(--text-main)]">
-                                    {formatDisplayDate(metric.date)}
+                                    {formatDisplayDate(dailyMetric.date)}
                                   </td>
-                                  <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                    {formatCurrency(metric.spend)}
-                                  </td>
-                                  <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                    {Number(metric.reach || 0).toLocaleString()}
-                                  </td>
-                                  <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                    {Number(
-                                      metric.impressions || 0,
-                                    ).toLocaleString()}
-                                  </td>
-                                  {hasFrequency && (
-                                    <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                      {Number(metric.frequency || 0).toFixed(2)}
-                                    </td>
-                                  )}
-                                  <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                    {Number(
-                                      metric.clicks || 0,
-                                    ).toLocaleString()}
-                                  </td>
-                                  {hasLinkClicks && (
-                                    <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                      {Number(
-                                        metric.linkClicks || 0,
-                                      ).toLocaleString()}
-                                    </td>
-                                  )}
-                                  {hasMessagingConversations && (
-                                    <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                      {Number(
-                                        metric.messagingConversationsStarted ||
-                                          0,
-                                      ).toLocaleString()}
-                                    </td>
-                                  )}
-                                  {hasNewMessagingContacts && (
-                                    <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                      {Number(
-                                        metric.newMessagingContacts || 0,
-                                      ).toLocaleString()}
-                                    </td>
-                                  )}
-                                  <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                    {Number(metric.ctr || 0).toFixed(2)}%
-                                  </td>
-                                  <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                    {formatCurrency(Number(metric.cpc || 0))}
-                                  </td>
-                                  {hasCostPerResult && (
-                                    <td className="px-3 py-3 text-right text-[var(--text-main)]">
-                                      {formatCurrency(
-                                        Number(metric.costPerResult || 0),
+                                  {performanceTableColumns.map((column) => (
+                                    <td
+                                      key={column.key}
+                                      className="whitespace-nowrap px-3 py-3 text-right text-[var(--text-main)]"
+                                    >
+                                      {formatDashboardMetric(
+                                        column.key,
+                                        dailyMetric,
                                       )}
                                     </td>
-                                  )}
-                                  {hasCpm && (
-                                    <td className="py-3 pl-3 text-right text-[var(--text-main)]">
-                                      {formatCurrency(Number(metric.cpm || 0))}
-                                    </td>
-                                  )}
+                                  ))}
                                 </tr>
                               ))
                             ) : (
                               <tr>
                                 <td
-                                  colSpan={
-                                    7 +
-                                    Number(hasFrequency) +
-                                    Number(hasLinkClicks) +
-                                    Number(hasMessagingConversations) +
-                                    Number(hasNewMessagingContacts) +
-                                    Number(hasCostPerResult) +
-                                    Number(hasCpm)
-                                  }
+                                  colSpan={1 + performanceTableColumns.length}
                                   className="py-12 text-center text-xs text-[var(--text-muted)]"
                                 >
                                   No daily performance data for this date range.
@@ -1210,7 +1306,7 @@ function CampaignDetailContent() {
                       newMessagingContacts: adSet.newMessagingContacts,
                     }))}
                     formatCurrency={formatCurrency}
-                    onColumnsChange={setAdSetReportColumns}
+                    selectedColumns={metricSettings.adSets}
                   />
 
                   <div className="mt-4">
@@ -1238,7 +1334,7 @@ function CampaignDetailContent() {
                         newMessagingContacts: ad.newMessagingContacts,
                       }))}
                       formatCurrency={formatCurrency}
-                      onColumnsChange={setAdReportColumns}
+                      selectedColumns={metricSettings.ads}
                     />
                   </div>
                 </>
@@ -1247,6 +1343,154 @@ function CampaignDetailContent() {
           )}
         </div>
       </main>
+
+      {showMetricSettingsModal && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.currentTarget === event.target) {
+              setShowMetricSettingsModal(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="campaign-metric-settings-title"
+            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+          >
+            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-5 py-4 sm:px-6 sm:py-5">
+              <div>
+                <h2
+                  id="campaign-metric-settings-title"
+                  className="text-lg font-black text-[var(--text-main)]"
+                >
+                  Customize Metrics
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Choose which metrics appear in each campaign section, then
+                  save all changes at once.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMetricSettingsModal(false)}
+                aria-label="Close metric settings"
+                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="max-h-[calc(92vh-150px)] space-y-4 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+              {metricSettingSections.map((section) => (
+                <section
+                  key={section.key}
+                  className="rounded-xl border border-[var(--border-soft)] p-4"
+                >
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-black text-[var(--text-main)]">
+                        {section.title}
+                      </h3>
+                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                        {section.description}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAllSectionMetrics(section.key, [
+                            ...section.metrics,
+                          ])
+                        }
+                        className="text-[11px] font-semibold text-[var(--primary)]"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllSectionMetrics(section.key, [])}
+                        className="text-[11px] font-semibold text-[var(--text-muted)]"
+                      >
+                        Clear All
+                      </button>
+                      <span className="rounded-full bg-[var(--app-bg)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                        {draftMetricSettings[section.key].length} selected
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {section.metrics.map((metric) => {
+                      const selected =
+                        draftMetricSettings[section.key].includes(metric);
+
+                      return (
+                        <label
+                          key={metric}
+                          className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${
+                            selected
+                              ? "border-[var(--primary)] bg-[var(--app-bg)] text-[var(--text-main)]"
+                              : "border-[var(--border-soft)] text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() =>
+                              toggleDashboardMetric(section.key, metric)
+                            }
+                            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+                          />
+                          <span>{BREAKDOWN_METRIC_LABELS[metric]}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+
+              <div className="min-h-5" aria-live="polite">
+                {metricSettingsMessage && (
+                  <p className="text-xs font-semibold text-amber-600">
+                    {metricSettingsMessage}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <button
+                type="button"
+                onClick={resetDashboardMetricSettings}
+                className="rounded-full px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+              >
+                Reset to default
+              </button>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMetricSettingsModal(false)}
+                  className="flex-1 rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:flex-none"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={saveDashboardMetricSettings}
+                  className="flex-1 rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] sm:flex-none"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showExportModal && (
         <div
@@ -1449,213 +1693,96 @@ type BreakdownDisplayRow = PerformanceValues & {
   status?: string;
 };
 
-type BreakdownMetricKey =
-  | "spend"
-  | "reach"
-  | "impressions"
-  | "frequency"
-  | "clicks"
-  | "linkClicks"
-  | "messagingConversationsStarted"
-  | "newMessagingContacts"
-  | "ctr"
-  | "cpc"
-  | "costPerResult"
-  | "cpm";
-
-const DEFAULT_BREAKDOWN_COLUMNS: BreakdownMetricKey[] = [
-  "spend",
-  "reach",
-  "impressions",
-  "frequency",
-];
-
 function BreakdownTable({
   title,
   description,
   rows,
   formatCurrency,
-  onColumnsChange,
+  selectedColumns,
 }: {
   title: string;
   description: string;
   rows: BreakdownDisplayRow[];
   formatCurrency: (value: number) => string;
-  onColumnsChange?: (columns: BreakdownMetricKey[]) => void;
+  selectedColumns: BreakdownMetricKey[];
 }) {
-  const hasFrequency = rows.some((row) => Number(row.frequency || 0) > 0);
-  const hasLinkClicks = rows.some((row) => Number(row.linkClicks || 0) > 0);
-  const hasMessagingConversations = rows.some(
-    (row) => Number(row.messagingConversationsStarted || 0) > 0,
-  );
-  const hasNewMessagingContacts = rows.some(
-    (row) => Number(row.newMessagingContacts || 0) > 0,
-  );
-  const hasCostPerResult = rows.some(
-    (row) => Number(row.costPerResult || 0) > 0,
-  );
-  const hasCpm = rows.some((row) => Number(row.cpm || 0) > 0);
-
-  const [selectedColumns, setSelectedColumns] = useState<BreakdownMetricKey[]>(
-    DEFAULT_BREAKDOWN_COLUMNS,
-  );
-  const [draftColumns, setDraftColumns] = useState<BreakdownMetricKey[]>(
-    DEFAULT_BREAKDOWN_COLUMNS,
-  );
-  const [columnModalOpen, setColumnModalOpen] = useState(false);
-
   const allMetricColumns: Array<{
     key: BreakdownMetricKey;
     label: string;
-    available: boolean;
     render: (row: BreakdownDisplayRow) => string;
   }> = [
     {
       key: "spend",
       label: "Spend",
-      available: true,
       render: (row) => formatCurrency(row.spend),
     },
     {
       key: "reach",
       label: "Reach",
-      available: true,
       render: (row) => Number(row.reach || 0).toLocaleString(),
     },
     {
       key: "impressions",
       label: "Impressions",
-      available: true,
       render: (row) => Number(row.impressions || 0).toLocaleString(),
     },
     {
       key: "frequency",
       label: "Frequency",
-      available: hasFrequency,
       render: (row) => Number(row.frequency || 0).toFixed(2),
     },
     {
       key: "clicks",
       label: "Clicks",
-      available: true,
       render: (row) => Number(row.clicks || 0).toLocaleString(),
     },
     {
       key: "linkClicks",
       label: "Link Clicks",
-      available: hasLinkClicks,
       render: (row) => Number(row.linkClicks || 0).toLocaleString(),
     },
     {
       key: "messagingConversationsStarted",
       label: "Messaging Conversations Started",
-      available: hasMessagingConversations,
       render: (row) =>
         Number(row.messagingConversationsStarted || 0).toLocaleString(),
     },
     {
       key: "newMessagingContacts",
       label: "New Messaging Contacts",
-      available: hasNewMessagingContacts,
       render: (row) => Number(row.newMessagingContacts || 0).toLocaleString(),
     },
     {
       key: "ctr",
       label: "CTR",
-      available: true,
       render: (row) => `${Number(row.ctr || 0).toFixed(2)}%`,
     },
     {
       key: "cpc",
       label: "CPC",
-      available: true,
       render: (row) => formatCurrency(row.cpc),
     },
     {
       key: "costPerResult",
       label: "Cost per Result",
-      available: hasCostPerResult,
       render: (row) => formatCurrency(row.costPerResult),
     },
     {
       key: "cpm",
       label: "Cost per Mille (CPM)",
-      available: hasCpm,
       render: (row) => formatCurrency(row.cpm),
     },
   ];
 
-  const availableColumns = allMetricColumns.filter(
-    (column) => column.available,
-  );
-  const visibleColumns = availableColumns.filter((column) =>
+  const visibleColumns = allMetricColumns.filter((column) =>
     selectedColumns.includes(column.key),
   );
-  const availableDraftColumns = draftColumns.filter((column) =>
-    availableColumns.some((available) => available.key === column),
-  );
-  const modalTitleId = `${title.toLowerCase().replace(/\s+/g, "-")}-columns-title`;
-
-  useEffect(() => {
-    if (!columnModalOpen) return;
-
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setColumnModalOpen(false);
-    };
-
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [columnModalOpen]);
-
-  useEffect(() => {
-    onColumnsChange?.(selectedColumns);
-  }, [onColumnsChange, selectedColumns]);
-
-  const openColumnModal = () => {
-    const nextDraft = selectedColumns.filter((column) =>
-      availableColumns.some((available) => available.key === column),
-    );
-
-    setDraftColumns(nextDraft.length > 0 ? nextDraft : ["spend"]);
-    setColumnModalOpen(true);
-  };
-
-  const toggleDraftColumn = (column: BreakdownMetricKey) => {
-    setDraftColumns((current) =>
-      current.includes(column)
-        ? current.filter((item) => item !== column)
-        : [...current, column],
-    );
-  };
-
-  const resetDraftColumns = () => {
-    setDraftColumns(
-      DEFAULT_BREAKDOWN_COLUMNS.filter((column) =>
-        availableColumns.some((available) => available.key === column),
-      ),
-    );
-  };
 
   return (
     <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 className="text-sm font-black text-[var(--text-main)]">
-            {title}
-          </h2>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">{description}</p>
-        </div>
-
-        <button
-          type="button"
-          onClick={openColumnModal}
-          className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
-        >
-          Columns
-          <span className="rounded-full bg-[var(--card-bg)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-            {visibleColumns.length}
-          </span>
-        </button>
+      <div className="mb-4">
+        <h2 className="text-sm font-black text-[var(--text-main)]">{title}</h2>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">{description}</p>
       </div>
 
       <div className="max-w-full overflow-x-auto">
@@ -1726,96 +1853,6 @@ function BreakdownTable({
           </tbody>
         </table>
       </div>
-
-      {columnModalOpen && (
-        <div
-          role="presentation"
-          onMouseDown={(event: {
-            target: EventTarget;
-            currentTarget: EventTarget;
-          }) => {
-            if (event.target === event.currentTarget) setColumnModalOpen(false);
-          }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={modalTitleId}
-            className="w-full max-w-xl rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-2xl"
-          >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h3
-                  id={modalTitleId}
-                  className="text-base font-black text-[var(--text-main)]"
-                >
-                  Choose {title} Columns
-                </h3>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
-                  Name and Status are always shown. Choose at least one metric.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close column settings"
-                onClick={() => setColumnModalOpen(false)}
-                className="rounded-lg px-2 py-1 text-lg leading-none text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="grid max-h-[55vh] gap-2 overflow-y-auto sm:grid-cols-2">
-              {availableColumns.map((column) => (
-                <label
-                  key={column.key}
-                  className="flex cursor-pointer items-center gap-3 rounded-lg border border-[var(--border-soft)] px-3 py-2.5 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={draftColumns.includes(column.key)}
-                    onChange={() => toggleDraftColumn(column.key)}
-                    className="h-4 w-4 accent-[var(--primary)]"
-                  />
-                  <span>{column.label}</span>
-                </label>
-              ))}
-            </div>
-
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={resetDraftColumns}
-                className="rounded-lg px-3 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
-              >
-                Reset to default
-              </button>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setColumnModalOpen(false)}
-                  className="flex-1 rounded-lg border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:flex-none"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={availableDraftColumns.length === 0}
-                  onClick={() => {
-                    setSelectedColumns(availableDraftColumns);
-                    setColumnModalOpen(false);
-                  }}
-                  className="flex-1 rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-                >
-                  Apply Columns
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }
