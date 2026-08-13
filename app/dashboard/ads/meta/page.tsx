@@ -7,6 +7,7 @@ import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Menu } from "lucide-react";
 
 type CampaignRow = {
   campaignId: string;
@@ -53,6 +54,7 @@ function AdsPageContent() {
   const clientId = searchParams.get("clientId");
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -178,35 +180,48 @@ function AdsPageContent() {
   if (status === "loading") return <AudienceSkeleton />;
 
   return (
-    <div className="flex min-h-screen bg-[var(--app-bg)]">
+    <div className="flex min-h-screen min-w-0 bg-[var(--app-bg)]">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((previous) => !previous)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
       />
 
       <main
-        className={`ml-0 flex-1 transition-all duration-300 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+        className={`ml-0 min-w-0 flex-1 transition-all duration-300 ${
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="p-4 sm:p-6">
-          <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <h1 className="text-lg font-black text-[var(--text-main)]">
-                Dashboard / Ads /{" "}
-                <span className="font-normal text-[var(--text-muted)]">
-                  Meta Ads
-                </span>
-              </h1>
-              <p className="mt-0.5 max-w-3xl text-xs text-[var(--text-muted)]">
-                View every Meta campaign and open a campaign to inspect its ad
-                sets, ads, and performance.
-              </p>
+          <header className="mb-6 flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open navigation"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <div className="min-w-0">
+                <h1 className="text-lg font-black text-[var(--text-main)]">
+                  Dashboard /{" "}
+                  <span className="font-normal text-[var(--text-muted)]">
+                    Ads
+                  </span>
+                </h1>
+                <p className="mt-0.5 max-w-3xl text-xs text-[var(--text-muted)]">
+                  View every campaign and open a campaign to inspect its ad
+                  sets, ads, and performance.
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-col items-start gap-2 lg:items-end">
-              <p className="text-xs text-[var(--text-muted)]">
-                Last Meta Ads Sync:{" "}
+            <div className="flex w-full flex-col items-start gap-2 min-[1201px]:w-auto min-[1201px]:items-end">
+              <p className="break-words text-xs text-[var(--text-muted)]">
+                Last Ads Sync:{" "}
                 <span className="font-semibold text-[var(--text-main)]">
                   {lastUpdated
                     ? formatDisplayDateTime(lastUpdated)
@@ -217,7 +232,7 @@ function AdsPageContent() {
                 type="button"
                 onClick={handleSync}
                 disabled={syncing || !clientId}
-                className="rounded-full bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+                className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto sm:py-1.5"
               >
                 {syncing ? "Syncing..." : "Sync Now"}
               </button>
@@ -236,12 +251,12 @@ function AdsPageContent() {
                 No client selected
               </h2>
               <p className="text-sm text-[var(--text-muted)]">
-                Select a client from the sidebar to view Meta Ads data.
+                Select a client from the sidebar to view Ads data.
               </p>
             </div>
           ) : (
             <>
-              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
+              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <label
                     htmlFor="campaign-search"
@@ -279,9 +294,9 @@ function AdsPageContent() {
                 </div>
               )}
 
-              <section className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
-                <div className="mb-4 flex items-end justify-between gap-4">
-                  <div>
+              <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+                  <div className="min-w-0">
                     <h2 className="text-sm font-black text-[var(--text-main)]">
                       All Campaigns
                     </h2>
@@ -289,7 +304,7 @@ function AdsPageContent() {
                       Click any campaign to view its full breakdown.
                     </p>
                   </div>
-                  <p className="shrink-0 text-xs font-semibold text-[var(--text-muted)]">
+                  <p className="text-xs font-semibold text-[var(--text-muted)] sm:shrink-0">
                     {searchQuery.trim()
                       ? `${filteredCampaigns.length} of ${campaigns.length}`
                       : filteredCampaigns.length}{" "}
@@ -300,7 +315,7 @@ function AdsPageContent() {
                 {loading ? (
                   <AudienceSkeleton />
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
                     <table className="w-full min-w-[1080px] text-sm">
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">

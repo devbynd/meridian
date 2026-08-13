@@ -1,99 +1,177 @@
 import ExcelJS from "exceljs";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
+import { generateKeywordHistoricalMetrics } from "@/lib/google-keyword-metrics";
+import { normalizeKeywordSettings } from "@/lib/keyword-settings";
 
 const prisma = new PrismaClient();
 
 const unwrapExcelValue = (value: unknown): unknown => {
   if (value === null || value === undefined) return "";
   if (typeof value !== "object") return value;
-
   const excelValue = value as {
     result?: unknown;
     text?: unknown;
     richText?: Array<{ text?: string }>;
   };
-
-  if ("result" in excelValue) {
-    return unwrapExcelValue(excelValue.result);
-  }
-
+  if ("result" in excelValue) return unwrapExcelValue(excelValue.result);
   if (Array.isArray(excelValue.richText)) {
-    return excelValue.richText
-      .map((part) => part.text || "")
-      .join("");
+    return excelValue.richText.map((part) => part.text || "").join("");
   }
-
-  if ("text" in excelValue) {
-    return unwrapExcelValue(excelValue.text);
-  }
-
+  if ("text" in excelValue) return unwrapExcelValue(excelValue.text);
   return "";
 };
 
-const clean = (value: unknown) =>
-  String(unwrapExcelValue(value) ?? "").trim();
+const clean = (value: unknown) => String(unwrapExcelValue(value) ?? "").trim();
 
 const numeric = (value: unknown) => {
   const normalized = unwrapExcelValue(value);
-
-  if (
-    normalized === "" ||
-    normalized === null ||
-    normalized === undefined
-  ) {
+  if (normalized === "" || normalized === null || normalized === undefined) {
     return null;
   }
-
-  const parsed = Number(
-    String(normalized).replace(/[^0-9.-]/g, ""),
-  );
-
+  const parsed = Number(String(normalized).replace(/[^0-9.-]/g, ""));
   return Number.isFinite(parsed) ? parsed : null;
 };
 
 const enabled = (value: unknown) => {
   const normalized = unwrapExcelValue(value);
-
-  if (typeof normalized === "boolean") {
-    return normalized;
-  }
-
-  const textValue = String(normalized ?? "")
-    .trim()
-    .toLowerCase();
-
-  return (
-    textValue === "true" ||
-    textValue === "yes" ||
-    textValue === "1"
+  if (typeof normalized === "boolean") return normalized;
+  return ["true", "yes", "1", "x"].includes(
+    String(normalized ?? "")
+      .trim()
+      .toLowerCase(),
   );
 };
 
-type KeywordMetrics = {
-  volume12m: number | null;
-  volume3m: number | null;
-  competition: string | null;
-  competitionIndex: number | null;
-  lowBid: number | null;
-  highBid: number | null;
+type ImportRecord = {
+  property: string;
+  country: string;
+  keywordType: string;
+  keyword: string;
 };
+
+const headerKey = (value: unknown) => clean(value).toLowerCase();
+
+function parseUniversalSheet(
+  sheet: ExcelJS.Worksheet,
+  settings: ReturnType<typeof normalizeKeywordSettings>,
+) {
+  const columns = new Map<string, number>();
+  sheet.getRow(1).eachCell((cell, column) => {
+    columns.set(headerKey(cell.value), column);
+  });
+  const findColumn = (...names: string[]) =>
+    names.map((name) => columns.get(name.toLowerCase())).find(Boolean) || 0;
+  const keywordColumn = findColumn("keyword", "keywords");
+  const primaryColumn = findColumn(settings.primaryFieldLabel, "property");
+  const locationColumn = findColumn(
+    settings.locationFieldLabel,
+    "country",
+    "city",
+    "location",
+  );
+  const categoryColumn = findColumn(
+    settings.categoryFieldLabel,
+    "type",
+    "category",
+    "intent",
+  );
+  if (!keywordColumn) {
+    throw new Error('The import sheet must include a "Keyword" column.');
+  }
+
+  const records: ImportRecord[] = [];
+  for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
+    const row = sheet.getRow(rowNumber);
+    const keyword = clean(row.getCell(keywordColumn).value);
+    if (!keyword) continue;
+    records.push({
+      keyword,
+      property: settings.primaryFieldEnabled
+        ? clean(row.getCell(primaryColumn).value) ||
+          settings.primaryFieldOptions[0] ||
+          ""
+        : "",
+      country:
+        clean(row.getCell(locationColumn).value) ||
+        settings.locationOptions[0]?.label ||
+        "",
+      keywordType: settings.categoryFieldEnabled
+        ? clean(row.getCell(categoryColumn).value) ||
+          settings.categoryFieldOptions[0] ||
+          ""
+        : "",
+    });
+  }
+  return records;
+}
+
+function parseLegacySortingSheet(
+  sheet: ExcelJS.Worksheet,
+  settings: ReturnType<typeof normalizeKeywordSettings>,
+) {
+  const primaryColumns: Array<{ column: number; name: string }> = [];
+  const categoryColumns: Array<{ column: number; name: string }> = [];
+  sheet.getRow(1).eachCell((cell, column) => {
+    const header = clean(cell.value);
+    if (
+      settings.primaryFieldOptions.some(
+        (option) => option.toLowerCase() === header.toLowerCase(),
+      )
+    ) {
+      primaryColumns.push({ column, name: header });
+    }
+    if (
+      settings.categoryFieldOptions.some(
+        (option) => option.toLowerCase() === header.toLowerCase(),
+      )
+    ) {
+      categoryColumns.push({ column, name: header });
+    }
+  });
+
+  const records: ImportRecord[] = [];
+  for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
+    const row = sheet.getRow(rowNumber);
+    const keyword = clean(row.getCell(1).value);
+    if (!keyword) continue;
+    const selectedPrimary = settings.primaryFieldEnabled
+      ? primaryColumns
+          .filter(({ column }) => enabled(row.getCell(column).value))
+          .map(({ name }) => name)
+      : [""];
+    const selectedCategories = settings.categoryFieldEnabled
+      ? categoryColumns
+          .filter(({ column }) => enabled(row.getCell(column).value))
+          .map(({ name }) => name)
+      : [""];
+    const primaryValues = selectedPrimary.length
+      ? selectedPrimary
+      : [settings.primaryFieldOptions[0] || ""];
+    const categoryValues = selectedCategories.length
+      ? selectedCategories
+      : [settings.categoryFieldOptions[0] || ""];
+    const country = settings.locationOptions[0]?.label || "";
+
+    for (const property of primaryValues) {
+      for (const keywordType of categoryValues) {
+        records.push({ property, country, keywordType, keyword });
+      }
+    }
+  }
+  return records;
+}
 
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
     const form = await request.formData();
-
     const clientId = clean(form.get("clientId"));
     const file = form.get("file");
 
     if (!user || !clientId || !(await canAccessClient(clientId))) {
-      return Response.json(
-        { error: "Unauthorized" },
-        { status: 401 },
-      );
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
-
     if (!(file instanceof File)) {
       return Response.json(
         { error: "Excel file is required" },
@@ -101,268 +179,123 @@ export async function POST(request: Request) {
       );
     }
 
+    const rawSettings = await prisma.googleKeywordSettings.findUnique({
+      where: { clientId },
+    });
+    const settings = normalizeKeywordSettings(rawSettings);
+    if (!settings.locationOptions.length) {
+      return Response.json(
+        {
+          error:
+            "Open Keyword Settings and add a Google search location before importing.",
+        },
+        { status: 400 },
+      );
+    }
+
     const workbook = new ExcelJS.Workbook();
+    // ExcelJS still exposes the pre-generic Node Buffer type in this version.
+    await workbook.xlsx.load(Buffer.from(await file.arrayBuffer()) as any);
+    const dashboardSheet = workbook.getWorksheet("Keyword Dashboard");
+    const universalSheet = workbook.getWorksheet("Keywords");
+    const sortingSheet = workbook.getWorksheet("Sorting");
+    const records = universalSheet
+      ? parseUniversalSheet(universalSheet, settings)
+      : sortingSheet
+        ? parseLegacySortingSheet(sortingSheet, settings)
+        : parseUniversalSheet(workbook.worksheets[0], settings);
 
-    await workbook.xlsx.load(
-      Buffer.from(await file.arrayBuffer()),
-    );
-
-    const dashboardSheet =
-      workbook.getWorksheet("Keyword Dashboard");
-
-    const sortingSheet =
-      workbook.getWorksheet("Sorting");
-
-    const dataSheet =
-      workbook.getWorksheet("AU Data");
-
-    if (!sortingSheet) {
+    if (!records.length) {
       return Response.json(
-        { error: 'The workbook is missing the "Sorting" sheet.' },
+        { error: "No keywords were found in the workbook." },
         { status: 400 },
       );
     }
 
-    if (!dataSheet) {
+    const invalidRecord = records.find((record) => {
+      const location = settings.locationOptions.find(
+        (option) => option.label.toLowerCase() === record.country.toLowerCase(),
+      );
+      return !location?.geoTargetConstantId;
+    });
+    if (invalidRecord) {
       return Response.json(
-        { error: 'The workbook is missing the "AU Data" sheet.' },
+        {
+          error: `${invalidRecord.country || "A location"} is not configured with a Google Geo Target ID. Update Keyword Settings first.`,
+        },
         { status: 400 },
       );
     }
 
-    const dailyBudget =
-      numeric(dashboardSheet?.getCell("D2").value) || 0;
-
-    /*
-     * Build the metrics lookup from AU Data.
-     *
-     * A = Keyword
-     * B = 12M volume
-     * C = 3M volume
-     * D = Competition
-     * E = Competition Index
-     * F = Low Bid
-     * G = High Bid
-     */
-    const metricsByKeyword = new Map<
-      string,
-      KeywordMetrics
-    >();
-
-    const sourceRecords: Array<{
-  clientId: string;
-  country: string;
-  keyword: string;
-  volume12m: number | null;
-  volume3m: number | null;
-  competition: string | null;
-  competitionIndex: number | null;
-  lowBid: number | null;
-  highBid: number | null;
-}> = [];
-
-    for (
-      let rowNumber = 2;
-      rowNumber <= dataSheet.rowCount;
-      rowNumber += 1
-    ) {
-      const row = dataSheet.getRow(rowNumber);
-      const keyword = clean(row.getCell(1).value);
-
-      if (!keyword) continue;
-
-      const metrics: KeywordMetrics = {
-  volume12m: numeric(row.getCell(2).value),
-  volume3m: numeric(row.getCell(3).value),
-  competition: clean(row.getCell(4).value) || null,
-  competitionIndex: numeric(row.getCell(5).value),
-  lowBid: numeric(row.getCell(6).value),
-  highBid: numeric(row.getCell(7).value),
-};
-
-metricsByKeyword.set(keyword.toLowerCase(), metrics);
-
-sourceRecords.push({
-  clientId,
-  country: "Australia",
-  keyword,
-  volume12m:
-    metrics.volume12m === null
-      ? null
-      : Math.round(metrics.volume12m),
-  volume3m:
-    metrics.volume3m === null
-      ? null
-      : Math.round(metrics.volume3m),
-  competition: metrics.competition,
-  competitionIndex:
-    metrics.competitionIndex === null
-      ? null
-      : Math.round(metrics.competitionIndex),
-  lowBid: metrics.lowBid,
-  highBid: metrics.highBid,
-});
+    const groups = new Map<string, ImportRecord[]>();
+    for (const record of records) {
+      const location = settings.locationOptions.find(
+        (option) => option.label.toLowerCase() === record.country.toLowerCase(),
+      )!;
+      groups.set(location.geoTargetConstantId, [
+        ...(groups.get(location.geoTargetConstantId) || []),
+        record,
+      ]);
     }
 
-
-    /*
-     * Sorting sheet structure:
-     *
-     * A = Keyword
-     * B = Legian
-     * C = Seminyak
-     * D = Kuta
-     * E = Amenities
-     * F = Generic
-     * G = Brand
-     * H = Competition
-     * I = Not Applicable
-     */
-    const propertyColumns = [
-      { column: 2, name: "Legian" },
-      { column: 3, name: "Seminyak" },
-      { column: 4, name: "Kuta" },
-    ];
-
-    const typeColumns = [
-      { column: 5, name: "Amenities" },
-      { column: 6, name: "Generic" },
-      { column: 7, name: "Brand" },
-      { column: 8, name: "Competition" },
-      { column: 9, name: "Not Applicable" },
-    ];
-
-    const records: Array<{
-      clientId: string;
-      property: string;
-      country: string;
-      keywordType: string;
-      keyword: string;
-      volume12m: number | null;
-      volume3m: number | null;
-      competition: string | null;
-      competitionIndex: number | null;
-      lowBid: number | null;
-      highBid: number | null;
-    }> = [];
-
-    for (
-      let rowNumber = 2;
-      rowNumber <= sortingSheet.rowCount;
-      rowNumber += 1
-    ) {
-      const row = sortingSheet.getRow(rowNumber);
-      const keyword = clean(row.getCell(1).value);
-
-      if (!keyword) continue;
-
-      const properties = propertyColumns
-        .filter(({ column }) =>
-          enabled(row.getCell(column).value),
-        )
-        .map(({ name }) => name);
-
-      const keywordTypes = typeColumns
-        .filter(({ column }) =>
-          enabled(row.getCell(column).value),
-        )
-        .map(({ name }) => name);
-
-      /*
-       * Blank means the keyword is not assigned to a particular
-       * property or type. It will still appear when the filter is All.
-       */
-      const resolvedProperties =
-        properties.length > 0 ? properties : [""];
-
-      const resolvedTypes =
-        keywordTypes.length > 0 ? keywordTypes : [""];
-
-      const metrics =
-        metricsByKeyword.get(keyword.toLowerCase()) || {
-          volume12m: null,
-          volume3m: null,
-          competition: null,
-          competitionIndex: null,
-          lowBid: null,
-          highBid: null,
-        };
-
-      for (const property of resolvedProperties) {
-        for (const keywordType of resolvedTypes) {
-          records.push({
+    const importedRows: Prisma.GoogleKeywordCreateManyInput[] = [];
+    for (const [locationId, groupedRecords] of groups) {
+      for (let index = 0; index < groupedRecords.length; index += 700) {
+        const batch = groupedRecords.slice(index, index + 700);
+        const metricsByKeyword = await generateKeywordHistoricalMetrics({
+          clientId,
+          keywords: batch.map((record) => record.keyword),
+          geoTargetConstantId: locationId,
+          languageConstantId: settings.languageConstantId,
+          keywordPlanNetwork: settings.keywordPlanNetwork,
+        });
+        for (const record of batch) {
+          const metrics = metricsByKeyword.get(record.keyword.toLowerCase());
+          importedRows.push({
             clientId,
-            property,
-            country: "Australia",
-            keywordType,
-            keyword,
-            volume12m:
-              metrics.volume12m === null
-                ? null
-                : Math.round(metrics.volume12m),
-            volume3m:
-              metrics.volume3m === null
-                ? null
-                : Math.round(metrics.volume3m),
-            competition: metrics.competition,
-            competitionIndex:
-              metrics.competitionIndex === null
-                ? null
-                : Math.round(metrics.competitionIndex),
-            lowBid: metrics.lowBid,
-            highBid: metrics.highBid,
+            ...record,
+            locationId,
+            volume12m: metrics?.volume12m ?? null,
+            volume3m: metrics?.volume3m ?? null,
+            competition: metrics?.competition ?? null,
+            competitionIndex: metrics?.competitionIndex ?? null,
+            lowBid: metrics?.lowBid ?? null,
+            highBid: metrics?.highBid ?? null,
+            monthlyVolumes: metrics?.monthlyVolumes || [],
+            metricsStatus: metrics?.status || "insufficient_data",
+            metricsError: null,
+            lastSyncedAt: metrics?.syncedAt || new Date(),
           });
         }
       }
     }
 
-    if (records.length === 0) {
-      return Response.json(
-        { error: "No classified keywords were found." },
-        { status: 400 },
-      );
-    }
-
+    const dashboardBudget = numeric(dashboardSheet?.getCell("D2").value);
     await prisma.$transaction(async (tx) => {
-      await tx.googleKeywordSettings.upsert({
-        where: { clientId },
-        update: { dailyBudget },
-        create: { clientId, dailyBudget },
-      });
-
-      // Replace the client's Keyword Planner source data.
-await tx.googleKeywordSource.deleteMany({
-  where: { clientId },
-});
-
-await tx.googleKeywordSource.createMany({
-  data: sourceRecords,
-  skipDuplicates: true,
-});
-
-      // The uploaded workbook replaces this client's current list.
-      await tx.googleKeyword.deleteMany({
-        where: { clientId },
-      });
-
+      if (dashboardBudget !== null && dashboardBudget >= 0) {
+        await tx.googleKeywordSettings.upsert({
+          where: { clientId },
+          update: { dailyBudget: dashboardBudget },
+          create: { clientId, dailyBudget: dashboardBudget },
+        });
+      }
+      await tx.googleKeyword.deleteMany({ where: { clientId } });
       await tx.googleKeyword.createMany({
-        data: records,
+        data: importedRows,
         skipDuplicates: true,
       });
     });
 
     return Response.json({
-  imported: records.length,
-  sourceImported: sourceRecords.length,
-  dailyBudget,
-});
+      imported: importedRows.length,
+      metricsSource: "google_ads_api",
+      dailyBudget: dashboardBudget ?? settings.dailyBudget,
+      message: `Imported ${importedRows.length} keywords with Google Ads metrics.`,
+    });
   } catch (error) {
     return Response.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Import failed",
+        error: error instanceof Error ? error.message : "Import failed",
       },
       { status: 500 },
     );

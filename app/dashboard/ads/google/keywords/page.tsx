@@ -6,7 +6,9 @@ import {
   Menu,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
+  Settings2,
   Trash2,
   Upload,
   X,
@@ -34,17 +36,60 @@ type Keyword = {
   competitionIndex: number | null;
   lowBid: number | null;
   highBid: number | null;
+  metricsStatus: string;
+  metricsError: string | null;
+  lastSyncedAt: string | null;
+};
+
+type KeywordSettings = {
+  dailyBudget: number;
+  primaryFieldEnabled: boolean;
+  primaryFieldLabel: string;
+  primaryFieldOptions: string[];
+  locationFieldLabel: string;
+  locationOptions: Array<{
+    label: string;
+    geoTargetConstantId: string;
+    countryCode?: string;
+    targetType?: string;
+  }>;
+  categoryFieldEnabled: boolean;
+  categoryFieldLabel: string;
+  categoryFieldOptions: string[];
+  languageConstantId: string;
+  keywordPlanNetwork: string;
+};
+
+const DEFAULT_SETTINGS: KeywordSettings = {
+  dailyBudget: 0,
+  primaryFieldEnabled: true,
+  primaryFieldLabel: "Property",
+  primaryFieldOptions: [],
+  locationFieldLabel: "Country",
+  locationOptions: [],
+  categoryFieldEnabled: true,
+  categoryFieldLabel: "Type",
+  categoryFieldOptions: [],
+  languageConstantId: "1000",
+  keywordPlanNetwork: "GOOGLE_SEARCH",
 };
 
 const EMPTY = {
   property: "",
-  country: "Australia",
+  country: "",
   keywordType: "",
   keyword: "",
 };
 
 const controlClass =
   "h-8 w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 text-xs text-[var(--text-main)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10";
+const textareaClass =
+  "w-full resize-y rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs leading-5 text-[var(--text-main)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10 disabled:cursor-not-allowed disabled:opacity-50";
+
+const splitLines = (value: string) =>
+  value.split(/\r?\n/).map((item) => item.trim());
+
+type LocationSearchResult = KeywordSettings["locationOptions"][number];
 
 const unique = (rows: Keyword[], key: keyof Keyword) =>
   Array.from(
@@ -58,6 +103,9 @@ function KeywordListContent() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [rows, setRows] = useState<Keyword[]>([]);
   const [dailyBudget, setDailyBudget] = useState("0");
+  const [settings, setSettings] = useState<KeywordSettings>(DEFAULT_SETTINGS);
+  const [settingsDraft, setSettingsDraft] =
+    useState<KeywordSettings>(DEFAULT_SETTINGS);
   const [query, setQuery] = useState("");
   const [property, setProperty] = useState("");
   const [country, setCountry] = useState("");
@@ -67,6 +115,15 @@ function KeywordListContent() {
   const [editing, setEditing] = useState<Keyword | null>(null);
   const [form, setForm] = useState<Record<string, string>>(EMPTY);
   const [modalOpen, setModalOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [locationSearch, setLocationSearch] = useState("");
+  const [locationResults, setLocationResults] = useState<
+    LocationSearchResult[]
+  >([]);
+  const [searchingLocations, setSearchingLocations] = useState(false);
+  const [locationSearchMessage, setLocationSearchMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -91,7 +148,9 @@ function KeywordListContent() {
         const availableIds = new Set(nextRows.map((row) => row.id));
         return current.filter((id) => availableIds.has(id));
       });
-      setDailyBudget(String(data.dailyBudget || 0));
+      const nextSettings: KeywordSettings = data.settings || DEFAULT_SETTINGS;
+      setSettings(nextSettings);
+      setDailyBudget(String(nextSettings.dailyBudget || 0));
     } else {
       setMessage(data.error || "Unable to load keywords.");
     }
@@ -184,13 +243,19 @@ function KeywordListContent() {
               String(row[key as keyof Keyword] ?? ""),
             ]),
           )
-        : EMPTY,
+        : {
+            property: settings.primaryFieldOptions[0] || "",
+            country: settings.locationOptions[0]?.label || "",
+            keywordType: settings.categoryFieldOptions[0] || "",
+            keyword: "",
+          },
     );
     setModalOpen(true);
   };
 
   const saveKeyword = async () => {
     if (!clientId || !form.keyword.trim()) return;
+    setSaving(true);
     const response = await fetch("/api/google-ads/keywords", {
       method: editing ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -199,11 +264,15 @@ function KeywordListContent() {
     const data = await response.json();
     if (!response.ok) {
       setMessage(data.error || "Unable to save keyword.");
+      setSaving(false);
       return;
     }
     setModalOpen(false);
-    setMessage(editing ? "Keyword updated." : "Keyword added.");
+    setMessage(
+      data.message || (editing ? "Keyword updated." : "Keyword added."),
+    );
     await load();
+    setSaving(false);
   };
 
   const remove = async (id: string) => {
@@ -236,6 +305,116 @@ function KeywordListContent() {
     );
   };
 
+  const openSettings = () => {
+    setSettingsDraft({
+      ...settings,
+      dailyBudget: Number(dailyBudget) || 0,
+      primaryFieldOptions: [...settings.primaryFieldOptions],
+      locationOptions: settings.locationOptions.map((item) => ({ ...item })),
+      categoryFieldOptions: [...settings.categoryFieldOptions],
+    });
+    setLocationSearch("");
+    setLocationResults([]);
+    setLocationSearchMessage("");
+    setSettingsOpen(true);
+  };
+
+  const searchLocations = async () => {
+    if (!clientId || locationSearch.trim().length < 2) {
+      setLocationSearchMessage("Enter at least two characters.");
+      return;
+    }
+    setSearchingLocations(true);
+    setLocationSearchMessage("");
+    const response = await fetch(
+      `/api/google-ads/keywords/locations?clientId=${encodeURIComponent(clientId)}&q=${encodeURIComponent(locationSearch.trim())}`,
+      { cache: "no-store" },
+    );
+    const data = await response.json();
+    const results: LocationSearchResult[] = response.ok
+      ? data.locations || []
+      : [];
+    setLocationResults(results);
+    setLocationSearchMessage(
+      response.ok
+        ? results.length
+          ? "Select the correct location below."
+          : "No matching Google locations found. Try a broader name."
+        : data.error || "Unable to search locations.",
+    );
+    setSearchingLocations(false);
+  };
+
+  const addLocation = (location: LocationSearchResult) => {
+    setSettingsDraft((current) => ({
+      ...current,
+      locationOptions: current.locationOptions.some(
+        (item) =>
+          item.geoTargetConstantId === location.geoTargetConstantId,
+      )
+        ? current.locationOptions
+        : [...current.locationOptions, location],
+    }));
+    setLocationResults([]);
+    setLocationSearch("");
+    setLocationSearchMessage(`${location.label} added.`);
+  };
+
+  const removeLocation = (geoTargetConstantId: string) => {
+    setSettingsDraft((current) => ({
+      ...current,
+      locationOptions: current.locationOptions.filter(
+        (item) => item.geoTargetConstantId !== geoTargetConstantId,
+      ),
+    }));
+  };
+
+  const saveSettings = async () => {
+    if (!clientId) return;
+    setSaving(true);
+    const response = await fetch("/api/google-ads/keywords/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId, ...settingsDraft }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMessage(data.error || "Unable to save keyword settings.");
+      setSaving(false);
+      return;
+    }
+    setSettingsOpen(false);
+    setMessage(data.message || "Keyword settings saved.");
+    await load();
+    setSaving(false);
+  };
+
+  const syncMetrics = async () => {
+    if (!clientId || !rows.length) return;
+    setSyncing(true);
+    setMessage(
+      selectedIds.length
+        ? "Syncing selected keywords with Google Ads..."
+        : "Syncing all keywords with Google Ads...",
+    );
+    const response = await fetch("/api/google-ads/keywords/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientId,
+        ...(selectedIds.length ? { ids: selectedIds } : {}),
+      }),
+    });
+    const data = await response.json();
+    setMessage(
+      response.ok
+        ? data.message || "Keyword metrics synced."
+        : data.error || "Unable to sync keyword metrics.",
+    );
+    if (response.ok) await load();
+    setSyncing(false);
+  };
+
   const importExcel = async (file?: File) => {
     if (!clientId || !file) return;
     const body = new FormData();
@@ -258,10 +437,10 @@ function KeywordListContent() {
 
   const exportCsv = () => {
     const headers = [
-      "Property",
-      "Country",
-      "Type",
       "Keyword",
+      ...(settings.primaryFieldEnabled ? [settings.primaryFieldLabel] : []),
+      settings.locationFieldLabel,
+      ...(settings.categoryFieldEnabled ? [settings.categoryFieldLabel] : []),
       "12M Volume",
       "3M Volume",
       "Volume Change",
@@ -272,6 +451,8 @@ function KeywordListContent() {
       "High Bid",
       "High Bid % of Budget",
       "Affordability",
+      "Google API Status",
+      "Last Synced",
     ];
     const lines = displayedRows.map((row) => {
       const change = getVolumeChange(row);
@@ -280,10 +461,10 @@ function KeywordListContent() {
         row.highBid !== null && budget > 0 ? row.highBid / budget : null;
 
       return [
-        row.property,
-        row.country,
-        row.keywordType,
         row.keyword,
+        ...(settings.primaryFieldEnabled ? [row.property] : []),
+        row.country,
+        ...(settings.categoryFieldEnabled ? [row.keywordType] : []),
         row.volume12m ?? "",
         row.volume3m ?? "",
         formatPercent(change),
@@ -294,6 +475,8 @@ function KeywordListContent() {
         row.highBid ?? "",
         formatPercent(budgetPercent),
         affordability(budgetPercent, row.highBid),
+        row.metricsStatus,
+        row.lastSyncedAt ? new Date(row.lastSyncedAt).toISOString() : "",
       ]
         .map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`)
         .join(",");
@@ -307,6 +490,26 @@ function KeywordListContent() {
     link.click();
     URL.revokeObjectURL(link.href);
   };
+
+  const columnLabels = [
+    "Keyword",
+    ...(settings.primaryFieldEnabled ? [settings.primaryFieldLabel] : []),
+    settings.locationFieldLabel,
+    ...(settings.categoryFieldEnabled ? [settings.categoryFieldLabel] : []),
+    "12M Volume",
+    "3M Volume",
+    "Change",
+    "Trend",
+    "Competition",
+    "Index",
+    "Low Bid",
+    "High Bid",
+    "% Budget",
+    "Affordability",
+    "API Status",
+    "Last Synced",
+    "Actions",
+  ];
 
   const hasActiveFilters = Boolean(property || country || type || query);
 
@@ -373,8 +576,30 @@ function KeywordListContent() {
                 <Download className="h-3.5 w-3.5" /> Export
               </button>
               <button
+                onClick={openSettings}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] sm:py-1.5"
+              >
+                <Settings2 className="h-3.5 w-3.5" /> Settings
+              </button>
+              <button
+                onClick={() => void syncMetrics()}
+                disabled={syncing || !rows.length}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:cursor-not-allowed disabled:opacity-50 sm:py-1.5"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
+                />
+                {selectedIds.length ? "Sync Selected" : "Sync Metrics"}
+              </button>
+              <button
                 onClick={() => openForm()}
-                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] sm:col-span-1 sm:py-1.5"
+                disabled={!settings.locationOptions.length}
+                title={
+                  settings.locationOptions.length
+                    ? undefined
+                    : "Add a Google search location in Settings first"
+                }
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1 sm:py-1.5"
               >
                 <Plus className="h-3.5 w-3.5" /> Add Keyword
               </button>
@@ -423,27 +648,31 @@ function KeywordListContent() {
                   </button>
                 </div>
               </Field>
-              <Field label="Property">
-                <Select
-                  value={property}
-                  onChange={setProperty}
-                  values={unique(rows, "property")}
-                />
-              </Field>
-              <Field label="Country">
+              {settings.primaryFieldEnabled && (
+                <Field label={settings.primaryFieldLabel}>
+                  <Select
+                    value={property}
+                    onChange={setProperty}
+                    values={unique(rows, "property")}
+                  />
+                </Field>
+              )}
+              <Field label={settings.locationFieldLabel}>
                 <Select
                   value={country}
                   onChange={setCountry}
                   values={unique(rows, "country")}
                 />
               </Field>
-              <Field label="Type">
-                <Select
-                  value={type}
-                  onChange={setType}
-                  values={unique(rows, "keywordType")}
-                />
-              </Field>
+              {settings.categoryFieldEnabled && (
+                <Field label={settings.categoryFieldLabel}>
+                  <Select
+                    value={type}
+                    onChange={setType}
+                    values={unique(rows, "keywordType")}
+                  />
+                </Field>
+              )}
               <Field label="Search">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -527,23 +756,7 @@ function KeywordListContent() {
                         className="h-3.5 w-3.5 cursor-pointer rounded border-[var(--border-soft)] accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
                       />
                     </th>
-                    {[
-                      "Keyword",
-                      "Property",
-                      "Country",
-                      "Type",
-                      "12M Volume",
-                      "3M Volume",
-                      "Change",
-                      "Trend",
-                      "Competition",
-                      "Index",
-                      "Low Bid",
-                      "High Bid",
-                      "% Budget",
-                      "Affordability",
-                      "Actions",
-                    ].map((label) => (
+                    {columnLabels.map((label) => (
                       <th
                         key={label}
                         className="whitespace-nowrap px-3 py-2 text-xs font-semibold"
@@ -582,9 +795,13 @@ function KeywordListContent() {
                         <td className="max-w-[240px] px-3 py-2.5 font-semibold leading-4 text-[var(--text-main)]">
                           {row.keyword}
                         </td>
-                        <Cell value={row.property} />
+                        {settings.primaryFieldEnabled && (
+                          <Cell value={row.property} />
+                        )}
                         <Cell value={row.country} />
-                        <Cell value={row.keywordType} />
+                        {settings.categoryFieldEnabled && (
+                          <Cell value={row.keywordType} />
+                        )}
                         <Cell value={formatNumber(row.volume12m)} />
                         <Cell value={formatNumber(row.volume3m)} />
                         <Cell value={formatPercent(change)} />
@@ -599,6 +816,13 @@ function KeywordListContent() {
                             label={affordability(budgetPercent, row.highBid)}
                           />
                         </td>
+                        <td
+                          className="px-3 py-2.5"
+                          title={row.metricsError || undefined}
+                        >
+                          <ApiStatusBadge status={row.metricsStatus} />
+                        </td>
+                        <Cell value={formatDateTime(row.lastSyncedAt)} />
                         <td className="px-3 py-2.5">
                           <div className="flex gap-1 opacity-70 transition group-hover:opacity-100">
                             <button
@@ -623,7 +847,7 @@ function KeywordListContent() {
                   {!loading && !displayedRows.length && (
                     <tr>
                       <td
-                        colSpan={16}
+                        colSpan={columnLabels.length + 1}
                         className="px-5 py-12 text-center text-xs text-[var(--text-muted)]"
                       >
                         {showSelectedOnly
@@ -635,7 +859,7 @@ function KeywordListContent() {
                   {loading && (
                     <tr>
                       <td
-                        colSpan={16}
+                        colSpan={columnLabels.length + 1}
                         className="px-5 py-12 text-center text-xs text-[var(--text-muted)]"
                       >
                         Loading keywords...
@@ -663,8 +887,8 @@ function KeywordListContent() {
                   {editing ? "Edit Keyword" : "Add Keyword"}
                 </h2>
                 <p className="mt-1 max-w-lg text-[13px] leading-5 text-slate-500">
-                  Enter the keyword classification. Available metrics will be
-                  matched automatically from the imported source data.
+                  Choose the client-specific classifications. Current metrics
+                  will be retrieved from the Google Ads API when you save.
                 </p>
               </div>
               <button
@@ -675,26 +899,60 @@ function KeywordListContent() {
               </button>
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 sm:grid-cols-2 sm:p-5">
-              {Object.entries({
-                property: "Property",
-                country: "Country",
-                keywordType: "Type",
-                keyword: "Keyword",
-              }).map(([key, label]) => (
-                <Field key={key} label={label}>
-                  <input
-                    value={form[key]}
-                    onChange={(e) =>
-                      setForm((current) => ({
-                        ...current,
-                        [key]: e.target.value,
-                      }))
+              {settings.primaryFieldEnabled && (
+                <Field label={settings.primaryFieldLabel}>
+                  <Select
+                    value={form.property}
+                    onChange={(value) =>
+                      setForm((current) => ({ ...current, property: value }))
                     }
-                    type="text"
-                    className={controlClass}
+                    values={settings.primaryFieldOptions}
+                    includeAll={false}
+                    placeholder={`Select ${settings.primaryFieldLabel}`}
                   />
                 </Field>
-              ))}
+              )}
+              <Field label={settings.locationFieldLabel}>
+                <Select
+                  value={form.country}
+                  onChange={(value) =>
+                    setForm((current) => ({ ...current, country: value }))
+                  }
+                  values={settings.locationOptions.map((item) => item.label)}
+                  includeAll={false}
+                  placeholder={`Select ${settings.locationFieldLabel}`}
+                />
+              </Field>
+              {settings.categoryFieldEnabled && (
+                <Field label={settings.categoryFieldLabel}>
+                  <Select
+                    value={form.keywordType}
+                    onChange={(value) =>
+                      setForm((current) => ({
+                        ...current,
+                        keywordType: value,
+                      }))
+                    }
+                    values={settings.categoryFieldOptions}
+                    includeAll={false}
+                    placeholder={`Select ${settings.categoryFieldLabel}`}
+                  />
+                </Field>
+              )}
+              <Field label="Keyword">
+                <input
+                  value={form.keyword}
+                  onChange={(e) =>
+                    setForm((current) => ({
+                      ...current,
+                      keyword: e.target.value,
+                    }))
+                  }
+                  type="text"
+                  placeholder="Enter a keyword"
+                  className={controlClass}
+                />
+              </Field>
             </div>
             <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-5">
               <button
@@ -705,9 +963,296 @@ function KeywordListContent() {
               </button>
               <button
                 onClick={() => void saveKeyword()}
-                className="h-9 w-full rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47] sm:w-auto"
+                disabled={saving}
+                className="h-9 w-full rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
-                Save Keyword
+                {saving ? "Getting Google metrics..." : "Save Keyword"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          onMouseDown={(event) =>
+            event.target === event.currentTarget && setSettingsOpen(false)
+          }
+        >
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold tracking-tight text-slate-950">
+                  Keyword Settings
+                </h2>
+                <p className="mt-1 max-w-2xl text-[13px] leading-5 text-slate-500">
+                  These labels and dropdown choices apply only to this client.
+                  Search and select locations by name. Google IDs are handled
+                  automatically.
+                </p>
+              </div>
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto p-4 sm:grid-cols-2 sm:p-5">
+              <SettingsSection title="Primary classification">
+                <Toggle
+                  checked={settingsDraft.primaryFieldEnabled}
+                  onChange={(checked) =>
+                    setSettingsDraft((current) => ({
+                      ...current,
+                      primaryFieldEnabled: checked,
+                    }))
+                  }
+                  label="Use this field"
+                />
+                <Field label="Field name">
+                  <input
+                    value={settingsDraft.primaryFieldLabel}
+                    disabled={!settingsDraft.primaryFieldEnabled}
+                    onChange={(event) =>
+                      setSettingsDraft((current) => ({
+                        ...current,
+                        primaryFieldLabel: event.target.value,
+                      }))
+                    }
+                    placeholder="Property, Service, Product..."
+                    className={controlClass}
+                  />
+                </Field>
+                <Field label="Dropdown options (one per line)">
+                  <textarea
+                    value={settingsDraft.primaryFieldOptions.join("\n")}
+                    disabled={!settingsDraft.primaryFieldEnabled}
+                    onChange={(event) =>
+                      setSettingsDraft((current) => ({
+                        ...current,
+                        primaryFieldOptions: splitLines(event.target.value),
+                      }))
+                    }
+                    rows={5}
+                    className={textareaClass}
+                  />
+                </Field>
+              </SettingsSection>
+
+              <SettingsSection title="Google search location">
+                <Field label="Field name">
+                  <input
+                    value={settingsDraft.locationFieldLabel}
+                    onChange={(event) =>
+                      setSettingsDraft((current) => ({
+                        ...current,
+                        locationFieldLabel: event.target.value,
+                      }))
+                    }
+                    placeholder="Country, City, Region..."
+                    className={controlClass}
+                  />
+                </Field>
+                <Field label="Find a location">
+                  <div className="flex gap-2">
+                    <input
+                      value={locationSearch}
+                      onChange={(event) => setLocationSearch(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void searchLocations();
+                        }
+                      }}
+                      placeholder="Search Australia, Makati, Quezon City..."
+                      className={controlClass}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void searchLocations()}
+                      disabled={searchingLocations}
+                      className="h-8 shrink-0 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {searchingLocations ? "Searching..." : "Search"}
+                    </button>
+                  </div>
+                </Field>
+                {locationSearchMessage && (
+                  <p className="text-[11px] leading-4 text-slate-500">
+                    {locationSearchMessage}
+                  </p>
+                )}
+                {locationResults.length > 0 && (
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1.5">
+                    {locationResults.map((item) => (
+                      <button
+                        key={item.geoTargetConstantId}
+                        type="button"
+                        onClick={() => addLocation(item)}
+                        className="flex w-full items-start justify-between gap-3 rounded-md px-2.5 py-2 text-left transition hover:bg-slate-100"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-slate-800">
+                            {item.label}
+                          </span>
+                          <span className="mt-0.5 block text-[10px] text-slate-500">
+                            {[item.targetType, item.countryCode]
+                              .filter(Boolean)
+                              .join(" • ") || "Google location"}
+                          </span>
+                        </span>
+                        <Plus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5851]" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div>
+                  <p className="mb-1.5 text-[10px] font-semibold text-slate-500">
+                    Saved locations
+                  </p>
+                  {settingsDraft.locationOptions.length ? (
+                    <div className="space-y-1.5">
+                      {settingsDraft.locationOptions.map((item) => (
+                        <div
+                          key={item.geoTargetConstantId}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-2.5 py-2"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-xs font-semibold text-slate-800">
+                              {item.label}
+                            </span>
+                            {(item.targetType || item.countryCode) && (
+                              <span className="block text-[10px] text-slate-500">
+                                {[item.targetType, item.countryCode]
+                                  .filter(Boolean)
+                                  .join(" • ")}
+                              </span>
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${item.label}`}
+                            onClick={() =>
+                              removeLocation(item.geoTargetConstantId)
+                            }
+                            className="rounded-md p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-[11px] text-slate-500">
+                      Search above to add the first location.
+                    </p>
+                  )}
+                </div>
+              </SettingsSection>
+
+              <SettingsSection title="Keyword classification">
+                <Toggle
+                  checked={settingsDraft.categoryFieldEnabled}
+                  onChange={(checked) =>
+                    setSettingsDraft((current) => ({
+                      ...current,
+                      categoryFieldEnabled: checked,
+                    }))
+                  }
+                  label="Use this field"
+                />
+                <Field label="Field name">
+                  <input
+                    value={settingsDraft.categoryFieldLabel}
+                    disabled={!settingsDraft.categoryFieldEnabled}
+                    onChange={(event) =>
+                      setSettingsDraft((current) => ({
+                        ...current,
+                        categoryFieldLabel: event.target.value,
+                      }))
+                    }
+                    placeholder="Type, Intent, Funnel Stage..."
+                    className={controlClass}
+                  />
+                </Field>
+                <Field label="Dropdown options (one per line)">
+                  <textarea
+                    value={settingsDraft.categoryFieldOptions.join("\n")}
+                    disabled={!settingsDraft.categoryFieldEnabled}
+                    onChange={(event) =>
+                      setSettingsDraft((current) => ({
+                        ...current,
+                        categoryFieldOptions: splitLines(event.target.value),
+                      }))
+                    }
+                    rows={5}
+                    className={textareaClass}
+                  />
+                </Field>
+              </SettingsSection>
+
+              <SettingsSection title="Google API defaults">
+                <Field label="Language Constant ID">
+                  <input
+                    value={settingsDraft.languageConstantId}
+                    onChange={(event) =>
+                      setSettingsDraft((current) => ({
+                        ...current,
+                        languageConstantId: event.target.value,
+                      }))
+                    }
+                    placeholder="1000 for English"
+                    className={controlClass}
+                  />
+                </Field>
+                <Field label="Keyword network">
+                  <select
+                    value={settingsDraft.keywordPlanNetwork}
+                    onChange={(event) =>
+                      setSettingsDraft((current) => ({
+                        ...current,
+                        keywordPlanNetwork: event.target.value,
+                      }))
+                    }
+                    className={controlClass}
+                  >
+                    <option value="GOOGLE_SEARCH">Google Search</option>
+                    <option value="GOOGLE_SEARCH_AND_PARTNERS">
+                      Google Search and partners
+                    </option>
+                  </select>
+                </Field>
+                <Field label="Daily planning budget">
+                  <input
+                    value={settingsDraft.dailyBudget}
+                    min="0"
+                    type="number"
+                    onChange={(event) =>
+                      setSettingsDraft((current) => ({
+                        ...current,
+                        dailyBudget: Number(event.target.value),
+                      }))
+                    }
+                    className={controlClass}
+                  />
+                </Field>
+              </SettingsSection>
+            </div>
+            <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-5">
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 sm:w-auto"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void saveSettings()}
+                disabled={saving}
+                className="h-9 w-full rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              >
+                {saving ? "Saving..." : "Save Settings"}
               </button>
             </div>
           </div>
@@ -754,6 +1299,16 @@ function formatPercent(value: number | null) {
         maximumFractionDigits: 1,
       }).format(value);
 }
+function formatDateTime(value: string | null) {
+  if (!value) return "Never";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Never"
+    : new Intl.DateTimeFormat("en-US", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(date);
+}
 function Cell({ value }: { value: unknown }) {
   return (
     <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-[var(--text-muted)]">
@@ -778,6 +1333,31 @@ function Badge({ label }: { label: string }) {
     </span>
   );
 }
+function ApiStatusBadge({ status }: { status: string }) {
+  const label =
+    status === "synced"
+      ? "Synced"
+      : status === "insufficient_data"
+        ? "Insufficient data"
+        : status === "error"
+          ? "Error"
+          : "Pending";
+  const style =
+    status === "synced"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      : status === "error"
+        ? "border-red-200 bg-red-50 text-red-700"
+        : status === "insufficient_data"
+          ? "border-amber-200 bg-amber-50 text-amber-700"
+          : "border-slate-200 bg-slate-100 text-slate-600";
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style}`}
+    >
+      {label}
+    </span>
+  );
+}
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
@@ -792,10 +1372,14 @@ function Select({
   value,
   onChange,
   values,
+  includeAll = true,
+  placeholder = "Select an option",
 }: {
   value: string;
   onChange: (value: string) => void;
   values: string[];
+  includeAll?: boolean;
+  placeholder?: string;
 }) {
   return (
     <select
@@ -803,11 +1387,46 @@ function Select({
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >
-      <option value="">All</option>
+      <option value="">{includeAll ? "All" : placeholder}</option>
       {values.map((item) => (
         <option key={item}>{item}</option>
       ))}
     </select>
+  );
+}
+function SettingsSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+      <h3 className="text-sm font-bold text-slate-950">{title}</h3>
+      {children}
+    </section>
+  );
+}
+function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-4 w-4 accent-[#FF5851]"
+      />
+      {label}
+    </label>
   );
 }
 function Notice({ text, onClose }: { text: string; onClose?: () => void }) {

@@ -388,21 +388,31 @@ model GoogleAdsSyncLog {
 }
 
 model GoogleKeywordSettings {
-  id          String   @id @default(cuid())
-  clientId    String   @unique
-  dailyBudget Float    @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                   String   @id @default(cuid())
+  clientId             String   @unique
+  dailyBudget          Float    @default(0)
+  primaryFieldEnabled  Boolean  @default(true)
+  primaryFieldLabel    String   @default("Property")
+  primaryFieldOptions  Json     @default("[]")
+  locationFieldLabel   String   @default("Country")
+  locationOptions      Json     @default("[]")
+  categoryFieldEnabled Boolean  @default(true)
+  categoryFieldLabel   String   @default("Type")
+  categoryFieldOptions Json     @default("[]")
+  languageConstantId   String   @default("1000")
+  keywordPlanNetwork   String   @default("GOOGLE_SEARCH")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
 }
 
 model GoogleKeyword {
-  id               String   @id @default(cuid())
+  id               String    @id @default(cuid())
   clientId         String
-  property         String   @default("")
-  country          String   @default("")
-  keywordType      String   @default("")
+  property         String    @default("")
+  country          String    @default("")
+  keywordType      String    @default("")
   keyword          String
   volume12m        Int?
   volume3m         Int?
@@ -410,8 +420,13 @@ model GoogleKeyword {
   competitionIndex Int?
   lowBid           Float?
   highBid          Float?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  locationId       String?
+  monthlyVolumes   Json?
+  metricsStatus    String    @default("pending")
+  metricsError     String?
+  lastSyncedAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
