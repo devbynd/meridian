@@ -30,6 +30,7 @@ type Keyword = {
   country: string | null;
   keywordType: string | null;
   keyword: string;
+  avgMonthlySearches: number | null;
   volume12m: number | null;
   volume3m: number | null;
   competition: string | null;
@@ -96,6 +97,26 @@ const unique = (rows: Keyword[], key: keyof Keyword) =>
     new Set(rows.map((row) => String(row[key] || "")).filter(Boolean)),
   ).sort();
 
+const METRIC_COLUMNS = [
+  { key: "avgMonthlySearches", label: "Avg. Monthly Searches" },
+  { key: "volume12m", label: "12M Volume" },
+  { key: "volume3m", label: "3M Volume" },
+  { key: "change", label: "Change" },
+  { key: "trend", label: "Trend" },
+  { key: "competition", label: "Competition" },
+  { key: "competitionIndex", label: "Competition Index" },
+  { key: "lowBid", label: "Low Bid" },
+  { key: "highBid", label: "High Bid" },
+  { key: "budgetPercent", label: "% Budget" },
+  { key: "affordability", label: "Affordability" },
+  { key: "apiStatus", label: "API Status" },
+  { key: "lastSynced", label: "Last Synced" },
+] as const;
+
+type MetricColumnKey = (typeof METRIC_COLUMNS)[number]["key"];
+
+const DEFAULT_METRIC_COLUMNS = METRIC_COLUMNS.map((column) => column.key);
+
 function KeywordListContent() {
   const clientId = useSearchParams().get("clientId");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -116,6 +137,13 @@ function KeywordListContent() {
   const [form, setForm] = useState<Record<string, string>>(EMPTY);
   const [modalOpen, setModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [metricsModalOpen, setMetricsModalOpen] = useState(false);
+  const [selectedMetricColumns, setSelectedMetricColumns] = useState<
+    MetricColumnKey[]
+  >(DEFAULT_METRIC_COLUMNS);
+  const [draftMetricColumns, setDraftMetricColumns] = useState<
+    MetricColumnKey[]
+  >(DEFAULT_METRIC_COLUMNS);
   const [locationSearch, setLocationSearch] = useState("");
   const [locationResults, setLocationResults] = useState<
     LocationSearchResult[]
@@ -158,6 +186,26 @@ function KeywordListContent() {
   }, [clientId]);
 
   useEffect(() => void load(), [load]);
+
+  useEffect(() => {
+    if (!clientId) return;
+    const saved = window.localStorage.getItem(
+      `google-keyword-metrics:${clientId}`,
+    );
+    if (!saved) {
+      setSelectedMetricColumns(DEFAULT_METRIC_COLUMNS);
+      return;
+    }
+    try {
+      const parsed = JSON.parse(saved) as string[];
+      const valid = DEFAULT_METRIC_COLUMNS.filter((key) =>
+        parsed.includes(key),
+      );
+      setSelectedMetricColumns(valid);
+    } catch {
+      setSelectedMetricColumns(DEFAULT_METRIC_COLUMNS);
+    }
+  }, [clientId]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -349,8 +397,7 @@ function KeywordListContent() {
     setSettingsDraft((current) => ({
       ...current,
       locationOptions: current.locationOptions.some(
-        (item) =>
-          item.geoTargetConstantId === location.geoTargetConstantId,
+        (item) => item.geoTargetConstantId === location.geoTargetConstantId,
       )
         ? current.locationOptions
         : [...current.locationOptions, location],
@@ -441,6 +488,7 @@ function KeywordListContent() {
       ...(settings.primaryFieldEnabled ? [settings.primaryFieldLabel] : []),
       settings.locationFieldLabel,
       ...(settings.categoryFieldEnabled ? [settings.categoryFieldLabel] : []),
+      "Avg. Monthly Searches",
       "12M Volume",
       "3M Volume",
       "Volume Change",
@@ -465,6 +513,7 @@ function KeywordListContent() {
         ...(settings.primaryFieldEnabled ? [row.property] : []),
         row.country,
         ...(settings.categoryFieldEnabled ? [row.keywordType] : []),
+        row.avgMonthlySearches ?? "",
         row.volume12m ?? "",
         row.volume3m ?? "",
         formatPercent(change),
@@ -491,25 +540,43 @@ function KeywordListContent() {
     URL.revokeObjectURL(link.href);
   };
 
+  const selectedMetricSet = new Set(selectedMetricColumns);
   const columnLabels = [
     "Keyword",
     ...(settings.primaryFieldEnabled ? [settings.primaryFieldLabel] : []),
     settings.locationFieldLabel,
     ...(settings.categoryFieldEnabled ? [settings.categoryFieldLabel] : []),
-    "12M Volume",
-    "3M Volume",
-    "Change",
-    "Trend",
-    "Competition",
-    "Index",
-    "Low Bid",
-    "High Bid",
-    "% Budget",
-    "Affordability",
-    "API Status",
-    "Last Synced",
+    ...METRIC_COLUMNS.filter((column) => selectedMetricSet.has(column.key)).map(
+      (column) => column.label,
+    ),
     "Actions",
   ];
+
+  const openMetricsModal = () => {
+    setDraftMetricColumns(selectedMetricColumns);
+    setMetricsModalOpen(true);
+  };
+
+  const toggleDraftMetric = (key: MetricColumnKey) => {
+    setDraftMetricColumns((current) =>
+      current.includes(key)
+        ? current.filter((item) => item !== key)
+        : DEFAULT_METRIC_COLUMNS.filter(
+            (item) => item === key || current.includes(item),
+          ),
+    );
+  };
+
+  const saveMetricColumns = () => {
+    setSelectedMetricColumns(draftMetricColumns);
+    if (clientId) {
+      window.localStorage.setItem(
+        `google-keyword-metrics:${clientId}`,
+        JSON.stringify(draftMetricColumns),
+      );
+    }
+    setMetricsModalOpen(false);
+  };
 
   const hasActiveFilters = Boolean(property || country || type || query);
 
@@ -574,6 +641,16 @@ function KeywordListContent() {
                 className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] sm:py-1.5"
               >
                 <Download className="h-3.5 w-3.5" /> Export
+              </button>
+              <button
+                type="button"
+                onClick={openMetricsModal}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--primary)]/40 bg-[var(--primary)]/[0.06] px-3.5 py-2 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/10 sm:py-1.5"
+              >
+                <Settings2 className="h-3.5 w-3.5" /> Customize Metrics
+                <span className="rounded-full bg-[var(--card-bg)] px-1.5 py-0.5 text-[10px]">
+                  {selectedMetricColumns.length}
+                </span>
               </button>
               <button
                 onClick={openSettings}
@@ -742,7 +819,12 @@ function KeywordListContent() {
               </div>
             )}
             <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
-              <table className="w-full min-w-[1400px] text-left text-xs">
+              <table
+                className="w-full text-left text-xs"
+                style={{
+                  minWidth: `${Math.max(760, 520 + selectedMetricColumns.length * 115)}px`,
+                }}
+              >
                 <thead className="border-b border-[var(--border-soft)] text-[var(--text-muted)]">
                   <tr>
                     <th className="w-9 py-2 pr-3">
@@ -802,27 +884,54 @@ function KeywordListContent() {
                         {settings.categoryFieldEnabled && (
                           <Cell value={row.keywordType} />
                         )}
-                        <Cell value={formatNumber(row.volume12m)} />
-                        <Cell value={formatNumber(row.volume3m)} />
-                        <Cell value={formatPercent(change)} />
-                        <Cell value={trend(change)} />
-                        <Cell value={row.competition} />
-                        <Cell value={row.competitionIndex} />
-                        <Cell value={formatMoney(row.lowBid)} />
-                        <Cell value={formatMoney(row.highBid)} />
-                        <Cell value={formatPercent(budgetPercent)} />
-                        <td className="px-3 py-2.5">
-                          <Badge
-                            label={affordability(budgetPercent, row.highBid)}
-                          />
-                        </td>
-                        <td
-                          className="px-3 py-2.5"
-                          title={row.metricsError || undefined}
-                        >
-                          <ApiStatusBadge status={row.metricsStatus} />
-                        </td>
-                        <Cell value={formatDateTime(row.lastSyncedAt)} />
+                        {selectedMetricSet.has("avgMonthlySearches") && (
+                          <Cell value={formatNumber(row.avgMonthlySearches)} />
+                        )}
+                        {selectedMetricSet.has("volume12m") && (
+                          <Cell value={formatNumber(row.volume12m)} />
+                        )}
+                        {selectedMetricSet.has("volume3m") && (
+                          <Cell value={formatNumber(row.volume3m)} />
+                        )}
+                        {selectedMetricSet.has("change") && (
+                          <Cell value={formatPercent(change)} />
+                        )}
+                        {selectedMetricSet.has("trend") && (
+                          <Cell value={trend(change)} />
+                        )}
+                        {selectedMetricSet.has("competition") && (
+                          <Cell value={row.competition} />
+                        )}
+                        {selectedMetricSet.has("competitionIndex") && (
+                          <Cell value={row.competitionIndex} />
+                        )}
+                        {selectedMetricSet.has("lowBid") && (
+                          <Cell value={formatMoney(row.lowBid)} />
+                        )}
+                        {selectedMetricSet.has("highBid") && (
+                          <Cell value={formatMoney(row.highBid)} />
+                        )}
+                        {selectedMetricSet.has("budgetPercent") && (
+                          <Cell value={formatPercent(budgetPercent)} />
+                        )}
+                        {selectedMetricSet.has("affordability") && (
+                          <td className="px-3 py-2.5">
+                            <Badge
+                              label={affordability(budgetPercent, row.highBid)}
+                            />
+                          </td>
+                        )}
+                        {selectedMetricSet.has("apiStatus") && (
+                          <td
+                            className="px-3 py-2.5"
+                            title={row.metricsError || undefined}
+                          >
+                            <ApiStatusBadge status={row.metricsStatus} />
+                          </td>
+                        )}
+                        {selectedMetricSet.has("lastSynced") && (
+                          <Cell value={formatDateTime(row.lastSyncedAt)} />
+                        )}
                         <td className="px-3 py-2.5">
                           <div className="flex gap-1 opacity-70 transition group-hover:opacity-100">
                             <button
@@ -872,6 +981,103 @@ function KeywordListContent() {
           </section>
         </div>
       </main>
+
+      {metricsModalOpen && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          onMouseDown={(event) =>
+            event.target === event.currentTarget && setMetricsModalOpen(false)
+          }
+        >
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-slate-950">
+                  Customize Keyword Metrics
+                </h2>
+                <p className="mt-1 text-[13px] leading-5 text-slate-500">
+                  Choose which metric columns appear in the Keywords table.
+                  Keyword details and Actions are always shown.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close customize metrics"
+                onClick={() => setMetricsModalOpen(false)}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-slate-600">
+                  Metrics ({draftMetricColumns.length}/{METRIC_COLUMNS.length})
+                </p>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraftMetricColumns(DEFAULT_METRIC_COLUMNS)
+                    }
+                    className="text-xs font-semibold text-[#FF5851] hover:underline"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDraftMetricColumns([])}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-800 hover:underline"
+                  >
+                    Clear All
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {METRIC_COLUMNS.map((column) => (
+                  <label
+                    key={column.key}
+                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 text-[13px] font-semibold text-slate-700 transition hover:border-[#FF5851]/40 hover:bg-red-50/30"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={draftMetricColumns.includes(column.key)}
+                      onChange={() => toggleDraftMetric(column.key)}
+                      className="h-4 w-4 rounded border-slate-300 accent-[#FF5851]"
+                    />
+                    {column.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <button
+                type="button"
+                onClick={() => setDraftMetricColumns(DEFAULT_METRIC_COLUMNS)}
+                className="h-9 px-1 text-[13px] font-semibold text-slate-500 hover:text-slate-800 hover:underline"
+              >
+                Reset to Default
+              </button>
+              <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setMetricsModalOpen(false)}
+                  className="h-9 rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={saveMetricColumns}
+                  className="h-9 rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47]"
+                >
+                  Save Metrics
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {modalOpen && (
         <div
@@ -1059,7 +1265,9 @@ function KeywordListContent() {
                   <div className="flex gap-2">
                     <input
                       value={locationSearch}
-                      onChange={(event) => setLocationSearch(event.target.value)}
+                      onChange={(event) =>
+                        setLocationSearch(event.target.value)
+                      }
                       onKeyDown={(event) => {
                         if (event.key === "Enter") {
                           event.preventDefault();
