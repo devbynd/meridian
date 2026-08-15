@@ -2,6 +2,8 @@
 
 import Sidebar from "@/components/sidebar";
 import {
+  ChevronLeft,
+  ChevronRight,
   Download,
   Menu,
   Pencil,
@@ -116,6 +118,8 @@ const METRIC_COLUMNS = [
 type MetricColumnKey = (typeof METRIC_COLUMNS)[number]["key"];
 
 const DEFAULT_METRIC_COLUMNS = METRIC_COLUMNS.map((column) => column.key);
+const PAGE_SIZE_OPTIONS = [25, 50, 100];
+const DEFAULT_PAGE_SIZE = 25;
 
 function KeywordListContent() {
   const clientId = useSearchParams().get("clientId");
@@ -154,6 +158,8 @@ function KeywordListContent() {
   const [syncing, setSyncing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -240,13 +246,59 @@ function KeywordListContent() {
     [filtered, selectedIdSet, showSelectedOnly],
   );
 
+  const totalPages = Math.max(1, Math.ceil(displayedRows.length / pageSize));
+  const activePage = Math.min(page, totalPages);
+  const pageStartIndex = displayedRows.length
+    ? (activePage - 1) * pageSize
+    : 0;
+  const pageEndIndex = Math.min(pageStartIndex + pageSize, displayedRows.length);
+  const currentPageRows = useMemo(
+    () => displayedRows.slice(pageStartIndex, pageEndIndex),
+    [displayedRows, pageStartIndex, pageEndIndex],
+  );
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+
+    const pages = new Set<number>([
+      1,
+      totalPages,
+      activePage,
+      activePage - 1,
+      activePage + 1,
+    ]);
+
+    if (activePage <= 4) {
+      [2, 3, 4, 5].forEach((item) => pages.add(item));
+    }
+
+    if (activePage >= totalPages - 3) {
+      [totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1].forEach(
+        (item) => pages.add(item),
+      );
+    }
+
+    const sortedPages = Array.from(pages)
+      .filter((item) => item >= 1 && item <= totalPages)
+      .sort((a, b) => a - b);
+
+    return sortedPages.flatMap((item, index) =>
+      index > 0 && item - sortedPages[index - 1] > 1
+        ? (["ellipsis", item] as const)
+        : [item],
+    );
+  }, [activePage, totalPages]);
+
   const visibleSelectedCount = useMemo(
-    () => displayedRows.filter((row) => selectedIdSet.has(row.id)).length,
-    [displayedRows, selectedIdSet],
+    () => currentPageRows.filter((row) => selectedIdSet.has(row.id)).length,
+    [currentPageRows, selectedIdSet],
   );
 
   const allVisibleSelected =
-    displayedRows.length > 0 && visibleSelectedCount === displayedRows.length;
+    currentPageRows.length > 0 &&
+    visibleSelectedCount === currentPageRows.length;
 
   useEffect(() => {
     if (selectAllRef.current) {
@@ -264,7 +316,7 @@ function KeywordListContent() {
   };
 
   const toggleAllVisible = () => {
-    const visibleIds = displayedRows.map((row) => row.id);
+    const visibleIds = currentPageRows.map((row) => row.id);
 
     setSelectedIds((current) => {
       if (allVisibleSelected) {
@@ -279,6 +331,7 @@ function KeywordListContent() {
   const clearSelection = () => {
     setSelectedIds([]);
     setShowSelectedOnly(false);
+    setPage(1);
   };
 
   const openForm = (row?: Keyword) => {
@@ -585,6 +638,7 @@ function KeywordListContent() {
     setCountry("");
     setType("");
     setQuery("");
+    setPage(1);
   };
 
   return (
@@ -729,7 +783,10 @@ function KeywordListContent() {
                 <Field label={settings.primaryFieldLabel}>
                   <Select
                     value={property}
-                    onChange={setProperty}
+                    onChange={(value) => {
+                      setProperty(value);
+                      setPage(1);
+                    }}
                     values={unique(rows, "property")}
                   />
                 </Field>
@@ -737,7 +794,10 @@ function KeywordListContent() {
               <Field label={settings.locationFieldLabel}>
                 <Select
                   value={country}
-                  onChange={setCountry}
+                  onChange={(value) => {
+                    setCountry(value);
+                    setPage(1);
+                  }}
                   values={unique(rows, "country")}
                 />
               </Field>
@@ -745,7 +805,10 @@ function KeywordListContent() {
                 <Field label={settings.categoryFieldLabel}>
                   <Select
                     value={type}
-                    onChange={setType}
+                    onChange={(value) => {
+                      setType(value);
+                      setPage(1);
+                    }}
                     values={unique(rows, "keywordType")}
                   />
                 </Field>
@@ -755,14 +818,20 @@ function KeywordListContent() {
                   <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
                   <input
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setPage(1);
+                    }}
                     placeholder="Search keywords..."
                     className={`${controlClass} pl-8 pr-8`}
                   />
                   {query && (
                     <button
                       aria-label="Clear search"
-                      onClick={() => setQuery("")}
+                      onClick={() => {
+                        setQuery("");
+                        setPage(1);
+                      }}
                       className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] hover:bg-[var(--card-bg)] hover:text-[var(--text-main)]"
                     >
                       <X className="h-3 w-3" />
@@ -797,7 +866,10 @@ function KeywordListContent() {
                   <button
                     type="button"
                     aria-pressed={showSelectedOnly}
-                    onClick={() => setShowSelectedOnly((current) => !current)}
+                    onClick={() => {
+                      setShowSelectedOnly((current) => !current);
+                      setPage(1);
+                    }}
                     className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                       showSelectedOnly
                         ? "border-[var(--primary)] bg-[var(--primary)] text-white"
@@ -833,7 +905,7 @@ function KeywordListContent() {
                         type="checkbox"
                         aria-label="Select all visible keywords"
                         checked={allVisibleSelected}
-                        disabled={!displayedRows.length}
+                        disabled={!currentPageRows.length}
                         onChange={toggleAllVisible}
                         className="h-3.5 w-3.5 cursor-pointer rounded border-[var(--border-soft)] accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
                       />
@@ -849,7 +921,7 @@ function KeywordListContent() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-soft)]">
-                  {displayedRows.map((row) => {
+                  {currentPageRows.map((row) => {
                     const change = getVolumeChange(row);
                     const budget = Number(dailyBudget);
                     const budgetPercent =
@@ -978,6 +1050,85 @@ function KeywordListContent() {
                 </tbody>
               </table>
             </div>
+            {!loading && displayedRows.length > 0 && (
+              <div className="mt-4 flex flex-col gap-3 border-t border-[var(--border-soft)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+                  Showing {(pageStartIndex + 1).toLocaleString()}-
+                  {pageEndIndex.toLocaleString()} of{" "}
+                  {displayedRows.length.toLocaleString()}
+                </p>
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
+                    Rows
+                    <select
+                      value={pageSize}
+                      onChange={(event) => {
+                        setPageSize(Number(event.target.value));
+                        setPage(1);
+                      }}
+                      className="h-8 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+                    >
+                      {PAGE_SIZE_OPTIONS.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label="Previous page"
+                      onClick={() => setPage(activePage - 1)}
+                      disabled={activePage === 1}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+
+                    {paginationItems.map((item, index) =>
+                      item === "ellipsis" ? (
+                        <span
+                          key={`ellipsis-${index}`}
+                          className="flex h-8 min-w-8 items-center justify-center px-1 text-xs text-[var(--text-muted)]"
+                        >
+                          ...
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          aria-label={`Go to page ${item}`}
+                          aria-current={
+                            activePage === item ? "page" : undefined
+                          }
+                          onClick={() => setPage(item)}
+                          className={`h-8 min-w-8 rounded-lg border px-2 text-xs font-semibold transition ${
+                            activePage === item
+                              ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                              : "border-[var(--border-soft)] text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      ),
+                    )}
+
+                    <button
+                      type="button"
+                      aria-label="Next page"
+                      onClick={() => setPage(activePage + 1)}
+                      disabled={activePage === totalPages}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         </div>
       </main>
