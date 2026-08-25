@@ -41,6 +41,7 @@ export async function GET(request: Request) {
         platform: true,
         assetId: true,
         assetName: true,
+        status: true,
         createdAt: true,
         updatedAt: true,
         latestSync: true,

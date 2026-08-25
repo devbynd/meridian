@@ -183,6 +183,23 @@ type AdsActionValue = {
   value?: number | string;
 };
 
+type AdsInsightsRow = {
+  actions?: AdsActionValue[];
+  cost_per_action_type?: AdsActionValue[];
+  inline_link_clicks?: number | string;
+  reach?: number | string;
+  impressions?: number | string;
+  frequency?: number | string;
+  spend?: number | string;
+};
+
+type FacebookAccountWithInstagram = {
+  access_token?: string;
+  instagram_business_account?: {
+    id?: string;
+  };
+};
+
 const RESULT_ACTION_PRIORITY = [
   "messaging_conversation_started_7d",
   "messaging_first_reply",
@@ -224,7 +241,7 @@ function getAdsActionValue(
   }, 0);
 }
 
-function getAdsRowMetrics(row: any) {
+function getAdsRowMetrics(row: AdsInsightsRow) {
   const actions: AdsActionValue[] = Array.isArray(row.actions)
     ? row.actions
     : [];
@@ -655,6 +672,7 @@ export async function POST(request: Request) {
       where: {
         clientId,
         platform,
+        status: "active",
       },
       orderBy: { createdAt: "desc" },
     });
@@ -677,6 +695,7 @@ export async function POST(request: Request) {
         where: {
           clientId,
           platform: "facebook",
+          status: "active",
         },
       });
 
@@ -691,7 +710,7 @@ export async function POST(request: Request) {
 
     if (!tokenRecord && platform === "ads") {
       const facebookAsset = await prisma.clientAsset.findFirst({
-        where: { clientId, platform: "facebook" },
+        where: { clientId, platform: "facebook", status: "active" },
       });
 
       if (facebookAsset) {
@@ -778,8 +797,10 @@ export async function POST(request: Request) {
                 "Failed to refresh the Instagram Page token.",
             );
           }
-          const matchingPage = (accountsData?.data || []).find(
-            (page: any) =>
+          const matchingPage = (
+            (accountsData?.data || []) as FacebookAccountWithInstagram[]
+          ).find(
+            (page) =>
               String(page?.instagram_business_account?.id || "") ===
               asset.assetId,
           );

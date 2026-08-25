@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   if (!(await authorize(clientId))) return Response.json({ error: "Forbidden" }, { status: 403 });
 
   const account = await prisma.tikTokAdsAccount.findFirst({
-    where: { clientId, status: "active" },
+    where: { clientId },
     orderBy: { updatedAt: "desc" },
     select: {
       id: true,
@@ -29,9 +29,19 @@ export async function GET(request: Request) {
       lastSyncedAt: true,
       createdAt: true,
       updatedAt: true,
+      encryptedToken: true,
     },
   });
-  return Response.json({ connected: Boolean(account), account });
+  return Response.json({
+    connected: Boolean(account && account.status === "active"),
+    account: account
+      ? {
+          ...account,
+          encryptedToken: undefined,
+          hasStoredToken: Boolean(account.encryptedToken),
+        }
+      : null,
+  });
 }
 
 export async function POST(request: Request) {
@@ -43,13 +53,25 @@ export async function POST(request: Request) {
     const accessToken =
       typeof body.accessToken === "string" ? body.accessToken.trim() : "";
 
-    if (!clientId || !advertiserId || !accessToken) {
+    if (!clientId || !advertiserId) {
       return Response.json(
-        { error: "clientId, advertiserId, and accessToken are required" },
+        { error: "clientId and advertiserId are required" },
         { status: 400 },
       );
     }
     if (!(await authorize(clientId))) return Response.json({ error: "Forbidden" }, { status: 403 });
+
+    const existingAccount = await prisma.tikTokAdsAccount.findUnique({
+      where: { clientId_advertiserId: { clientId, advertiserId } },
+      select: { encryptedToken: true },
+    });
+
+    if (!accessToken && !existingAccount?.encryptedToken) {
+      return Response.json(
+        { error: "TikTok API access token is required for this advertiser." },
+        { status: 400 },
+      );
+    }
 
     const account = await prisma.$transaction(async (tx) => {
       await tx.tikTokAdsAccount.updateMany({
@@ -59,7 +81,7 @@ export async function POST(request: Request) {
       return tx.tikTokAdsAccount.upsert({
         where: { clientId_advertiserId: { clientId, advertiserId } },
         update: {
-          encryptedToken: encryptTikTokToken(accessToken),
+          ...(accessToken ? { encryptedToken: encryptTikTokToken(accessToken) } : {}),
           advertiserName: body.advertiserName?.trim() || null,
           connectionMode: "api",
           status: "active",
@@ -92,6 +114,9 @@ export async function DELETE(request: Request) {
   const clientId = new URL(request.url).searchParams.get("clientId") || "";
   if (!clientId) return Response.json({ error: "clientId is required" }, { status: 400 });
   if (!(await authorize(clientId))) return Response.json({ error: "Forbidden" }, { status: 403 });
-  await prisma.tikTokAdsAccount.deleteMany({ where: { clientId } });
+  await prisma.tikTokAdsAccount.updateMany({
+    where: { clientId, status: "active" },
+    data: { status: "disconnected" },
+  });
   return Response.json({ success: true });
 }

@@ -37,6 +37,7 @@ export async function GET(request: Request) {
     const assets = await prisma.clientAsset.findMany({
       where: {
         clientId,
+        status: "active",
         ...(platform ? { platform } : {}),
       },
       orderBy: { createdAt: "asc" },

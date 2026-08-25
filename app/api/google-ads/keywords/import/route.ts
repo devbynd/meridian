@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { Readable } from "node:stream";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import { generateKeywordHistoricalMetrics } from "@/lib/google-keyword-metrics";
@@ -194,11 +195,34 @@ export async function POST(request: Request) {
     }
 
     const workbook = new ExcelJS.Workbook();
-    // ExcelJS still exposes the pre-generic Node Buffer type in this version.
-    await workbook.xlsx.load(Buffer.from(await file.arrayBuffer()) as any);
-    const dashboardSheet = workbook.getWorksheet("Keyword Dashboard");
-    const universalSheet = workbook.getWorksheet("Keywords");
-    const sortingSheet = workbook.getWorksheet("Sorting");
+const fileBuffer = Buffer.from(await file.arrayBuffer());
+const fileName = file.name.toLowerCase();
+
+const isCsv = fileName.endsWith(".csv");
+const isXlsx = fileName.endsWith(".xlsx");
+
+if (!isCsv && !isXlsx) {
+  return Response.json(
+    { error: "Only XLSX and CSV keyword files are supported." },
+    { status: 400 },
+  );
+}
+
+let dashboardSheet: ExcelJS.Worksheet | undefined;
+let universalSheet: ExcelJS.Worksheet | undefined;
+let sortingSheet: ExcelJS.Worksheet | undefined;
+
+if (isCsv) {
+  universalSheet = await workbook.csv.read(
+    Readable.from([fileBuffer]),
+  );
+} else {
+  // ExcelJS still exposes the pre-generic Node Buffer type in this version.
+  await workbook.xlsx.load(fileBuffer as any);
+  dashboardSheet = workbook.getWorksheet("Keyword Dashboard");
+  universalSheet = workbook.getWorksheet("Keywords");
+  sortingSheet = workbook.getWorksheet("Sorting");
+}
     const records = universalSheet
       ? parseUniversalSheet(universalSheet, settings)
       : sortingSheet
@@ -207,7 +231,7 @@ export async function POST(request: Request) {
 
     if (!records.length) {
       return Response.json(
-        { error: "No keywords were found in the workbook." },
+        { error: "No keywords were found in the file." },
         { status: 400 },
       );
     }
@@ -255,6 +279,7 @@ export async function POST(request: Request) {
             clientId,
             ...record,
             locationId,
+            avgMonthlySearches: metrics?.avgMonthlySearches ?? null,
             volume12m: metrics?.volume12m ?? null,
             volume3m: metrics?.volume3m ?? null,
             competition: metrics?.competition ?? null,

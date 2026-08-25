@@ -47,8 +47,11 @@ model ClientAsset {
   updatedAt  DateTime  @updatedAt
   latestSync DateTime?
   currency   String?
+  status     String    @default("active")
   client     Client    @relation(fields: [clientId], references: [id])
   syncLogs   SyncLog[]
+
+  @@index([clientId, platform, status])
 }
 
 model SyncLog {

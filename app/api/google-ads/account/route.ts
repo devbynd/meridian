@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 
     const [account, credential] = await Promise.all([
       prisma.googleAdsAccount.findFirst({
-        where: { clientId, status: "active" },
+        where: { clientId },
         orderBy: { updatedAt: "desc" },
       }),
       prisma.googleAdsCredential.findUnique({
@@ -187,7 +187,10 @@ export async function DELETE(request: Request) {
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    await prisma.googleAdsAccount.deleteMany({ where: { clientId } });
+    await prisma.googleAdsAccount.updateMany({
+      where: { clientId, status: "active" },
+      data: { status: "disconnected" },
+    });
 
     return Response.json({ success: true });
   } catch (error) {

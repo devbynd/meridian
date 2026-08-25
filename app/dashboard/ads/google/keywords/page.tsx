@@ -520,7 +520,7 @@ function KeywordListContent() {
     const body = new FormData();
     body.append("clientId", clientId);
     body.append("file", file);
-    setMessage("Importing workbook...");
+    setMessage("Importing keyword file...");
     const response = await fetch("/api/google-ads/keywords/import", {
       method: "POST",
       body,
@@ -583,9 +583,12 @@ function KeywordListContent() {
         .map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`)
         .join(",");
     });
-    const blob = new Blob([[headers.join(","), ...lines].join("\n")], {
-      type: "text/csv;charset=utf-8",
-    });
+    const csvContent =
+  "\uFEFF" + [headers.join(","), ...lines].join("\r\n");
+
+const blob = new Blob([csvContent], {
+  type: "text/csv;charset=utf-8;",
+});
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = "google-keyword-list.csv";
@@ -680,7 +683,7 @@ function KeywordListContent() {
               <input
                 ref={fileRef}
                 type="file"
-                accept=".xlsx"
+                accept=".xlsx,.csv"
                 className="hidden"
                 onChange={(event) => void importExcel(event.target.files?.[0])}
               />
@@ -1640,8 +1643,14 @@ function affordability(percent: number | null, bid: number | null) {
   if (percent <= 0.6) return "Expensive";
   return "Very expensive";
 }
-function formatNumber(value: number | null) {
-  return value === null ? "—" : new Intl.NumberFormat("en-US").format(value);
+function formatNumber(value: unknown) {
+  if (value === null || value === undefined || value === "") return "—";
+
+  const numericValue = Number(value);
+
+  return Number.isFinite(numericValue)
+    ? new Intl.NumberFormat("en-US").format(numericValue)
+    : "—";
 }
 function formatMoney(value: number | null) {
   return value === null

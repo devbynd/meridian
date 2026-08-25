@@ -6,13 +6,42 @@ import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+type SyncLogRow = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  platform: string;
+  assetName: string;
+  status: string;
+  message?: string | null;
+  startedAt: string;
+  finishedAt?: string | null;
+};
+
+function platformLabel(platform: string) {
+  switch (platform) {
+    case "ads":
+      return "Meta Ads";
+    case "google_ads":
+      return "Google Ads";
+    case "tiktok_ads":
+      return "TikTok Ads";
+    case "facebook":
+      return "Facebook";
+    case "instagram":
+      return "Instagram";
+    default:
+      return platform;
+  }
+}
+
 export default function SyncLogsPage() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId");
 
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<SyncLogRow[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -48,7 +77,7 @@ export default function SyncLogsPage() {
         }
 
         const selectedClientLogs = Array.isArray(data.logs)
-          ? data.logs.filter((log: any) => log.clientId === clientId)
+          ? data.logs.filter((log: SyncLogRow) => log.clientId === clientId)
           : [];
 
         setLogs(selectedClientLogs);
@@ -94,7 +123,7 @@ export default function SyncLogsPage() {
               </span>
             </h1>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Monitor recent Meta sync attempts for the selected client
+              Monitor recent sync activity for the selected client
             </p>
           </div>
 
@@ -153,8 +182,8 @@ export default function SyncLogsPage() {
                           {log.clientName}
                         </td>
 
-                        <td className="px-5 py-3 text-sm text-[var(--text-muted)] capitalize">
-                          {log.platform}
+                        <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
+                          {platformLabel(log.platform)}
                         </td>
 
                         <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
@@ -166,8 +195,14 @@ export default function SyncLogsPage() {
                             className={`px-2 py-1 rounded-full text-xs font-semibold ${
                               log.status === "success"
                                 ? "bg-green-500/10 text-green-400"
+                                : log.status === "reconnected"
+                                  ? "bg-green-500/10 text-green-600"
                                 : log.status === "failed"
                                   ? "bg-red-500/10 text-red-400"
+                                  : log.status === "revoked"
+                                    ? "bg-red-500/10 text-red-500"
+                                    : log.status === "disconnected"
+                                      ? "bg-slate-500/10 text-slate-500"
                                   : "bg-yellow-500/10 text-yellow-400"
                             }`}
                           >

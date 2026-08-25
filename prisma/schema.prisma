@@ -44,11 +44,14 @@ model ClientAsset {
   assetId    String
   assetName  String
   currency   String?
+  status     String    @default("active")
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   latestSync DateTime?
   client     Client    @relation(fields: [clientId], references: [id])
   syncLogs   SyncLog[]
+
+  @@index([clientId, platform, status])
 }
 
 model SyncLog {
@@ -414,6 +417,7 @@ model GoogleKeyword {
   country          String    @default("")
   keywordType      String    @default("")
   keyword          String
+  avgMonthlySearches Int?
   volume12m        Int?
   volume3m         Int?
   competition      String?

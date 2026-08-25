@@ -156,7 +156,7 @@ export async function GET(request: Request) {
     }
 
     const asset = await prisma.clientAsset.findFirst({
-      where: { clientId, platform: "ads" },
+      where: { clientId, platform: "ads", status: "active" },
     });
 
     if (!asset) {

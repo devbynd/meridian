@@ -10,6 +10,16 @@ import {
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
 
+type FacebookPostsResponse = {
+  data?: unknown[];
+  paging?: {
+    next?: string;
+  };
+  error?: {
+    message?: string;
+  };
+};
+
 function parseDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const [year, month, day] = value.split("-").map(Number);
@@ -53,8 +63,8 @@ async function countFacebookPosts(
   let pageCount = 0;
 
   while (nextUrl && pageCount < 100) {
-    const response = await fetch(nextUrl, { cache: "no-store" });
-    const data = await response.json();
+    const response: Response = await fetch(nextUrl, { cache: "no-store" });
+    const data = (await response.json()) as FacebookPostsResponse;
 
     if (!response.ok || data?.error) {
       return {
@@ -127,7 +137,7 @@ export async function GET(request: Request) {
     }
 
     const connectedAssets = await prisma.clientAsset.findMany({
-      where: { clientId },
+      where: { clientId, status: "active" },
       select: { platform: true },
     });
     const availablePlatforms = Array.from(
@@ -135,7 +145,7 @@ export async function GET(request: Request) {
     );
 
     const asset = await prisma.clientAsset.findFirst({
-      where: { clientId, platform },
+      where: { clientId, platform, status: "active" },
       orderBy: { createdAt: "desc" },
     });
 
@@ -157,7 +167,7 @@ export async function GET(request: Request) {
 
     if (!tokenRecord && platform === "instagram") {
       const facebookAsset = await prisma.clientAsset.findFirst({
-        where: { clientId, platform: "facebook" },
+        where: { clientId, platform: "facebook", status: "active" },
         orderBy: { createdAt: "desc" },
       });
       if (facebookAsset) {

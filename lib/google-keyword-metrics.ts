@@ -14,6 +14,7 @@ export type KeywordLocationOption = {
 };
 
 export type GoogleKeywordMetrics = {
+  avgMonthlySearches: number | null;
   volume12m: number | null;
   volume3m: number | null;
   competition: string | null;
@@ -91,7 +92,8 @@ function normalizeMetrics(
           recentThree.length,
       )
     : null;
-  const volume12m = asNumber(source.avgMonthlySearches);
+const avgMonthlySearches = asNumber(source.avgMonthlySearches);
+const volume12m = avgMonthlySearches;
   const competitionIndex = asNumber(source.competitionIndex);
   const lowBidMicros = asNumber(source.lowTopOfPageBidMicros);
   const highBidMicros = asNumber(source.highTopOfPageBidMicros);
@@ -104,8 +106,12 @@ function normalizeMetrics(
     lowBidMicros !== null ||
     highBidMicros !== null;
 
-  return {
-    volume12m: volume12m === null ? null : Math.round(volume12m),
+return {
+  avgMonthlySearches:
+    avgMonthlySearches === null
+      ? null
+      : Math.round(avgMonthlySearches),
+  volume12m: volume12m === null ? null : Math.round(volume12m),
     volume3m,
     competition,
     competitionIndex:

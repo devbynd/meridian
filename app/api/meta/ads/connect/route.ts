@@ -39,12 +39,14 @@ export async function POST(request: Request) {
       update: {
         assetId: formattedId,
         assetName: adAccountName || "Ad Account",
+        status: "active",
       },
       create: {
         clientId,
         platform: "ads",
         assetId: formattedId,
         assetName: adAccountName || "Ad Account",
+        status: "active",
       },
     });
 
@@ -77,6 +79,7 @@ export async function GET(request: Request) {
 
     const asset = await prisma.clientAsset.findFirst({
       where: { clientId, platform: "ads" },
+      orderBy: { updatedAt: "desc" },
     });
 
     return NextResponse.json({ asset: asset || null });

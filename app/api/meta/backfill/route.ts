@@ -275,7 +275,7 @@ export async function POST(request: Request) {
     }
 
     const asset = await prisma.clientAsset.findFirst({
-      where: { clientId, platform },
+      where: { clientId, platform, status: "active" },
       orderBy: { createdAt: "desc" },
     });
     if (!asset) {
@@ -290,7 +290,7 @@ export async function POST(request: Request) {
     });
     if (!tokenRecord && platform === "instagram") {
       const facebookAsset = await prisma.clientAsset.findFirst({
-        where: { clientId, platform: "facebook" },
+        where: { clientId, platform: "facebook", status: "active" },
         orderBy: { createdAt: "desc" },
       });
       if (facebookAsset) {

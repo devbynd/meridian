@@ -3,6 +3,21 @@ import { getInstagramFromPage } from "@/lib/meta/facebook";
 
 const prisma = new PrismaClient();
 
+type PendingMetaPage = {
+  id: string;
+  name: string;
+  access_token: string;
+};
+
+type AvailableMetaAsset = {
+  id: string;
+  platform: "facebook" | "instagram";
+  assetId: string;
+  assetName: string;
+  pageId: string;
+  pageToken: string;
+};
+
 export async function POST(req: Request) {
   try {
     const { pendingId, selectedAssets } = await req.json();
@@ -32,9 +47,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const pages = JSON.parse(pending.pagesJson);
+    const pages = JSON.parse(pending.pagesJson) as PendingMetaPage[];
 
-    const availableAssets: any[] = [];
+    const availableAssets: AvailableMetaAsset[] = [];
 
     for (const page of pages) {
       availableAssets.push({
@@ -91,6 +106,7 @@ export async function POST(req: Request) {
           where: { id: existingAsset.id },
           data: {
             assetName: asset.assetName,
+            status: "active",
           },
         });
       } else {
@@ -100,6 +116,7 @@ export async function POST(req: Request) {
             platform: asset.platform,
             assetId: asset.assetId,
             assetName: asset.assetName,
+            status: "active",
           },
         });
       }

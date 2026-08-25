@@ -33,27 +33,65 @@ export async function GET(request: Request) {
       );
     }
 
-    const logs = await prisma.syncLog.findMany({
-      where: {
-        asset: {
-          clientId,
-        },
-      },
-      orderBy: {
-        startedAt: "desc",
-      },
-      take: 50,
-      include: {
-        asset: {
-          include: {
-            client: true,
+    const [metaLogs, googleLogs, tiktokLogs] = await Promise.all([
+      prisma.syncLog.findMany({
+        where: {
+          asset: {
+            clientId,
           },
         },
-      },
-    });
+        orderBy: {
+          startedAt: "desc",
+        },
+        take: 50,
+        include: {
+          asset: {
+            include: {
+              client: true,
+            },
+          },
+        },
+      }),
+      prisma.googleAdsSyncLog.findMany({
+        where: {
+          googleAdsAccount: {
+            clientId,
+          },
+        },
+        orderBy: {
+          startedAt: "desc",
+        },
+        take: 50,
+        include: {
+          googleAdsAccount: {
+            include: {
+              client: true,
+            },
+          },
+        },
+      }),
+      prisma.tikTokAdsSyncLog.findMany({
+        where: {
+          tiktokAdsAccount: {
+            clientId,
+          },
+        },
+        orderBy: {
+          startedAt: "desc",
+        },
+        take: 50,
+        include: {
+          tiktokAdsAccount: {
+            include: {
+              client: true,
+            },
+          },
+        },
+      }),
+    ]);
 
-    return Response.json({
-      logs: logs.map((log) => ({
+    const logs = [
+      ...metaLogs.map((log) => ({
         id: log.id,
         clientId: log.asset.clientId,
         status: log.status,
@@ -64,6 +102,38 @@ export async function GET(request: Request) {
         assetName: log.asset.assetName || "Unknown asset",
         clientName: log.asset.client.name || "Unknown client",
       })),
+      ...googleLogs.map((log) => ({
+        id: log.id,
+        clientId: log.googleAdsAccount.clientId,
+        status: log.status,
+        message: log.message,
+        startedAt: log.startedAt,
+        finishedAt: log.finishedAt,
+        platform: "google_ads",
+        assetName:
+          log.googleAdsAccount.accountName ||
+          `Google Ads ${log.googleAdsAccount.customerId}`,
+        clientName: log.googleAdsAccount.client.name || "Unknown client",
+      })),
+      ...tiktokLogs.map((log) => ({
+        id: log.id,
+        clientId: log.tiktokAdsAccount.clientId,
+        status: log.status,
+        message: log.message,
+        startedAt: log.startedAt,
+        finishedAt: log.finishedAt,
+        platform: "tiktok_ads",
+        assetName:
+          log.tiktokAdsAccount.advertiserName ||
+          `TikTok Ads ${log.tiktokAdsAccount.advertiserId}`,
+        clientName: log.tiktokAdsAccount.client.name || "Unknown client",
+      })),
+    ]
+      .sort((left, right) => right.startedAt.getTime() - left.startedAt.getTime())
+      .slice(0, 50);
+
+    return Response.json({
+      logs,
     });
   } catch (error) {
     console.error("Failed to load sync logs:", error);

@@ -44,11 +44,22 @@ export async function DELETE(request: Request) {
         console.warn("Unable to revoke Google Ads OAuth token:", error);
       }
 
+      await prisma.googleAdsAccount.updateMany({
+        where: { clientId, googleAdsCredentialId: credential.id },
+        data: {
+          googleAdsCredentialId: null,
+          status: "revoked",
+        },
+      });
+
       await prisma.googleAdsCredential.delete({
         where: { id: credential.id },
       });
     } else {
-      await prisma.googleAdsAccount.deleteMany({ where: { clientId } });
+      await prisma.googleAdsAccount.updateMany({
+        where: { clientId, status: "active" },
+        data: { status: "disconnected" },
+      });
     }
 
     return Response.json({

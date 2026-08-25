@@ -71,6 +71,7 @@ function metricData(result: Awaited<ReturnType<typeof fetchMetrics>>) {
   const { location, metrics } = result;
   return {
     locationId: location.geoTargetConstantId,
+    avgMonthlySearches: metrics?.avgMonthlySearches ?? null,
     volume12m: metrics?.volume12m ?? null,
     volume3m: metrics?.volume3m ?? null,
     competition: metrics?.competition ?? null,

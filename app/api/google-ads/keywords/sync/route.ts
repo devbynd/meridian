@@ -59,8 +59,9 @@ export async function POST(request: Request) {
 
     const updates: Array<{
       id: string;
-      locationId: string;
-      volume12m: number | null;
+locationId: string;
+avgMonthlySearches: number | null;
+volume12m: number | null;
       volume3m: number | null;
       competition: string | null;
       competitionIndex: number | null;
@@ -87,8 +88,9 @@ export async function POST(request: Request) {
           const metrics = metricsByKeyword.get(row.keyword.toLowerCase());
           updates.push({
             id: row.id,
-            locationId,
-            volume12m: metrics?.volume12m ?? null,
+locationId,
+avgMonthlySearches: metrics?.avgMonthlySearches ?? null,
+volume12m: metrics?.volume12m ?? null,
             volume3m: metrics?.volume3m ?? null,
             competition: metrics?.competition ?? null,
             competitionIndex: metrics?.competitionIndex ?? null,
@@ -109,8 +111,9 @@ export async function POST(request: Request) {
         prisma.googleKeyword.update({
           where: { id: update.id },
           data: {
-            locationId: update.locationId,
-            volume12m: update.volume12m,
+  locationId: update.locationId,
+  avgMonthlySearches: update.avgMonthlySearches,
+  volume12m: update.volume12m,
             volume3m: update.volume3m,
             competition: update.competition,
             competitionIndex: update.competitionIndex,

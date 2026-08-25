@@ -1,10 +1,54 @@
 "use client";
 
+import { AlertTriangle, RefreshCcw, Trash2, Unplug, X } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Sidebar from "@/components/sidebar";
 import ConnectionsSkeleton from "@/components/skeletons/ConnectionsSkeleton";
+
+type ConnectedAsset = {
+  id: string;
+  recordId: string;
+  assetName: string;
+  platform: string;
+  status?: string | null;
+  createdAt: string;
+};
+
+type MetaConnection = {
+  id: string;
+  clientId: string;
+  platform: string;
+  assetId: string;
+  assetName: string;
+  status?: string | null;
+  createdAt: string;
+};
+
+type TokenStatus = {
+  hasToken?: boolean;
+  isExpired?: boolean;
+  expiresAt?: string | null;
+  lastRefreshed?: string | null;
+};
+
+type GoogleAdsAccount = {
+  id: string;
+  customerId: string;
+  accountName?: string | null;
+  managerCustomerId?: string | null;
+  status?: string | null;
+  createdAt: string;
+};
+
+type TikTokAdsAccount = {
+  id: string;
+  advertiserId: string;
+  advertiserName?: string | null;
+  status?: string | null;
+  createdAt?: string | null;
+};
 
 function platformLabel(platform?: string) {
   switch (platform) {
@@ -23,14 +67,44 @@ function platformLabel(platform?: string) {
   }
 }
 
+function isAdPlatform(platform?: string) {
+  return ["ads", "google_ads", "tiktok_ads"].includes(platform || "");
+}
+
+function normalizeConnectionStatus(status?: string | null) {
+  return status || "active";
+}
+
+function statusLabel(status?: string | null) {
+  switch (normalizeConnectionStatus(status)) {
+    case "active":
+      return "Connected";
+    case "revoked":
+      return "Access revoked";
+    default:
+      return "Disconnected";
+  }
+}
+
+function statusBadgeClass(status?: string | null) {
+  switch (normalizeConnectionStatus(status)) {
+    case "active":
+      return "bg-green-500/10 text-green-500";
+    case "revoked":
+      return "bg-red-500/10 text-red-500";
+    default:
+      return "bg-slate-500/10 text-slate-500";
+  }
+}
+
 export default function ConnectionsPage() {
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId");
-  const [connections, setConnections] = useState<any[]>([]);
+  const [connections, setConnections] = useState<MetaConnection[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tokenStatus, setTokenStatus] = useState<any>(null);
+  const [tokenStatus, setTokenStatus] = useState<TokenStatus | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showTokenForm, setShowTokenForm] = useState(false);
   const [pageToken, setPageToken] = useState("");
@@ -47,7 +121,8 @@ export default function ConnectionsPage() {
   const [adsLoading, setAdsLoading] = useState(false);
   const [adsMessage, setAdsMessage] = useState("");
 
-  const [googleAdsAccount, setGoogleAdsAccount] = useState<any>(null);
+  const [googleAdsAccount, setGoogleAdsAccount] =
+    useState<GoogleAdsAccount | null>(null);
   const [googleCustomerId, setGoogleCustomerId] = useState("");
   const [googleAccountName, setGoogleAccountName] = useState("");
   const [googleManagerCustomerId, setGoogleManagerCustomerId] = useState("");
@@ -60,12 +135,24 @@ export default function ConnectionsPage() {
     connectedAt: null as string | null,
   });
 
-  const [tikTokAdsAccount, setTikTokAdsAccount] = useState<any>(null);
+  const [tikTokAdsAccount, setTikTokAdsAccount] =
+    useState<TikTokAdsAccount | null>(null);
   const [tikTokAdvertiserId, setTikTokAdvertiserId] = useState("");
   const [tikTokAccountName, setTikTokAccountName] = useState("");
   const [tikTokAccessToken, setTikTokAccessToken] = useState("");
   const [tikTokAdsLoading, setTikTokAdsLoading] = useState(false);
   const [tikTokAdsMessage, setTikTokAdsMessage] = useState("");
+  const [connectionMessage, setConnectionMessage] = useState("");
+  const [disconnectAsset, setDisconnectAsset] =
+    useState<ConnectedAsset | null>(null);
+  const [activeCampaignCount, setActiveCampaignCount] = useState<number | null>(
+    null,
+  );
+  const [loadingCampaignCount, setLoadingCampaignCount] = useState(false);
+  const [permanentRevoke, setPermanentRevoke] = useState(false);
+  const [revokeConfirmation, setRevokeConfirmation] = useState("");
+  const [connectionActionId, setConnectionActionId] = useState("");
+  const [disconnecting, setDisconnecting] = useState(false);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -106,7 +193,7 @@ export default function ConnectionsPage() {
 
         const selectedClientConnections = Array.isArray(data.connections)
           ? data.connections.filter(
-              (connection: any) => connection.clientId === clientId,
+              (connection: MetaConnection) => connection.clientId === clientId,
             )
           : [];
 
@@ -296,22 +383,6 @@ export default function ConnectionsPage() {
       setTokenMessage("Token stored successfully!");
       setPageToken("");
       setShowTokenForm(false);
-      checkTokenStatus();
-    }
-    setSavingToken(false);
-  };
-
-  const handleRefreshToken = async () => {
-    setSavingToken(true);
-    setTokenMessage("");
-
-    const res = await fetch("/api/meta/token", { method: "PUT" });
-    const data = await res.json();
-
-    if (data.error) {
-      setTokenMessage(data.error);
-    } else {
-      setTokenMessage("Token refreshed successfully!");
       checkTokenStatus();
     }
     setSavingToken(false);
@@ -509,16 +580,185 @@ export default function ConnectionsPage() {
     }
   };
 
-  const connectedAssets = [
-    ...connections,
+  const updateConnectionStatus = (
+    asset: ConnectedAsset,
+    nextStatus: string,
+  ) => {
+    if (asset.platform === "google_ads") {
+      setGoogleAdsAccount((current) =>
+        current ? { ...current, status: nextStatus } : current,
+      );
+      if (nextStatus === "revoked") {
+        setGoogleAdsOAuth({
+          connected: false,
+          googleEmail: null,
+          connectedAt: null,
+        });
+      }
+      return;
+    }
+
+    if (asset.platform === "tiktok_ads") {
+      setTikTokAdsAccount((current) =>
+        current ? { ...current, status: nextStatus } : current,
+      );
+      return;
+    }
+
+    setConnections((current) =>
+      current.map((connection) =>
+        connection.id === asset.recordId
+          ? { ...connection, status: nextStatus }
+          : connection,
+      ),
+    );
+  };
+
+  const openDisconnectModal = async (asset: ConnectedAsset) => {
+    setDisconnectAsset(asset);
+    setPermanentRevoke(false);
+    setRevokeConfirmation("");
+    setConnectionMessage("");
+    setActiveCampaignCount(null);
+
+    if (!clientId || !isAdPlatform(asset.platform)) return;
+
+    setLoadingCampaignCount(true);
+
+    try {
+      const params = new URLSearchParams({
+        clientId,
+        id: asset.recordId,
+        platform: asset.platform,
+      });
+      const res = await fetch(`/api/connections/assets?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+
+      if (res.ok && data.hasCampaignCount) {
+        setActiveCampaignCount(Number(data.activeCampaignCount || 0));
+      }
+    } catch (error) {
+      console.error("Failed to load active campaign count:", error);
+    } finally {
+      setLoadingCampaignCount(false);
+    }
+  };
+
+  const closeDisconnectModal = (force = false) => {
+    if (disconnecting && !force) return;
+    setDisconnectAsset(null);
+    setPermanentRevoke(false);
+    setRevokeConfirmation("");
+    setActiveCampaignCount(null);
+  };
+
+  const confirmDisconnect = async () => {
+    if (!clientId || !disconnectAsset) return;
+
+    setDisconnecting(true);
+    setConnectionMessage("");
+
+    try {
+      const res = await fetch("/api/connections/assets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId,
+          id: disconnectAsset.recordId,
+          platform: disconnectAsset.platform,
+          action: "disconnect",
+          permanent: permanentRevoke,
+          confirmation: revokeConfirmation,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Unable to disconnect asset.");
+      }
+
+      updateConnectionStatus(
+        disconnectAsset,
+        permanentRevoke ? "revoked" : "disconnected",
+      );
+      setConnectionMessage(
+        permanentRevoke
+          ? `${disconnectAsset.assetName} access was permanently revoked.`
+          : `${disconnectAsset.assetName} was disconnected. Syncing is paused until reconnected.`,
+      );
+      closeDisconnectModal(true);
+    } catch (error) {
+      setConnectionMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to disconnect asset.",
+      );
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
+  const reconnectAsset = async (asset: ConnectedAsset) => {
+    if (!clientId) return;
+
+    setConnectionActionId(asset.id);
+    setConnectionMessage("");
+
+    try {
+      const res = await fetch("/api/connections/assets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId,
+          id: asset.recordId,
+          platform: asset.platform,
+          action: "reconnect",
+        }),
+      });
+      const data = await res.json();
+
+      if (data.requiresAuth && data.reconnectUrl) {
+        setConnectionMessage(data.message || "Authorization is required.");
+        window.location.assign(data.reconnectUrl);
+        return;
+      }
+
+      if (!res.ok || !data.success) {
+        throw new Error(data?.message || data?.error || "Unable to reconnect.");
+      }
+
+      updateConnectionStatus(asset, "active");
+      setConnectionMessage(`${asset.assetName} was reconnected.`);
+    } catch (error) {
+      setConnectionMessage(
+        error instanceof Error ? error.message : "Unable to reconnect.",
+      );
+    } finally {
+      setConnectionActionId("");
+    }
+  };
+
+  const connectedAssets: ConnectedAsset[] = [
+    ...connections.map((connection) => ({
+      id: `${connection.platform}-${connection.id}`,
+      recordId: connection.id,
+      assetName: connection.assetName,
+      platform: connection.platform,
+      status: connection.status,
+      createdAt: connection.createdAt,
+    })),
     ...(googleAdsAccount
       ? [
           {
             id: `google-ads-${googleAdsAccount.id}`,
+            recordId: googleAdsAccount.id,
             assetName:
               googleAdsAccount.accountName ||
               `Google Ads ${googleAdsAccount.customerId}`,
             platform: "google_ads",
+            status: googleAdsAccount.status,
             createdAt: googleAdsAccount.createdAt,
           },
         ]
@@ -527,10 +767,12 @@ export default function ConnectionsPage() {
       ? [
           {
             id: `tiktok-ads-${tikTokAdsAccount.id}`,
+            recordId: tikTokAdsAccount.id,
             assetName:
               tikTokAdsAccount.advertiserName ||
               `TikTok Ads ${tikTokAdsAccount.advertiserId}`,
             platform: "tiktok_ads",
+            status: tikTokAdsAccount.status,
             createdAt: tikTokAdsAccount.createdAt || new Date().toISOString(),
           },
         ]
@@ -999,6 +1241,12 @@ export default function ConnectionsPage() {
             )}
           </div>
 
+          {connectionMessage && (
+            <div className="mb-6 rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-3 text-xs text-[var(--text-main)] shadow-sm">
+              {connectionMessage}
+            </div>
+          )}
+
           {/* Connected Assets */}
           <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
             <div className="px-5 py-4 border-b border-[var(--border-soft)] flex justify-between items-center">
@@ -1023,57 +1271,229 @@ export default function ConnectionsPage() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="min-w-[720px] w-full table-fixed">
+                <table className="min-w-[860px] w-full table-fixed">
                   <thead>
                     <tr className="border-b border-[var(--border-soft)]">
-                      <th className="w-2/5 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="w-[30%] text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                         Asset
                       </th>
-                      <th className="w-1/5 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="w-[18%] text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                         Platform
                       </th>
-                      <th className="w-1/5 text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="w-[17%] text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                         Status
                       </th>
-                      <th className="w-1/5 text-right px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="w-[20%] text-right px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
                         Connected
+                      </th>
+                      <th className="w-[15%] text-right px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                        Actions
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {connectedAssets.map((conn) => (
-                      <tr
-                        key={conn.id}
-                        className="border-b border-[var(--border-soft)] bg-[var(--card-bg)] last:border-0"
-                      >
-                        <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">
-                          {conn.assetName}
-                        </td>
-                        <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
-                          {platformLabel(conn.platform)}
-                        </td>
-                        <td className="px-5 py-3">
-                          <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-500/10 text-green-400">
-                            Connected
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-right text-xs text-[var(--text-muted)]">
-                          {new Date(conn.createdAt).toLocaleDateString(
-                            "en-US",
-                            {
-                              year: "numeric",
-                              month: "long",
-                              day: "numeric",
-                            },
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {connectedAssets.map((conn) => {
+                      const isActive =
+                        normalizeConnectionStatus(conn.status) === "active";
+                      const actionLoading = connectionActionId === conn.id;
+
+                      return (
+                        <tr
+                          key={conn.id}
+                          className="border-b border-[var(--border-soft)] bg-[var(--card-bg)] last:border-0"
+                        >
+                          <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">
+                            {conn.assetName}
+                          </td>
+                          <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
+                            {platformLabel(conn.platform)}
+                          </td>
+                          <td className="px-5 py-3">
+                            <span
+                              className={`px-2 py-1 rounded-full text-xs font-semibold ${statusBadgeClass(
+                                conn.status,
+                              )}`}
+                            >
+                              {statusLabel(conn.status)}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right text-xs text-[var(--text-muted)]">
+                            {new Date(conn.createdAt).toLocaleDateString(
+                              "en-US",
+                              {
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              },
+                            )}
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            {isActive ? (
+                              <button
+                                type="button"
+                                onClick={() => void openDisconnectModal(conn)}
+                                className="inline-flex items-center justify-end gap-1.5 rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                              >
+                                <Unplug className="h-3.5 w-3.5" />
+                                Disconnect
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={actionLoading}
+                                onClick={() => void reconnectAsset(conn)}
+                                className="inline-flex items-center justify-end gap-1.5 rounded-full border border-[var(--border-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <RefreshCcw
+                                  className={`h-3.5 w-3.5 ${
+                                    actionLoading ? "animate-spin" : ""
+                                  }`}
+                                />
+                                {actionLoading ? "Reconnecting..." : "Reconnect"}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
           </div>
+
+          {disconnectAsset && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Disconnect asset"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  closeDisconnectModal();
+                }
+              }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            >
+              <div className="w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-xl">
+                <div className="flex items-start justify-between gap-4 border-b border-[var(--border-soft)] px-5 py-4">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600">
+                      <AlertTriangle className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h2 className="text-sm font-black text-[var(--text-main)]">
+                        Disconnect {disconnectAsset.assetName}
+                      </h2>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        {platformLabel(disconnectAsset.platform)}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close disconnect dialog"
+                    disabled={disconnecting}
+                    onClick={() => closeDisconnectModal()}
+                    className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--app-bg)] hover:text-[var(--text-main)] disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-4 px-5 py-4">
+                  <p className="text-sm leading-6 text-[var(--text-main)]">
+                    This will stop syncing new data for{" "}
+                    <span className="font-semibold">
+                      {disconnectAsset.assetName}
+                    </span>
+                    . Historical data already synced will remain, but no new
+                    spend/clicks/conversions will be pulled in until
+                    reconnected.
+                  </p>
+
+                  {isAdPlatform(disconnectAsset.platform) && (
+                    <div className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-4 py-3">
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {loadingCampaignCount
+                          ? "Checking active campaigns..."
+                          : `This account has ${(activeCampaignCount || 0).toLocaleString()} active campaigns currently reporting.`}
+                      </p>
+                    </div>
+                  )}
+
+                  <label className="flex items-start gap-2 rounded-lg border border-[var(--border-soft)] px-3 py-3 text-xs text-[var(--text-main)]">
+                    <input
+                      type="checkbox"
+                      checked={permanentRevoke}
+                      disabled={disconnecting}
+                      onChange={(event) => {
+                        setPermanentRevoke(event.target.checked);
+                        setRevokeConfirmation("");
+                      }}
+                      className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
+                    />
+                    <span>
+                      Permanently revoke API credentials instead
+                      <span className="mt-1 block text-[var(--text-muted)]">
+                        Use this only when the client wants access fully
+                        removed. Reconnect may require a fresh authorization or
+                        token.
+                      </span>
+                    </span>
+                  </label>
+
+                  {permanentRevoke && (
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[var(--text-main)]">
+                        Type DISCONNECT to confirm permanent revoke
+                      </label>
+                      <input
+                        type="text"
+                        value={revokeConfirmation}
+                        disabled={disconnecting}
+                        onChange={(event) =>
+                          setRevokeConfirmation(event.target.value)
+                        }
+                        className="w-full rounded-lg border border-red-200 bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:ring-2 focus:ring-red-200 disabled:opacity-50"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-soft)] bg-[var(--app-bg)] px-5 py-4 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    disabled={disconnecting}
+                    onClick={() => closeDisconnectModal()}
+                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      disconnecting ||
+                      loadingCampaignCount ||
+                      (permanentRevoke && revokeConfirmation !== "DISCONNECT")
+                    }
+                    onClick={() => void confirmDisconnect()}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {permanentRevoke ? (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <Unplug className="h-3.5 w-3.5" />
+                    )}
+                    {disconnecting
+                      ? "Disconnecting..."
+                      : permanentRevoke
+                        ? "Permanently Revoke"
+                        : "Confirm Disconnect"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </main>
     </div>
