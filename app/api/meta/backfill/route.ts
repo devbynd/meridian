@@ -4,8 +4,23 @@ import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
 const DASHBOARD_TIME_ZONE = process.env.DASHBOARD_TIME_ZONE || "Asia/Manila";
+const META_RECONNECT_REQUIRED = "META_RECONNECT_REQUIRED";
 
 export const maxDuration = 300;
+
+function metaPlatformLabel(platform: string) {
+  return platform === "instagram" ? "Instagram" : "Facebook";
+}
+
+function metaReconnectPayload(platform: string) {
+  const label = metaPlatformLabel(platform);
+
+  return {
+    error: `${label} is connected, but its Meta authorization is missing or expired. Reconnect ${label} from Connections before backfilling history.`,
+    code: META_RECONNECT_REQUIRED,
+    action: "reconnect_meta",
+  };
+}
 
 type MetricRecord = {
   assetId: string;
@@ -303,7 +318,7 @@ export async function POST(request: Request) {
     const accessToken = tokenRecord?.pageToken;
     if (!accessToken) {
       return Response.json(
-        { error: `No stored token found for this ${platform} asset` },
+        metaReconnectPayload(platform),
         { status: 400 },
       );
     }

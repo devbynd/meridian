@@ -1174,13 +1174,10 @@ function CampaignDetailContent() {
                                   width={48}
                                 />
                                 <Tooltip
-                                  labelFormatter={(label: string | number) =>
-                                    formatDisplayDate(String(label))
-                                  }
-                                  formatter={(
-                                    value: string | number,
-                                    name: string,
-                                  ) => {
+                                 labelFormatter={(label) =>
+  formatDisplayDate(String(label))
+}
+                                  formatter={(value, name) => {
                                     const metric = name as TrendMetric;
                                     return [
                                       formatMetric(metric, Number(value)),

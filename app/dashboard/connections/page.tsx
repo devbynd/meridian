@@ -13,8 +13,12 @@ type ConnectedAsset = {
   assetName: string;
   platform: string;
   status?: string | null;
+  credentialStatus?: CredentialStatus;
+  reconnectReason?: string | null;
   createdAt: string;
 };
+
+type CredentialStatus = "connected" | "expiring_soon" | "reconnect_required";
 
 type MetaConnection = {
   id: string;
@@ -23,6 +27,8 @@ type MetaConnection = {
   assetId: string;
   assetName: string;
   status?: string | null;
+  credentialStatus?: CredentialStatus;
+  reconnectReason?: string | null;
   createdAt: string;
 };
 
@@ -75,10 +81,34 @@ function normalizeConnectionStatus(status?: string | null) {
   return status || "active";
 }
 
-function statusLabel(status?: string | null) {
-  switch (normalizeConnectionStatus(status)) {
+function effectiveConnectionStatus(
+  status?: string | null,
+  credentialStatus?: CredentialStatus,
+) {
+  const normalized = normalizeConnectionStatus(status);
+
+  if (
+    normalized === "active" &&
+    (credentialStatus === "reconnect_required" ||
+      credentialStatus === "expiring_soon")
+  ) {
+    return credentialStatus;
+  }
+
+  return normalized;
+}
+
+function statusLabel(
+  status?: string | null,
+  credentialStatus?: CredentialStatus,
+) {
+  switch (effectiveConnectionStatus(status, credentialStatus)) {
     case "active":
       return "Connected";
+    case "expiring_soon":
+      return "Token expiring soon";
+    case "reconnect_required":
+      return "Reconnect required";
     case "revoked":
       return "Access revoked";
     default:
@@ -86,10 +116,17 @@ function statusLabel(status?: string | null) {
   }
 }
 
-function statusBadgeClass(status?: string | null) {
-  switch (normalizeConnectionStatus(status)) {
+function statusBadgeClass(
+  status?: string | null,
+  credentialStatus?: CredentialStatus,
+) {
+  switch (effectiveConnectionStatus(status, credentialStatus)) {
     case "active":
       return "bg-green-500/10 text-green-500";
+    case "expiring_soon":
+      return "bg-amber-500/10 text-amber-600";
+    case "reconnect_required":
+      return "bg-red-500/10 text-red-500";
     case "revoked":
       return "bg-red-500/10 text-red-500";
     default:
@@ -608,7 +645,14 @@ export default function ConnectionsPage() {
     setConnections((current) =>
       current.map((connection) =>
         connection.id === asset.recordId
-          ? { ...connection, status: nextStatus }
+          ? {
+              ...connection,
+              status: nextStatus,
+              credentialStatus:
+                nextStatus === "active" ? "connected" : connection.credentialStatus,
+              reconnectReason:
+                nextStatus === "active" ? null : connection.reconnectReason,
+            }
           : connection,
       ),
     );
@@ -747,6 +791,8 @@ export default function ConnectionsPage() {
       assetName: connection.assetName,
       platform: connection.platform,
       status: connection.status,
+      credentialStatus: connection.credentialStatus,
+      reconnectReason: connection.reconnectReason,
       createdAt: connection.createdAt,
     })),
     ...(googleAdsAccount
@@ -1293,8 +1339,14 @@ export default function ConnectionsPage() {
                   </thead>
                   <tbody>
                     {connectedAssets.map((conn) => {
+                      const effectiveStatus = effectiveConnectionStatus(
+                        conn.status,
+                        conn.credentialStatus,
+                      );
                       const isActive =
                         normalizeConnectionStatus(conn.status) === "active";
+                      const needsReconnect =
+                        effectiveStatus === "reconnect_required";
                       const actionLoading = connectionActionId === conn.id;
 
                       return (
@@ -1312,10 +1364,16 @@ export default function ConnectionsPage() {
                             <span
                               className={`px-2 py-1 rounded-full text-xs font-semibold ${statusBadgeClass(
                                 conn.status,
+                                conn.credentialStatus,
                               )}`}
                             >
-                              {statusLabel(conn.status)}
+                              {statusLabel(conn.status, conn.credentialStatus)}
                             </span>
+                            {conn.reconnectReason && (
+                              <p className="mt-1 max-w-[220px] text-xs text-[var(--text-muted)]">
+                                {conn.reconnectReason}
+                              </p>
+                            )}
                           </td>
                           <td className="px-5 py-3 text-right text-xs text-[var(--text-muted)]">
                             {new Date(conn.createdAt).toLocaleDateString(
@@ -1328,7 +1386,7 @@ export default function ConnectionsPage() {
                             )}
                           </td>
                           <td className="px-5 py-3 text-right">
-                            {isActive ? (
+                            {isActive && !needsReconnect ? (
                               <button
                                 type="button"
                                 onClick={() => void openDisconnectModal(conn)}

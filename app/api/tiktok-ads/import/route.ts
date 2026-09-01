@@ -209,7 +209,10 @@ async function fileRows(file: File) {
   if (extension !== "xlsx")
     throw new Error("Upload a TikTok report in CSV or XLSX format.");
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(Buffer.from(await file.arrayBuffer()));
+  // ExcelJS uses an older Buffer type definition.
+await workbook.xlsx.load(
+  Buffer.from(await file.arrayBuffer()) as any,
+);
   const sheet = workbook.worksheets[0];
   if (!sheet) throw new Error("The workbook does not contain a worksheet.");
   const rows: unknown[][] = [];

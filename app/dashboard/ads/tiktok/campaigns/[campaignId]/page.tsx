@@ -774,10 +774,7 @@ function CampaignDetailContent() {
                                 labelFormatter={(value) =>
                                   displayDate(String(value))
                                 }
-                                formatter={(
-                                  value: string | number,
-                                  name: string,
-                                ) => {
+                                formatter={(value, name) => {
                                   const selectedMetric = name as Metric;
                                   return [
                                     format(selectedMetric, Number(value)),

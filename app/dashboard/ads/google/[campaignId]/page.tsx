@@ -515,7 +515,10 @@ function PageContent() {
 
   return (
     <div className="flex min-h-screen overflow-x-hidden bg-[var(--app-bg)]">
-      <Sidebar onCollapseChange={setSidebarCollapsed} />
+      <Sidebar
+  collapsed={sidebarCollapsed}
+  onToggle={() => setSidebarCollapsed((current) => !current)}
+/>
       <main
         className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"}`}
       >
@@ -767,10 +770,10 @@ function PageContent() {
                         />
                         <Tooltip
                           labelFormatter={(date) => displayDate(String(date))}
-                          formatter={(amount: number, name: string) => {
-                            const column = name as Column;
-                            return [
-                              value(column, amount),
+                     formatter={(amount, name) => {
+  const column = name as Column;
+  return [
+    value(column, amount as number),
                               COLUMNS.find((item) => item.id === column)
                                 ?.label || name,
                             ];

@@ -624,7 +624,7 @@ function CampaignReportContent() {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip
                         labelFormatter={(value) => formatDate(String(value))}
-                        formatter={(value: number) => [
+                        formatter={(value) => [
                           formatMetric(chartMetric, Number(value || 0)),
                           metricLabels[chartMetric],
                         ]}

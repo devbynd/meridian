@@ -167,6 +167,8 @@ function DashboardPageContent() {
   const [periodPostCountComplete, setPeriodPostCountComplete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [connectionIssue, setConnectionIssue] = useState("");
+  const [connectionIssueAction, setConnectionIssueAction] = useState("");
   const [dateError, setDateError] = useState("");
   const [dataVersion, setDataVersion] = useState(0);
   const [chartData, setChartData] = useState<any[]>([]);
@@ -244,12 +246,29 @@ function DashboardPageContent() {
     }
 
     if (!res.ok) {
-      throw new Error(
+      const error = new Error(
         data?.error || `Request failed with status ${res.status}`,
-      );
+      ) as Error & { code?: string; action?: string };
+      if (typeof data?.code === "string") error.code = data.code;
+      if (typeof data?.action === "string") error.action = data.action;
+      throw error;
     }
 
     return data;
+  };
+
+  const isReconnectRequiredError = (error: unknown) => {
+    if (!error || typeof error !== "object") return false;
+    const maybeApiError = error as { code?: unknown; action?: unknown };
+    return (
+      maybeApiError.code === "META_RECONNECT_REQUIRED" ||
+      maybeApiError.action === "reconnect_meta"
+    );
+  };
+
+  const openConnections = () => {
+    if (!clientId) return;
+    router.push(`/dashboard/connections?clientId=${encodeURIComponent(clientId)}`);
   };
 
   const readJsonOptional = async (res: Response) => {
@@ -309,6 +328,8 @@ function DashboardPageContent() {
     setLoading(true);
     setEarliestAvailableDate(null);
     setLatestAvailableDate(null);
+    setConnectionIssue("");
+    setConnectionIssueAction("");
 
     const pageParams = new URLSearchParams({
       clientId,
@@ -426,6 +447,14 @@ function DashboardPageContent() {
         setEarliestAvailableDate(null);
         setLatestAvailableDate(null);
         setInstagramPeriodTotals(null);
+        setConnectionIssue(
+          error instanceof Error
+            ? error.message
+            : "Failed to load dashboard data.",
+        );
+        setConnectionIssueAction(
+          isReconnectRequiredError(error) ? "reconnect_meta" : "",
+        );
         console.error("Failed to load dashboard data:", error);
         setLoading(false);
       });
@@ -502,18 +531,20 @@ function DashboardPageContent() {
   );
 
   const engagementChartData = effectiveChartData.filter(
-    (row) => row[engagementKey] !== undefined || row[viewsKey] !== undefined,
+    (row: Record<string, unknown>) =>
+      row[engagementKey] !== undefined || row[viewsKey] !== undefined,
   );
   const followerChartData = effectiveChartData
     .filter(
-      (row) => row[followersKey] !== undefined && row[followersKey] !== null,
+      (row: Record<string, unknown>) =>
+        row[followersKey] !== undefined && row[followersKey] !== null,
     )
-    .map((row) => ({
+    .map((row: Record<string, unknown>) => ({
       ...row,
       [followersKey]: Math.max(0, Number(row[followersKey]) || 0),
     }));
   const hasFollowerActivity = followerChartData.some(
-    (row) => Number(row[followersKey]) !== 0,
+    (row: Record<string, unknown>) => Number(row[followersKey]) !== 0,
   );
 
   // New Followers is always the sum of the exact nonnegative values plotted
@@ -527,7 +558,8 @@ function DashboardPageContent() {
     if (!effectiveChartData.length) return null;
 
     const engagementRows = engagementChartData.filter(
-      (row) => row[engagementKey] !== undefined && row[engagementKey] !== null,
+      (row: Record<string, unknown>) =>
+        row[engagementKey] !== undefined && row[engagementKey] !== null,
     );
     const splitIndex = Math.max(1, Math.floor(engagementRows.length / 2));
     const firstHalf = engagementRows.slice(0, splitIndex);
@@ -614,6 +646,8 @@ function DashboardPageContent() {
   }
   const handleSync = async () => {
     setSyncing(true);
+    setConnectionIssue("");
+    setConnectionIssueAction("");
 
     try {
       const res = await fetch("/api/meta/sync", {
@@ -625,11 +659,25 @@ function DashboardPageContent() {
       });
 
       const data = await readJsonSafe(res);
-      if (!res.ok || data.error) {
+      if (data.error) {
+        setConnectionIssue(data.error);
+        setConnectionIssueAction(
+          data.action === "reconnect_meta" ||
+            data.code === "META_RECONNECT_REQUIRED"
+            ? "reconnect_meta"
+            : "",
+        );
         console.error("Meta sync failed:", data.error || data);
+        return;
       }
       setDataVersion((version) => version + 1);
     } catch (error) {
+      setConnectionIssue(
+        error instanceof Error ? error.message : "Meta sync failed.",
+      );
+      setConnectionIssueAction(
+        isReconnectRequiredError(error) ? "reconnect_meta" : "",
+      );
       console.error("Meta sync failed:", error);
     } finally {
       setSyncing(false);
@@ -1007,7 +1055,7 @@ function DashboardPageContent() {
 
               <button
                 onClick={handleSync}
-                disabled={syncing}
+                disabled={syncing || connectionIssueAction === "reconnect_meta"}
                 className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto"
               >
                 {syncing ? "Syncing..." : "Sync Now"}
@@ -1022,7 +1070,7 @@ function DashboardPageContent() {
 
               <button
                 onClick={handleBackfill}
-                disabled={syncing}
+                disabled={syncing || connectionIssueAction === "reconnect_meta"}
                 className="col-span-2 w-full rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--card-bg)] hover:text-[var(--text-main)] disabled:opacity-50 sm:col-span-1 sm:w-auto"
               >
                 {syncing ? "Loading..." : "Backfill History"}
@@ -1053,6 +1101,21 @@ function DashboardPageContent() {
               </span>
             </p>
           </div>
+
+          {connectionIssue && (
+            <div className="mb-6 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+              <p>{connectionIssue}</p>
+              {connectionIssueAction === "reconnect_meta" && (
+                <button
+                  type="button"
+                  onClick={openConnections}
+                  className="shrink-0 rounded-full bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-700"
+                >
+                  Reconnect in Connections
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5 min-[1201px]:flex-row min-[1201px]:items-center">
             <p className="text-xs font-semibold text-[var(--text-main)]">
@@ -1337,7 +1400,7 @@ function DashboardPageContent() {
                             allowDecimals={false}
                           />
                           <Tooltip
-                            labelFormatter={(label: string | number) =>
+                            labelFormatter={(label) =>
                               formatDisplayDate(String(label))
                             }
                           />
@@ -1412,7 +1475,7 @@ function DashboardPageContent() {
                           />
                           <YAxis tick={{ fontSize: 10 }} />
                           <Tooltip
-                            labelFormatter={(label: string | number) =>
+                            labelFormatter={(label) =>
                               formatDisplayDate(String(label))
                             }
                           />

@@ -390,10 +390,10 @@ function GoogleCampaignReportContent() {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip
                         labelFormatter={(value) => formatDate(String(value))}
-                        formatter={(value: number) => [
-                          format(metric, Number(value || 0)),
-                          label(metric),
-                        ]}
+                        formatter={(value) => [
+  format(metric, Number(value || 0)),
+  label(metric),
+]}
                       />
                       <Line
                         type="monotone"

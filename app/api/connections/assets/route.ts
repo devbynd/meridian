@@ -101,12 +101,15 @@ async function hasMetaCredentials(asset: {
   assetId: string;
   platform: string;
 }) {
+  const now = new Date();
   const directToken = await prisma.metaToken.findUnique({
     where: { assetId: asset.assetId },
-    select: { id: true },
+    select: { id: true, expiresAt: true },
   });
 
-  if (directToken) return true;
+  if (directToken && (!directToken.expiresAt || directToken.expiresAt > now)) {
+    return true;
+  }
 
   if (asset.platform !== "ads" && asset.platform !== "instagram") {
     return false;
@@ -128,6 +131,7 @@ async function hasMetaCredentials(asset: {
       assetId: {
         in: facebookAssets.map((facebookAsset) => facebookAsset.assetId),
       },
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
     },
     select: { id: true },
   });

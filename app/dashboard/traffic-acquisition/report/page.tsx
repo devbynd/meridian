@@ -232,12 +232,83 @@ function TrafficAcquisitionReportContent() {
     },
   ].filter((kpi) => selectedItems.has(kpi.id));
 
+  const formatTrendValue = (value: number) => {
+    if (trendMetric === "engagementRate") return `${Number(value || 0).toFixed(1)}%`;
+    if (trendMetric === "avgEngagementTime") return formatDuration(Number(value || 0));
+    return Number(value || 0).toLocaleString();
+  };
+
   const downloadPdf = async () => {
-    if (!reportRef.current || exporting) return;
+    if (exporting) return;
     setExporting(true);
     try {
+      const reportTables = [];
+
+      if (selectedItems.has("topSources")) {
+        reportTables.push({
+          title: "Top Sources",
+          columns: ["Source", "Sessions", "Users", "Engaged Sessions", "Engagement Rate"],
+          rows: topSources.slice(0, 8).map((row) => [
+            row.source || "(not set)",
+            row.sessions.toLocaleString(),
+            row.users.toLocaleString(),
+            row.engagedSessions.toLocaleString(),
+            `${(row.sessions > 0 ? (row.engagedSessions / row.sessions) * 100 : 0).toFixed(1)}%`,
+          ]),
+        });
+      }
+
+      if (selectedItems.has("topLandingPages")) {
+        reportTables.push({
+          title: "Top Landing Pages",
+          columns: [
+            "Landing Page",
+            "Sessions",
+            "Users",
+            "Engaged Sessions",
+            "Avg Engagement Time",
+          ],
+          rows: topLandingPages.slice(0, 8).map((row) => [
+            row.landingPage || "(not set)",
+            row.sessions.toLocaleString(),
+            row.users.toLocaleString(),
+            row.engagedSessions.toLocaleString(),
+            formatDuration(
+              row.sessions > 0 ? row.userEngagementDuration / row.sessions : 0,
+            ),
+          ]),
+        });
+      }
+
       await downloadReportPdf(
-        reportRef.current,
+        {
+          brand: "MERIDIAN | GA4",
+          brandColor: [239, 68, 68],
+          title: "Traffic Acquisition Report",
+          meta: [
+            `${formatDate(start)} to ${formatDate(end)}`,
+            `Traffic: ${trafficType === "all" ? "All" : trafficType} | Source: ${
+              source === "all" ? "All" : source
+            } | Medium: ${medium === "all" ? "All" : medium}`,
+          ],
+          kpis: kpis.map((item) => ({
+            label: item.label,
+            value: item.value,
+          })),
+          charts: selectedItems.has("trafficTrend")
+            ? [
+                {
+                  title: "Traffic Trend",
+                  subtitle: `Daily ${trendLabels[trendMetric].toLowerCase()}`,
+                  labels: chartData.map((row) => formatDate(row.date, false)),
+                  values: chartData.map((row) => Number(row[trendMetric] || 0)),
+                  color: [239, 68, 68] as [number, number, number],
+                  formatValue: formatTrendValue,
+                },
+              ]
+            : [],
+          tables: reportTables,
+        },
         `Traffic-Acquisition-${start || "report"}-${end || "report"}.pdf`,
       );
     } catch (downloadError) {
@@ -327,12 +398,8 @@ function TrafficAcquisitionReportContent() {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip
                         labelFormatter={(value) => formatDate(String(value))}
-                        formatter={(value: number) => [
-                          trendMetric === "engagementRate"
-                            ? `${Number(value || 0).toFixed(1)}%`
-                            : trendMetric === "avgEngagementTime"
-                              ? formatDuration(Number(value || 0))
-                              : Number(value || 0).toLocaleString(),
+                        formatter={(value) => [
+                          formatTrendValue(Number(value || 0)),
                           trendLabels[trendMetric],
                         ]}
                       />

@@ -92,8 +92,8 @@ function formatReportDate(value: string, includeYear = true) {
 const formatChartDate = (value: string | number) =>
   formatReportDate(String(value), false);
 
-const formatTooltipDate = (value: string | number) =>
-  formatReportDate(String(value), true);
+const formatTooltipDate = (value: unknown) =>
+  formatReportDate(String(value ?? ""), true);
 
 function MetricCard({
   label,

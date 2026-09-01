@@ -766,7 +766,7 @@ function AudiencePageContent() {
                         />
                         <YAxis tick={{ fontSize: 10 }} />
                         <Tooltip
-                          labelFormatter={(value: string | number) =>
+                          labelFormatter={(value) =>
                             value === "M"
                               ? "Male"
                               : value === "F"

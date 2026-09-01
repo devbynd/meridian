@@ -5,6 +5,23 @@ import { refreshLongLivedToken } from "@/lib/meta/refresh-token";
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
 const DASHBOARD_TIME_ZONE = process.env.DASHBOARD_TIME_ZONE || "Asia/Manila";
+const META_RECONNECT_REQUIRED = "META_RECONNECT_REQUIRED";
+
+function metaPlatformLabel(platform: string) {
+  if (platform === "instagram") return "Instagram";
+  if (platform === "ads") return "Meta Ads";
+  return "Facebook";
+}
+
+function metaReconnectPayload(platform: string) {
+  const label = metaPlatformLabel(platform);
+
+  return {
+    error: `${label} is connected, but its Meta authorization is missing or expired. Reconnect ${label} from Connections before syncing.`,
+    code: META_RECONNECT_REQUIRED,
+    action: "reconnect_meta",
+  };
+}
 
 function toUtcDateKey(value: string | Date) {
   if (value instanceof Date) {
@@ -726,9 +743,7 @@ export async function POST(request: Request) {
         : tokenRecord?.pageToken;
     if (!tokenRecord || !accessToken) {
       return Response.json(
-        {
-          error: `No stored token found for this ${platform} asset.`,
-        },
+        metaReconnectPayload(platform),
         { status: 400 },
       );
     }

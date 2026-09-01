@@ -9,6 +9,23 @@ import {
 
 const prisma = new PrismaClient();
 const BASE_URL = "https://graph.facebook.com/v25.0";
+const META_RECONNECT_REQUIRED = "META_RECONNECT_REQUIRED";
+
+function metaPlatformLabel(platform: string) {
+  return platform === "instagram" ? "Instagram" : "Facebook";
+}
+
+function metaReconnectPayload(platform: string) {
+  const label = metaPlatformLabel(platform);
+
+  return {
+    page: null,
+    posts: [],
+    error: `${label} is connected, but its Meta authorization is missing or expired. Reconnect ${label} from Connections before loading dashboard data.`,
+    code: META_RECONNECT_REQUIRED,
+    action: "reconnect_meta",
+  };
+}
 
 type FacebookPostsResponse = {
   data?: unknown[];
@@ -180,12 +197,7 @@ export async function GET(request: Request) {
     const accessToken = tokenRecord?.pageToken;
     if (!accessToken) {
       return Response.json(
-        {
-          page: null,
-          posts: [],
-          availablePlatforms,
-          error: `No stored token found for this ${platform} asset. Please reconnect Facebook.`,
-        },
+        { ...metaReconnectPayload(platform), availablePlatforms },
         { status: 400 },
       );
     }
