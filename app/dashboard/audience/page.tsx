@@ -29,6 +29,11 @@ type AudienceDatum = {
   gender?: string;
   value?: string | number | null;
 };
+type MetricCoverage = {
+  availableFrom: string;
+  availableTo: string;
+  points: number;
+};
 
 function AudiencePageContent() {
   const { status } = useSession();
@@ -42,14 +47,11 @@ function AudiencePageContent() {
 
   const [chartData, setChartData] = useState<MetricDatum[]>([]);
   const [coverageByMetric, setCoverageByMetric] = useState<
-    Record<
-      string,
-      { availableFrom: string; availableTo: string; points: number }
-    >
+    Record<string, MetricCoverage>
   >({});
-  const [earliestAvailableDate, setEarliestAvailableDate] = useState<
-    string | null
-  >(null);
+  const [availabilityByMetric, setAvailabilityByMetric] = useState<
+    Record<string, MetricCoverage>
+  >({});
   const [ageGenderData, setAgeGenderData] = useState<AudienceDatum[]>([]);
   const [topCitiesData, setTopCitiesData] = useState<AudienceDatum[]>([]);
   const [breakdownMessage, setBreakdownMessage] = useState("");
@@ -142,7 +144,7 @@ function AudiencePageContent() {
 
       setLoading(true);
       setLoadError("");
-      setEarliestAvailableDate(null);
+      setAvailabilityByMetric({});
 
       if (new Date(appliedStartDate) > new Date(appliedEndDate)) {
         setChartData([]);
@@ -215,7 +217,7 @@ function AudiencePageContent() {
 
         setChartData(sorted);
         setCoverageByMetric(metricsData.coverageByMetric || {});
-        setEarliestAvailableDate(metricsData.availableFrom || null);
+        setAvailabilityByMetric(metricsData.availabilityByMetric || {});
         setAgeGenderData(breakdownData.ageGenderBreakdown || []);
         setTopCitiesData(breakdownData.topCities || []);
         setBreakdownMessage(breakdownData.message || "");
@@ -226,7 +228,7 @@ function AudiencePageContent() {
 
         setChartData([]);
         setCoverageByMetric({});
-        setEarliestAvailableDate(null);
+        setAvailabilityByMetric({});
         setAgeGenderData([]);
         setTopCitiesData([]);
         setBreakdownMessage("Failed to load audience breakdown data.");
@@ -331,6 +333,18 @@ function AudiencePageContent() {
   );
 
   const growthCoverage = coverageByMetric[audienceConfig.growthKey] || null;
+  const allTimeGrowthCoverage =
+    availabilityByMetric[audienceConfig.growthKey] || null;
+  const isAllTime = datePreset === "allTime";
+  const displayedStartDate =
+    isAllTime && allTimeGrowthCoverage
+      ? allTimeGrowthCoverage.availableFrom
+      : appliedStartDate;
+  const displayedEndDate =
+    isAllTime && allTimeGrowthCoverage
+      ? allTimeGrowthCoverage.availableTo
+      : appliedEndDate;
+  const platformLabel = platform === "instagram" ? "Instagram" : "Facebook";
 
   const combinedAgeGenderData = ageGenderData.filter(
     (item: any) => item.ageGroup !== "ALL" && item.gender !== "ALL",
@@ -464,18 +478,33 @@ function AudiencePageContent() {
           <AnalyticsViewTabs
             active="audience"
             platform={platform}
-            start={appliedStartDate}
-            end={appliedEndDate}
+            start={displayedStartDate}
+            end={displayedEndDate}
           />
           <p className="text-sm text-[var(--text-muted)] mb-4">
-            Showing audience data from{" "}
-            <span className="font-semibold text-[var(--text-main)]">
-              {formatDisplayDate(appliedStartDate)}
-            </span>{" "}
-            to{" "}
-            <span className="font-semibold text-[var(--text-main)]">
-              {formatDisplayDate(appliedEndDate)}
-            </span>
+            {isAllTime && allTimeGrowthCoverage ? (
+              <>
+                Showing all available {platformLabel} follower-growth data from{" "}
+                <span className="font-semibold text-[var(--text-main)]">
+                  {formatDisplayDate(displayedStartDate)}
+                </span>{" "}
+                to{" "}
+                <span className="font-semibold text-[var(--text-main)]">
+                  {formatDisplayDate(displayedEndDate)}
+                </span>
+              </>
+            ) : (
+              <>
+                Showing audience data from{" "}
+                <span className="font-semibold text-[var(--text-main)]">
+                  {formatDisplayDate(displayedStartDate)}
+                </span>{" "}
+                to{" "}
+                <span className="font-semibold text-[var(--text-main)]">
+                  {formatDisplayDate(displayedEndDate)}
+                </span>
+              </>
+            )}
           </p>
           {loadError && (
             <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-2.5">
@@ -588,13 +617,15 @@ function AudiencePageContent() {
                 This month
               </button>
               <button
-                disabled={!earliestAvailableDate}
+                disabled={!allTimeGrowthCoverage}
                 onClick={() => {
-                  if (!earliestAvailableDate) return;
-                  const endValue = formatDateLocal(new Date());
-                  setStartDate(earliestAvailableDate);
+                  if (!allTimeGrowthCoverage) return;
+                  const { availableFrom: startValue, availableTo: endValue } =
+                    allTimeGrowthCoverage;
+
+                  setStartDate(startValue);
                   setEndDate(endValue);
-                  setAppliedStartDate(earliestAvailableDate);
+                  setAppliedStartDate(startValue);
                   setAppliedEndDate(endValue);
                   setDatePreset("allTime");
                   setDateError("");

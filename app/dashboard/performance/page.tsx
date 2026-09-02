@@ -19,6 +19,11 @@ import {
 } from "recharts";
 
 type Platform = "facebook" | "instagram";
+type MetricCoverage = {
+  availableFrom: string;
+  availableTo: string;
+  points: number;
+};
 
 const FACEBOOK_ALL_TIME_START = "2025-01-01";
 
@@ -39,6 +44,32 @@ const getPresetRange = (days: number) => {
   const start = new Date(end);
   start.setDate(start.getDate() - (days - 1));
   return { start: formatDateLocal(start), end: formatDateLocal(end) };
+};
+
+const getSharedCoverage = (
+  availabilityByMetric: Record<string, MetricCoverage>,
+  metricKeys: string[],
+) => {
+  const metricCoverage = metricKeys.map(
+    (metricKey) => availabilityByMetric[metricKey],
+  );
+
+  if (metricCoverage.some((coverage) => !coverage)) return null;
+
+  const availableFrom = metricCoverage.reduce(
+    (latest, coverage) =>
+      coverage.availableFrom > latest ? coverage.availableFrom : latest,
+    metricCoverage[0].availableFrom,
+  );
+  const availableTo = metricCoverage.reduce(
+    (earliest, coverage) =>
+      coverage.availableTo < earliest ? coverage.availableTo : earliest,
+    metricCoverage[0].availableTo,
+  );
+
+  return availableFrom <= availableTo
+    ? { availableFrom, availableTo }
+    : null;
 };
 
 function PerformancePageContent() {
@@ -66,10 +97,10 @@ function PerformancePageContent() {
   const [chartData, setChartData] = useState<any[]>([]);
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
   const [coverageByMetric, setCoverageByMetric] = useState<
-    Record<
-      string,
-      { availableFrom: string; availableTo: string; points: number }
-    >
+    Record<string, MetricCoverage>
+  >({});
+  const [availabilityByMetric, setAvailabilityByMetric] = useState<
+    Record<string, MetricCoverage>
   >({});
   const [earliestAvailableDate, setEarliestAvailableDate] = useState<
     string | null
@@ -156,6 +187,7 @@ function PerformancePageContent() {
     setLoadError("");
     setEarliestAvailableDate(null);
     setLatestAvailableDate(null);
+    setAvailabilityByMetric({});
 
     const requests: Promise<Response>[] = [
       fetch(`/api/meta/page?clientId=${clientId}&platform=${platform}`),
@@ -214,6 +246,7 @@ function PerformancePageContent() {
 
         setChartData(sorted);
         setCoverageByMetric(metricsData.coverageByMetric || {});
+        setAvailabilityByMetric(metricsData.availabilityByMetric || {});
         setEarliestAvailableDate(metricsData.availableFrom || null);
         setLatestAvailableDate(metricsData.availableTo || null);
         setInstagramPeriodTotals(
@@ -225,6 +258,7 @@ function PerformancePageContent() {
       .catch((error) => {
         setChartData([]);
         setCoverageByMetric({});
+        setAvailabilityByMetric({});
         setEarliestAvailableDate(null);
         setLatestAvailableDate(null);
         setInstagramPeriodTotals(null);
@@ -288,14 +322,18 @@ function PerformancePageContent() {
     };
   }, [platform]);
 
+  const allTimePerformanceCoverage = getSharedCoverage(
+    availabilityByMetric,
+    [metricConfig.engagementKey, metricConfig.viewsKey],
+  );
+
   const handleAllTime = async () => {
     setDatePreset("allTime");
     setDateError("");
 
-    if (platform === "instagram") {
-      if (!earliestAvailableDate || !latestAvailableDate) return;
-      const startValue = earliestAvailableDate;
-      const endValue = latestAvailableDate;
+    if (allTimePerformanceCoverage) {
+      const { availableFrom: startValue, availableTo: endValue } =
+        allTimePerformanceCoverage;
       setStartDate(startValue);
       setEndDate(endValue);
       setAppliedStartDate(startValue);
@@ -306,6 +344,8 @@ function PerformancePageContent() {
       });
       return;
     }
+
+    if (platform === "instagram") return;
 
     if (syncing) return;
 
@@ -460,12 +500,15 @@ function PerformancePageContent() {
     metricConfig.reachKeys.map((key) => coverageByMetric[key]).find(Boolean) ||
     null;
   const platformLabel = platform === "instagram" ? "Instagram" : "Facebook";
-  const allTimeAvailableStart =
-    datePreset === "allTime" ? earliestAvailableDate : null;
-  const allTimeAvailableEnd =
-    datePreset === "allTime" ? latestAvailableDate : null;
-  const displayedStartDate = allTimeAvailableStart || appliedStartDate;
-  const displayedEndDate = allTimeAvailableEnd || appliedEndDate;
+  const isAllTime = datePreset === "allTime";
+  const displayedStartDate =
+    isAllTime && allTimePerformanceCoverage
+      ? allTimePerformanceCoverage.availableFrom
+      : appliedStartDate;
+  const displayedEndDate =
+    isAllTime && allTimePerformanceCoverage
+      ? allTimePerformanceCoverage.availableTo
+      : appliedEndDate;
 
   if (status === "loading" || loading) {
     return <PerformanceSkeleton />;
@@ -568,15 +611,15 @@ function PerformancePageContent() {
             end={displayedEndDate}
           />
           <p className="text-sm text-[var(--text-muted)] mb-4">
-            {allTimeAvailableStart && allTimeAvailableEnd ? (
+            {isAllTime && allTimePerformanceCoverage ? (
               <>
                 Showing all available {platformLabel} performance from{" "}
                 <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(allTimeAvailableStart)}
+                  {formatDisplayDate(displayedStartDate)}
                 </span>{" "}
                 to{" "}
                 <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(allTimeAvailableEnd)}
+                  {formatDisplayDate(displayedEndDate)}
                 </span>
               </>
             ) : (
@@ -597,12 +640,13 @@ function PerformancePageContent() {
               <p className="text-xs text-red-700">{loadError}</p>
             </div>
           )}
-          {allTimeAvailableStart && allTimeAvailableEnd ? (
+          {isAllTime && allTimePerformanceCoverage ? (
             <div className="mb-4 rounded-lg border border-amber-100 bg-amber-50 px-4 py-2.5">
               <p className="text-xs text-amber-800">
-                Oldest available {platformLabel} data starts on{" "}
-                {formatDisplayDate(allTimeAvailableStart)}. All time uses stored
-                data through {formatDisplayDate(allTimeAvailableEnd)}.
+                All Time starts on {formatDisplayDate(displayedStartDate)}, when{" "}
+                {metricConfig.engagementLabel.toLowerCase()} and{" "}
+                {metricConfig.viewsLabel.toLowerCase()} data are both available.
+                Data is available through {formatDisplayDate(displayedEndDate)}.
               </p>
             </div>
           ) : (
@@ -717,7 +761,7 @@ function PerformancePageContent() {
                 disabled={
                   syncing ||
                   (platform === "instagram" &&
-                    (!earliestAvailableDate || !latestAvailableDate))
+                    !allTimePerformanceCoverage)
                 }
                 onClick={handleAllTime}
                 className={`${presetButtonClass("allTime")} disabled:cursor-not-allowed disabled:opacity-50`}

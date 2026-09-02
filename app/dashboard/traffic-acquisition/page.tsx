@@ -4,7 +4,7 @@ import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import { FileDown, Menu, RefreshCw, Settings2, X } from "lucide-react";
 import {
   LineChart,
   Line,
@@ -27,6 +27,38 @@ type TrafficTrendRow = TrafficSummary & { date: string };
 type TrafficSourceRow = TrafficSummary & { source: string };
 type TrafficLandingPageRow = TrafficSummary & { landingPage: string };
 
+type TrafficAcquisitionApiResponse = {
+  summary?: Partial<TrafficSummary>;
+  dailyTrend?: TrafficTrendRow[];
+  topSources?: TrafficSourceRow[];
+  topLandingPages?: TrafficLandingPageRow[];
+  availableSources?: string[];
+  availableMediums?: string[];
+  lastSyncedAt?: string | null;
+};
+
+type TrafficSyncApiResponse = {
+  lastSyncedAt?: string | null;
+};
+
+type TrafficMetricKey =
+  | "sessions"
+  | "users"
+  | "engagedSessions"
+  | "engagementRate"
+  | "avgEngagementTime"
+  | "keyEvents";
+
+type TrafficMetricValues = Record<TrafficMetricKey, number>;
+type TrafficViewMode = "chart" | "table";
+type TrafficMetricSection =
+  | "summary"
+  | "chart"
+  | "performanceTable"
+  | "topSources"
+  | "topLandingPages";
+type TrafficMetricSettings = Record<TrafficMetricSection, TrafficMetricKey[]>;
+
 const EMPTY_SUMMARY: TrafficSummary = {
   sessions: 0,
   users: 0,
@@ -34,6 +66,121 @@ const EMPTY_SUMMARY: TrafficSummary = {
   engagedSessions: 0,
   userEngagementDuration: 0,
 };
+
+const ALL_TRAFFIC_METRICS: TrafficMetricKey[] = [
+  "sessions",
+  "users",
+  "engagedSessions",
+  "engagementRate",
+  "avgEngagementTime",
+  "keyEvents",
+];
+
+const TRAFFIC_METRIC_LABELS: Record<TrafficMetricKey, string> = {
+  sessions: "Sessions",
+  users: "Users",
+  engagedSessions: "Engaged Sessions",
+  engagementRate: "Engagement Rate",
+  avgEngagementTime: "Avg Engagement Time",
+  keyEvents: "Key Events",
+};
+
+const TRAFFIC_METRIC_DESCRIPTIONS: Record<TrafficMetricKey, string> = {
+  sessions: "From selected date range",
+  users: "From selected date range",
+  engagedSessions: "Sessions with meaningful engagement",
+  engagementRate: "Engaged sessions as a share of sessions",
+  avgEngagementTime: "Average engagement time per session",
+  keyEvents: "GA4 events marked as key events",
+};
+
+const TRAFFIC_CHART_COLORS: Record<TrafficMetricKey, string> = {
+  sessions: "#2563EB",
+  users: "#16A34A",
+  engagedSessions: "#F97316",
+  engagementRate: "#DB2777",
+  avgEngagementTime: "#7C3AED",
+  keyEvents: "#0891B2",
+};
+
+const COUNT_TRAFFIC_METRICS: TrafficMetricKey[] = [
+  "sessions",
+  "users",
+  "engagedSessions",
+  "keyEvents",
+];
+
+const MAX_TREND_METRICS = 3;
+
+const DEFAULT_TRAFFIC_METRIC_SETTINGS: TrafficMetricSettings = {
+  summary: [...ALL_TRAFFIC_METRICS],
+  chart: [...ALL_TRAFFIC_METRICS],
+  performanceTable: [...ALL_TRAFFIC_METRICS],
+  topSources: [
+    "sessions",
+    "users",
+    "engagedSessions",
+    "engagementRate",
+    "avgEngagementTime",
+  ],
+  topLandingPages: [
+    "sessions",
+    "users",
+    "engagedSessions",
+    "engagementRate",
+    "avgEngagementTime",
+  ],
+};
+
+const TRAFFIC_METRIC_SECTIONS: Array<{
+  key: TrafficMetricSection;
+  title: string;
+  description: string;
+}> = [
+  {
+    key: "summary",
+    title: "Summary Cards",
+    description: "Choose the KPI cards shown above the trend.",
+  },
+  {
+    key: "chart",
+    title: "Trend Chart Choices",
+    description: "Choose which metrics are available for chart comparison.",
+  },
+  {
+    key: "performanceTable",
+    title: "Daily Performance Table",
+    description: "Choose the columns shown in the table view.",
+  },
+  {
+    key: "topSources",
+    title: "Top Sources",
+    description: "Choose the metric columns shown for each source.",
+  },
+  {
+    key: "topLandingPages",
+    title: "Top Landing Pages",
+    description: "Choose the metric columns shown for each landing page.",
+  },
+];
+
+function getTrafficMetricValues(row: TrafficSummary): TrafficMetricValues {
+  const sessions = Number(row.sessions || 0);
+  const users = Number(row.users || 0);
+  const engagedSessions = Number(row.engagedSessions || 0);
+  const keyEvents = Number(row.keyEvents || 0);
+  const userEngagementDuration = Number(row.userEngagementDuration || 0);
+
+  return {
+    sessions,
+    users,
+    engagedSessions,
+    engagementRate: sessions > 0 ? (engagedSessions / sessions) * 100 : 0,
+    avgEngagementTime:
+      sessions > 0 ? userEngagementDuration / sessions : 0,
+    keyEvents,
+  };
+}
 
 type TrafficReportItemId =
   | "sessions"
@@ -105,6 +252,17 @@ function TrafficPageContent() {
   const [selectedReportItems, setSelectedReportItems] = useState<
     TrafficReportItemId[]
   >(ALL_TRAFFIC_REPORT_ITEMS);
+  const [viewMode, setViewMode] = useState<TrafficViewMode>("chart");
+  const [metricSettings, setMetricSettings] =
+    useState<TrafficMetricSettings>(DEFAULT_TRAFFIC_METRIC_SETTINGS);
+  const [trendMetrics, setTrendMetrics] = useState<TrafficMetricKey[]>([
+    "sessions",
+  ]);
+  const [chartSelectionMessage, setChartSelectionMessage] = useState("");
+  const [draftMetricSettings, setDraftMetricSettings] =
+    useState<TrafficMetricSettings>(DEFAULT_TRAFFIC_METRIC_SETTINGS);
+  const [showMetricSettingsModal, setShowMetricSettingsModal] = useState(false);
+  const [metricSettingsMessage, setMetricSettingsMessage] = useState("");
 
   const formatDateLocal = (date: Date) => {
     const year = date.getFullYear();
@@ -207,18 +365,9 @@ function TrafficPageContent() {
   const [selectedMedium, setSelectedMedium] = useState("all");
   const [availableMediums, setAvailableMediums] = useState<string[]>([]);
 
-  const [trendMetric, setTrendMetric] = useState<
-    | "sessions"
-    | "users"
-    | "keyEvents"
-    | "engagedSessions"
-    | "engagementRate"
-    | "avgEngagementTime"
-  >("sessions");
-
-  const readJsonSafe = async (response: Response) => {
+  const readJsonSafe = async <T,>(response: Response): Promise<T> => {
     const text = await response.text();
-    let data: any = {};
+    let data: unknown = {};
     try {
       data = text ? JSON.parse(text) : {};
     } catch {
@@ -227,9 +376,16 @@ function TrafficPageContent() {
       );
     }
     if (!response.ok) {
-      throw new Error(data?.error || `Request failed (${response.status}).`);
+      const responseError =
+        typeof data === "object" &&
+        data !== null &&
+        "error" in data &&
+        typeof data.error === "string"
+          ? data.error
+          : null;
+      throw new Error(responseError || `Request failed (${response.status}).`);
     }
-    return data;
+    return data as T;
   };
 
   const loadTrafficAcquisition = useCallback(async () => {
@@ -246,7 +402,7 @@ function TrafficPageContent() {
         `/api/ga4/traffic-acquisition?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}&trafficType=${trafficType}&source=${encodeURIComponent(selectedSource)}&medium=${encodeURIComponent(selectedMedium)}`,
       );
 
-      const data = await readJsonSafe(res);
+      const data = await readJsonSafe<TrafficAcquisitionApiResponse>(res);
 
       setSummary({ ...EMPTY_SUMMARY, ...(data.summary || {}) });
       setDailyTrendData(data.dailyTrend || []);
@@ -301,7 +457,7 @@ function TrafficPageContent() {
         }),
       });
 
-      const data = await readJsonSafe(res);
+      const data = await readJsonSafe<TrafficSyncApiResponse>(res);
 
       setLastUpdated(data.lastSyncedAt || new Date().toISOString());
       await loadTrafficAcquisition();
@@ -316,31 +472,22 @@ function TrafficPageContent() {
     }
   };
 
-  const totalSessions = Number(summary.sessions || 0);
-  const totalUsers = Number(summary.users || 0);
-  const totalKeyEvents = Number(summary.keyEvents || 0);
-  const totalEngagedSessions = Number(summary.engagedSessions || 0);
-
-  const overallEngagementRate =
-    totalSessions > 0 ? (totalEngagedSessions / totalSessions) * 100 : 0;
-
-  const totalUserEngagementDuration = Number(
-    summary.userEngagementDuration || 0,
-  );
-
-  const averageEngagementTimePerSession =
-    totalSessions > 0 ? totalUserEngagementDuration / totalSessions : 0;
+  const summaryMetricValues = getTrafficMetricValues(summary);
+  const totalSessions = summaryMetricValues.sessions;
 
   const sourceOptions = availableSources;
 
-  const trendMetricLabel = {
-    sessions: "sessions",
-    users: "users",
-    keyEvents: "key events",
-    engagedSessions: "engaged sessions",
-    engagementRate: "engagement rate",
-    avgEngagementTime: "average engagement time",
-  }[trendMetric];
+  const formatTrafficMetric = (metric: TrafficMetricKey, value: number) => {
+    if (metric === "engagementRate") return `${value.toFixed(1)}%`;
+    if (metric === "avgEngagementTime") return formatDuration(value);
+    return Math.round(value).toLocaleString();
+  };
+
+  const formatCompactNumber = (value: number) =>
+    new Intl.NumberFormat("en-US", {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(Number(value || 0));
 
   useEffect(() => {
     if (
@@ -360,18 +507,141 @@ function TrafficPageContent() {
     }
   }, [selectedMedium, availableMediums]);
 
-  const topSourcesWithShare = topSources.map((platform) => ({
-    ...platform,
-    share: totalSessions > 0 ? (platform.sessions / totalSessions) * 100 : 0,
+  const topSourcesWithShare = topSources.map((source) => ({
+    ...source,
+    ...getTrafficMetricValues(source),
+    share: totalSessions > 0 ? (source.sessions / totalSessions) * 100 : 0,
   }));
 
   const normalizedDailyTrendData = dailyTrendData.map((item) => ({
     ...item,
-    engagementRate:
-      item.sessions > 0 ? (item.engagedSessions / item.sessions) * 100 : 0,
-    avgEngagementTime:
-      item.sessions > 0 ? item.userEngagementDuration / item.sessions : 0,
+    ...getTrafficMetricValues(item),
   }));
+
+  const normalizedLandingPageData = topLandingPages.map((item) => ({
+    ...item,
+    ...getTrafficMetricValues(item),
+  }));
+
+  const availableTrendMetrics = metricSettings.chart;
+
+  const toggleTrendMetric = (metric: TrafficMetricKey) => {
+    setChartSelectionMessage("");
+    setTrendMetrics((current) => {
+      if (current.includes(metric)) {
+        if (current.length === 1) {
+          setChartSelectionMessage("Keep at least one metric selected.");
+          return current;
+        }
+        return current.filter((item) => item !== metric);
+      }
+
+      if (current.length >= MAX_TREND_METRICS) {
+        setChartSelectionMessage("You can compare up to 3 metrics at a time.");
+        return current;
+      }
+
+      return [...current, metric];
+    });
+  };
+
+  const openMetricSettings = () => {
+    setDraftMetricSettings({
+      summary: [...metricSettings.summary],
+      chart: [...metricSettings.chart],
+      performanceTable: [...metricSettings.performanceTable],
+      topSources: [...metricSettings.topSources],
+      topLandingPages: [...metricSettings.topLandingPages],
+    });
+    setMetricSettingsMessage("");
+    setShowMetricSettingsModal(true);
+  };
+
+  const toggleDashboardMetric = (
+    section: TrafficMetricSection,
+    metric: TrafficMetricKey,
+  ) => {
+    setMetricSettingsMessage("");
+    setDraftMetricSettings((current) => {
+      const selectedMetrics = current[section];
+      return {
+        ...current,
+        [section]: selectedMetrics.includes(metric)
+          ? selectedMetrics.filter((item) => item !== metric)
+          : [...selectedMetrics, metric],
+      };
+    });
+  };
+
+  const setAllSectionMetrics = (
+    section: TrafficMetricSection,
+    metrics: TrafficMetricKey[],
+  ) => {
+    setDraftMetricSettings((current) => ({
+      ...current,
+      [section]: [...metrics],
+    }));
+    setMetricSettingsMessage("");
+  };
+
+  const resetDashboardMetricSettings = () => {
+    setDraftMetricSettings({
+      summary: [...DEFAULT_TRAFFIC_METRIC_SETTINGS.summary],
+      chart: [...DEFAULT_TRAFFIC_METRIC_SETTINGS.chart],
+      performanceTable: [
+        ...DEFAULT_TRAFFIC_METRIC_SETTINGS.performanceTable,
+      ],
+      topSources: [...DEFAULT_TRAFFIC_METRIC_SETTINGS.topSources],
+      topLandingPages: [
+        ...DEFAULT_TRAFFIC_METRIC_SETTINGS.topLandingPages,
+      ],
+    });
+    setMetricSettingsMessage("");
+  };
+
+  const saveDashboardMetricSettings = () => {
+    if (draftMetricSettings.chart.length === 0) {
+      setMetricSettingsMessage(
+        "Select at least one metric for the Traffic Trend chart.",
+      );
+      return;
+    }
+
+    setMetricSettings({
+      summary: [...draftMetricSettings.summary],
+      chart: [...draftMetricSettings.chart],
+      performanceTable: [...draftMetricSettings.performanceTable],
+      topSources: [...draftMetricSettings.topSources],
+      topLandingPages: [...draftMetricSettings.topLandingPages],
+    });
+    setShowMetricSettingsModal(false);
+    setMetricSettingsMessage("");
+  };
+
+  useEffect(() => {
+    setTrendMetrics((current) => {
+      const supported = current.filter((metric) =>
+        availableTrendMetrics.includes(metric),
+      );
+
+      return supported.length > 0
+        ? supported.slice(0, MAX_TREND_METRICS)
+        : availableTrendMetrics.length > 0
+          ? [availableTrendMetrics[0]]
+          : [];
+    });
+  }, [availableTrendMetrics]);
+
+  useEffect(() => {
+    if (!showMetricSettingsModal) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowMetricSettingsModal(false);
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [showMetricSettingsModal]);
 
   const toggleReportItem = (itemId: TrafficReportItemId) => {
     setSelectedReportItems((current) =>
@@ -391,7 +661,7 @@ function TrafficPageContent() {
       trafficType,
       source: selectedSource,
       medium: selectedMedium,
-      trendMetric,
+      trendMetric: trendMetrics[0] || "sessions",
       include: selectedReportItems.join(","),
     });
 
@@ -468,17 +738,31 @@ function TrafficPageContent() {
               <div className="grid w-full grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:flex sm:w-auto sm:flex-wrap">
                 <button
                   type="button"
+                  onClick={openMetricSettings}
+                  disabled={!clientId || loading}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50 sm:w-auto"
+                >
+                  <Settings2 className="h-3.5 w-3.5" />
+                  Customize Metrics
+                </button>
+                <button
+                  type="button"
                   onClick={() => setShowExportModal(true)}
                   disabled={!clientId || loading}
-                  className="w-full rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:opacity-50 sm:w-auto"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:opacity-50 sm:w-auto"
                 >
+                  <FileDown className="h-3.5 w-3.5" />
                   Export Report
                 </button>
                 <button
+                  type="button"
                   onClick={refreshAnalytics}
                   disabled={syncing || !clientId}
-                  className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto"
                 >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
+                  />
                   {syncing ? "Refreshing..." : "Refresh Data"}
                 </button>
               </div>
@@ -713,185 +997,273 @@ function TrafficPageContent() {
             </div>
           ) : (
             <div>
-              <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Sessions
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {totalSessions.toLocaleString()}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    From selected date range
-                  </p>
+              {metricSettings.summary.length > 0 && (
+                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  {metricSettings.summary.map((metric) => (
+                    <div
+                      key={metric}
+                      className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm"
+                    >
+                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                        {TRAFFIC_METRIC_LABELS[metric]}
+                      </p>
+                      <p className="text-2xl font-black text-[var(--text-main)]">
+                        {formatTrafficMetric(
+                          metric,
+                          summaryMetricValues[metric],
+                        )}
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        {TRAFFIC_METRIC_DESCRIPTIONS[metric]}
+                      </p>
+                    </div>
+                  ))}
                 </div>
-
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Users
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {totalUsers.toLocaleString()}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    From selected date range
-                  </p>
-                </div>
-
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Engaged Sessions
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {totalEngagedSessions.toLocaleString()}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    Sessions with meaningful engagement
-                  </p>
-                </div>
-
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Engagement Rate
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {overallEngagementRate.toFixed(1)}%
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    Engaged sessions as a share of sessions
-                  </p>
-                </div>
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Avg Engagement Time
-                  </p>
-
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {formatDuration(averageEngagementTimePerSession)}
-                  </p>
-
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    Average engagement time per session
-                  </p>
-                </div>
-
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                    Key Events
-                  </p>
-                  <p className="text-2xl font-black text-[var(--text-main)]">
-                    {totalKeyEvents.toLocaleString()}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    GA4 events marked as key events
-                  </p>
-                </div>
-              </div>
+              )}
 
               <div className="mb-6 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
-                <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+                    <h3 className="text-sm font-black text-[var(--text-main)]">
                       Traffic Trend
                     </h3>
-
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Daily {trendMetricLabel} over the selected period
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      Compare daily acquisition metrics over the selected period
                     </p>
                   </div>
 
-                  <select
-                    value={trendMetric}
-                    onChange={(e) =>
-                      setTrendMetric(
-                        e.target.value as
-                          | "sessions"
-                          | "users"
-                          | "keyEvents"
-                          | "engagedSessions"
-                          | "engagementRate"
-                          | "avgEngagementTime",
-                      )
-                    }
-                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto"
+                  <div
+                    className="inline-flex w-fit rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] p-1"
+                    role="group"
+                    aria-label="Traffic trend view"
                   >
-                    <option value="sessions">Sessions</option>
-                    <option value="users">Users</option>
-                    <option value="keyEvents">Key Events</option>
-                    <option value="engagedSessions">Engaged Sessions</option>
-                    <option value="engagementRate">Engagement Rate</option>
-                    <option value="avgEngagementTime">
-                      Avg Engagement Time
-                    </option>
-                  </select>
+                    {(["chart", "table"] as TrafficViewMode[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setViewMode(mode)}
+                        aria-pressed={viewMode === mode}
+                        className={`min-w-16 rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${
+                          viewMode === mode
+                            ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm"
+                            : "text-[var(--text-muted)]"
+                        }`}
+                      >
+                        {mode}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {normalizedDailyTrendData.length > 0 ? (
-                  <div className="overflow-x-auto overscroll-x-contain pb-2">
-                    <div className="h-[260px] min-w-[600px] sm:min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={normalizedDailyTrendData}>
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="#f0f0f0"
-                          />
-                          <XAxis
-                            dataKey="date"
-                            tick={{ fontSize: 10 }}
-                            tickFormatter={formatChartDate}
-                          />
-                          <YAxis tick={{ fontSize: 10 }} width={42} />
-                          <Tooltip
-                            labelFormatter={(label) =>
-                              formatDisplayDate(String(label))
-                            }
-                            formatter={(value) => {
-                              const numericValue = Number(value || 0);
-
-                              if (trendMetric === "engagementRate") {
-                                return [
-                                  `${numericValue.toFixed(1)}%`,
-                                  "Engagement Rate",
-                                ];
-                              }
-
-                              if (trendMetric === "avgEngagementTime") {
-                                return [
-                                  formatDuration(numericValue),
-                                  "Avg Engagement Time",
-                                ];
-                              }
-
-                              const labels = {
-                                sessions: "Sessions",
-                                users: "Users",
-                                keyEvents: "Key Events",
-                                engagedSessions: "Engaged Sessions",
-                              };
-
-                              return [
-                                numericValue.toLocaleString(),
-                                labels[trendMetric as keyof typeof labels],
-                              ];
-                            }}
-                          />
-                          <Line
-                            type="linear"
-                            dataKey={trendMetric}
-                            stroke="var(--primary)"
-                            strokeWidth={2.5}
-                            dot={false}
-                            activeDot={{ r: 4 }}
-                          />
-                        </LineChart>
-                      </ResponsiveContainer>
+                {viewMode === "chart" ? (
+                  <>
+                    <div className="mb-2 flex flex-wrap gap-2">
+                      {availableTrendMetrics.map((metric) => {
+                        const selected = trendMetrics.includes(metric);
+                        return (
+                          <button
+                            key={metric}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => toggleTrendMetric(metric)}
+                            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                              selected
+                                ? "border-transparent bg-[var(--text-main)] text-[var(--card-bg)]"
+                                : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                            }`}
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{
+                                backgroundColor: TRAFFIC_CHART_COLORS[metric],
+                              }}
+                            />
+                            {TRAFFIC_METRIC_LABELS[metric]}
+                          </button>
+                        );
+                      })}
                     </div>
-                  </div>
+                    <div className="mb-4 flex min-h-5 flex-wrap items-center justify-between gap-2">
+                      <p className="text-[10px] text-[var(--text-muted)]">
+                        Select up to 3 metrics to compare.
+                      </p>
+                      {chartSelectionMessage && (
+                        <p
+                          role="status"
+                          className="text-[10px] font-semibold text-amber-600"
+                        >
+                          {chartSelectionMessage}
+                        </p>
+                      )}
+                    </div>
+
+                    {normalizedDailyTrendData.length > 0 ? (
+                      <div className="overflow-x-auto overscroll-x-contain pb-2">
+                        <div className="h-80 min-w-[640px] sm:min-w-0">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <LineChart
+                              data={normalizedDailyTrendData}
+                              margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                            >
+                              <CartesianGrid
+                                strokeDasharray="3 3"
+                                stroke="var(--border-soft)"
+                              />
+                              <XAxis
+                                dataKey="date"
+                                tickFormatter={formatChartDate}
+                                tick={{
+                                  fontSize: 10,
+                                  fill: "var(--text-muted)",
+                                }}
+                                axisLine={false}
+                                tickLine={false}
+                              />
+                              <YAxis
+                                yAxisId="count"
+                                orientation="left"
+                                hide={
+                                  !trendMetrics.some((metric) =>
+                                    COUNT_TRAFFIC_METRICS.includes(metric),
+                                  )
+                                }
+                                tickFormatter={(value: number) =>
+                                  formatCompactNumber(value)
+                                }
+                                tick={{
+                                  fontSize: 10,
+                                  fill: "var(--text-muted)",
+                                }}
+                                axisLine={false}
+                                tickLine={false}
+                                width={52}
+                              />
+                              <YAxis
+                                yAxisId="rateTime"
+                                orientation="right"
+                                hide={
+                                  !trendMetrics.some(
+                                    (metric) =>
+                                      !COUNT_TRAFFIC_METRICS.includes(metric),
+                                  )
+                                }
+                                tickFormatter={(value: number) =>
+                                  formatCompactNumber(value)
+                                }
+                                tick={{
+                                  fontSize: 10,
+                                  fill: "var(--text-muted)",
+                                }}
+                                axisLine={false}
+                                tickLine={false}
+                                width={52}
+                              />
+                              <Tooltip
+                                labelFormatter={(label) =>
+                                  formatDisplayDate(String(label))
+                                }
+                                formatter={(value, name) => {
+                                  const metric = name as TrafficMetricKey;
+                                  return [
+                                    formatTrafficMetric(
+                                      metric,
+                                      Number(value || 0),
+                                    ),
+                                    TRAFFIC_METRIC_LABELS[metric] || name,
+                                  ];
+                                }}
+                                contentStyle={{
+                                  borderRadius: "8px",
+                                  borderColor: "var(--border-soft)",
+                                  fontSize: "12px",
+                                }}
+                              />
+                              {trendMetrics.map((metric) => (
+                                <Line
+                                  key={metric}
+                                  type="monotone"
+                                  dataKey={metric}
+                                  yAxisId={
+                                    COUNT_TRAFFIC_METRICS.includes(metric)
+                                      ? "count"
+                                      : "rateTime"
+                                  }
+                                  stroke={TRAFFIC_CHART_COLORS[metric]}
+                                  strokeWidth={3}
+                                  dot={false}
+                                  activeDot={{ r: 5 }}
+                                />
+                              ))}
+                            </LineChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex h-48 items-center justify-center rounded-lg bg-[var(--app-bg)]">
+                        <p className="text-xs text-[var(--text-muted)]">
+                          No traffic data for this date range
+                        </p>
+                      </div>
+                    )}
+                  </>
                 ) : (
-                  <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                    <p className="text-xs text-[var(--text-muted)]">
-                      No traffic data for this date range
-                    </p>
+                  <div className="max-w-full overflow-x-auto overscroll-x-contain">
+                    <table
+                      className="w-full text-sm"
+                      style={{
+                        minWidth: `${Math.max(
+                          640,
+                          150 + metricSettings.performanceTable.length * 140,
+                        )}px`,
+                      }}
+                    >
+                      <thead>
+                        <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+                          <th className="py-2 text-left font-semibold">Date</th>
+                          {metricSettings.performanceTable.map((metric) => (
+                            <th
+                              key={metric}
+                              className="whitespace-nowrap px-3 py-2 text-right font-semibold"
+                            >
+                              {TRAFFIC_METRIC_LABELS[metric]}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {normalizedDailyTrendData.length > 0 ? (
+                          normalizedDailyTrendData.map((item) => (
+                            <tr
+                              key={item.date}
+                              className="border-b border-[var(--border-soft)] last:border-0"
+                            >
+                              <td className="whitespace-nowrap py-2 font-medium text-[var(--text-main)]">
+                                {formatDisplayDate(item.date)}
+                              </td>
+                              {metricSettings.performanceTable.map((metric) => (
+                                <td
+                                  key={metric}
+                                  className="whitespace-nowrap px-3 py-2 text-right text-[var(--text-main)]"
+                                >
+                                  {formatTrafficMetric(metric, item[metric])}
+                                </td>
+                              ))}
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td
+                              colSpan={
+                                metricSettings.performanceTable.length + 1
+                              }
+                              className="py-10 text-center text-xs text-[var(--text-muted)]"
+                            >
+                              No traffic data for this date range
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
@@ -907,31 +1279,28 @@ function TrafficPageContent() {
                   </p>
 
                   <div className="overflow-x-auto overscroll-x-contain">
-                    <table className="w-full min-w-[940px] whitespace-nowrap text-sm">
-                      {" "}
+                    <table
+                      className="w-full whitespace-nowrap text-sm"
+                      style={{
+                        minWidth: `${Math.max(
+                          640,
+                          220 + metricSettings.topSources.length * 140,
+                        )}px`,
+                      }}
+                    >
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
                           <th className="text-left py-2 font-semibold">
                             Source
                           </th>
-                          <th className="text-right py-2 px-3 font-semibold">
-                            Sessions
-                          </th>
-                          <th className="text-right py-2 px-3 font-semibold">
-                            Users
-                          </th>
-
-                          <th className="text-right py-2 font-semibold">
-                            Engaged Sessions
-                          </th>
-
-                          <th className="text-right py-2 font-semibold">
-                            Engagement Rate
-                          </th>
-
-                          <th className="text-right py-2 font-semibold">
-                            Avg Engagement Time
-                          </th>
+                          {metricSettings.topSources.map((metric) => (
+                            <th
+                              key={metric}
+                              className="px-3 py-2 text-right font-semibold"
+                            >
+                              {TRAFFIC_METRIC_LABELS[metric]}
+                            </th>
+                          ))}
 
                           <th className="text-right py-2 font-semibold">
                             Traffic Share
@@ -949,36 +1318,14 @@ function TrafficPageContent() {
                                 {item.source}
                               </td>
 
-                              <td className="py-2 px-3 text-right text-[var(--text-main)]">
-                                {item.sessions.toLocaleString()}
-                              </td>
-
-                              <td className="py-2 px-3 text-right text-[var(--text-main)]">
-                                {item.users.toLocaleString()}
-                              </td>
-
-                              <td className="py-2 text-right text-[var(--text-main)]">
-                                {item.engagedSessions.toLocaleString()}
-                              </td>
-
-                              <td className="py-2 text-right text-[var(--text-main)]">
-                                {item.sessions > 0
-                                  ? (
-                                      (item.engagedSessions / item.sessions) *
-                                      100
-                                    ).toFixed(1)
-                                  : "0.0"}
-                                %
-                              </td>
-
-                              <td className="py-2 text-right text-[var(--text-main)]">
-                                {formatDuration(
-                                  item.sessions > 0
-                                    ? item.userEngagementDuration /
-                                        item.sessions
-                                    : 0,
-                                )}
-                              </td>
+                              {metricSettings.topSources.map((metric) => (
+                                <td
+                                  key={metric}
+                                  className="px-3 py-2 text-right text-[var(--text-main)]"
+                                >
+                                  {formatTrafficMetric(metric, item[metric])}
+                                </td>
+                              ))}
 
                               <td className="py-2 text-right text-[var(--text-main)]">
                                 {item.share.toFixed(1)}%
@@ -988,7 +1335,7 @@ function TrafficPageContent() {
                         ) : (
                           <tr>
                             <td
-                              colSpan={7}
+                              colSpan={metricSettings.topSources.length + 2}
                               className="py-10 text-center text-xs text-[var(--text-muted)]"
                             >
                               No source data for the selected filters
@@ -1010,32 +1357,33 @@ function TrafficPageContent() {
                   </p>
 
                   <div className="overflow-x-auto overscroll-x-contain">
-                    <table className="w-full min-w-[820px] whitespace-nowrap text-sm">
+                    <table
+                      className="w-full whitespace-nowrap text-sm"
+                      style={{
+                        minWidth: `${Math.max(
+                          640,
+                          240 + metricSettings.topLandingPages.length * 140,
+                        )}px`,
+                      }}
+                    >
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
                           <th className="text-left py-2 font-semibold">
                             Landing Page
                           </th>
-                          <th className="text-right py-2 font-semibold">
-                            Sessions
-                          </th>
-                          <th className="text-right py-2 font-semibold">
-                            Users
-                          </th>
-                          <th className="text-right py-2 font-semibold">
-                            Engaged Sessions
-                          </th>
-                          <th className="text-right py-2 font-semibold">
-                            Engagement Rate
-                          </th>
-                          <th className="text-right py-2 font-semibold">
-                            Avg Engagement Time
-                          </th>
+                          {metricSettings.topLandingPages.map((metric) => (
+                            <th
+                              key={metric}
+                              className="px-3 py-2 text-right font-semibold"
+                            >
+                              {TRAFFIC_METRIC_LABELS[metric]}
+                            </th>
+                          ))}
                         </tr>
                       </thead>
                       <tbody>
-                        {topLandingPages.length > 0 ? (
-                          topLandingPages.slice(0, 8).map((item) => (
+                        {normalizedLandingPageData.length > 0 ? (
+                          normalizedLandingPageData.slice(0, 8).map((item) => (
                             <tr
                               key={item.landingPage}
                               className="border-b border-[var(--border-soft)] last:border-0"
@@ -1044,42 +1392,22 @@ function TrafficPageContent() {
                                 {item.landingPage}
                               </td>
 
-                              <td className="py-2 text-right text-[var(--text-main)]">
-                                {item.sessions.toLocaleString()}
-                              </td>
-
-                              <td className="py-2 text-right text-[var(--text-main)]">
-                                {item.users.toLocaleString()}
-                              </td>
-
-                              <td className="py-2 text-right text-[var(--text-main)]">
-                                {item.engagedSessions.toLocaleString()}
-                              </td>
-
-                              <td className="py-2 text-right text-[var(--text-main)]">
-                                {item.sessions > 0
-                                  ? (
-                                      (item.engagedSessions / item.sessions) *
-                                      100
-                                    ).toFixed(1)
-                                  : "0.0"}
-                                %
-                              </td>
-
-                              <td className="py-2 text-right text-[var(--text-main)]">
-                                {formatDuration(
-                                  item.sessions > 0
-                                    ? item.userEngagementDuration /
-                                        item.sessions
-                                    : 0,
-                                )}
-                              </td>
+                              {metricSettings.topLandingPages.map((metric) => (
+                                <td
+                                  key={metric}
+                                  className="px-3 py-2 text-right text-[var(--text-main)]"
+                                >
+                                  {formatTrafficMetric(metric, item[metric])}
+                                </td>
+                              ))}
                             </tr>
                           ))
                         ) : (
                           <tr>
                             <td
-                              colSpan={6}
+                              colSpan={
+                                metricSettings.topLandingPages.length + 1
+                              }
                               className="py-10 text-center text-xs text-[var(--text-muted)]"
                             >
                               No landing page data for the selected filters
@@ -1095,6 +1423,155 @@ function TrafficPageContent() {
           )}
         </div>
       </main>
+
+      {showMetricSettingsModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.currentTarget === event.target) {
+              setShowMetricSettingsModal(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="traffic-metric-settings-title"
+            className="max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-t-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-xl sm:max-h-[90vh] sm:rounded-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-soft)] px-4 py-4 sm:px-6 sm:py-5">
+              <div className="min-w-0">
+                <h2
+                  id="traffic-metric-settings-title"
+                  className="text-lg font-black text-[var(--text-main)]"
+                >
+                  Customize Metrics
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  Choose which metrics appear in each Traffic Acquisition
+                  section.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMetricSettingsModal(false)}
+                aria-label="Close metric settings"
+                title="Close"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[calc(92dvh-154px)] overflow-y-auto px-4 py-5 sm:max-h-[calc(90vh-154px)] sm:px-6">
+              {TRAFFIC_METRIC_SECTIONS.map((section, index) => (
+                <section
+                  key={section.key}
+                  className={
+                    index === 0
+                      ? "pb-5"
+                      : "border-t border-[var(--border-soft)] py-5"
+                  }
+                >
+                  <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <h3 className="text-sm font-black text-[var(--text-main)]">
+                        {section.title}
+                      </h3>
+                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                        {section.description}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAllSectionMetrics(section.key, ALL_TRAFFIC_METRICS)
+                        }
+                        className="text-[11px] font-semibold text-[var(--primary)]"
+                      >
+                        Select All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllSectionMetrics(section.key, [])}
+                        className="text-[11px] font-semibold text-[var(--text-muted)]"
+                      >
+                        Clear All
+                      </button>
+                      <span className="rounded-full bg-[var(--app-bg)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                        {draftMetricSettings[section.key].length} selected
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {ALL_TRAFFIC_METRICS.map((metric) => {
+                      const selected =
+                        draftMetricSettings[section.key].includes(metric);
+                      return (
+                        <label
+                          key={metric}
+                          className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${
+                            selected
+                              ? "border-[var(--primary)] bg-[var(--app-bg)] text-[var(--text-main)]"
+                              : "border-[var(--border-soft)] text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() =>
+                              toggleDashboardMetric(section.key, metric)
+                            }
+                            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+                          />
+                          <span>{TRAFFIC_METRIC_LABELS[metric]}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+
+              <div className="min-h-5" aria-live="polite">
+                {metricSettingsMessage && (
+                  <p className="text-xs font-semibold text-amber-600">
+                    {metricSettingsMessage}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-soft)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <button
+                type="button"
+                onClick={resetDashboardMetricSettings}
+                className="rounded-full px-4 py-2 text-xs font-semibold text-[var(--text-muted)] transition hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+              >
+                Reset to Default
+              </button>
+              <div className="grid grid-cols-2 gap-2 sm:flex">
+                <button
+                  type="button"
+                  onClick={() => setShowMetricSettingsModal(false)}
+                  className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={saveDashboardMetricSettings}
+                  className="rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showExportModal && (
         <div
@@ -1126,9 +1603,10 @@ function TrafficPageContent() {
                 type="button"
                 onClick={() => setShowExportModal(false)}
                 aria-label="Close export options"
-                className="shrink-0 rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                title="Close"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
               >
-                ×
+                <X className="h-4 w-4" />
               </button>
             </div>
 
