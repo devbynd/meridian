@@ -380,42 +380,45 @@ function PerformancePageContent() {
       ? instagramDailyMetrics
       : chartData;
 
- const totalEngagements = effectiveChartData.reduce(
-  (sum: number, d: Record<string, unknown>) =>
-    sum + Number(d[metricConfig.engagementKey] || 0),
-  0,
-);
+  const totalEngagements = effectiveChartData.reduce(
+    (sum: number, d: Record<string, unknown>) =>
+      sum + Number(d[metricConfig.engagementKey] || 0),
+    0,
+  );
 
   const totalViews = effectiveChartData.reduce(
-  (sum: number, d: Record<string, unknown>) =>
-    sum + Number(d[metricConfig.viewsKey] || 0),
-  0,
-);
+    (sum: number, d: Record<string, unknown>) =>
+      sum + Number(d[metricConfig.viewsKey] || 0),
+    0,
+  );
 
   const hasReachData = effectiveChartData.some(
-  (d: Record<string, unknown>) =>
-    metricConfig.reachKeys.some(
-      (key) => d[key] !== undefined && d[key] !== null,
-    ),
-);
-const totalReach = effectiveChartData.reduce(
-  (sum: number, d: Record<string, unknown>) => {    const value = metricConfig.reachKeys
-      .map((key) => d[key])
-      .find((item) => item !== undefined && item !== null);
-    return sum + Number(value || 0);
-  }, 0);
+    (d: Record<string, unknown>) =>
+      metricConfig.reachKeys.some(
+        (key) => d[key] !== undefined && d[key] !== null,
+      ),
+  );
+  const totalReach = effectiveChartData.reduce(
+    (sum: number, d: Record<string, unknown>) => {
+      const value = metricConfig.reachKeys
+        .map((key) => d[key])
+        .find((item) => item !== undefined && item !== null);
+      return sum + Number(value || 0);
+    },
+    0,
+  );
 
   const followRows = effectiveChartData.filter(
-  (d: Record<string, unknown>) =>
-    d[metricConfig.followsKey] !== undefined &&
-    d[metricConfig.followsKey] !== null,
-);
+    (d: Record<string, unknown>) =>
+      d[metricConfig.followsKey] !== undefined &&
+      d[metricConfig.followsKey] !== null,
+  );
 
   const totalFollowsFromChart = followRows.reduce(
-  (sum: number, row: Record<string, unknown>) =>
-    sum + Math.max(0, Number(row[metricConfig.followsKey] || 0)),
-  0,
-);
+    (sum: number, row: Record<string, unknown>) =>
+      sum + Math.max(0, Number(row[metricConfig.followsKey] || 0)),
+    0,
+  );
   const totalFollows = totalFollowsFromChart;
 
   const periodEngagements =
@@ -438,10 +441,16 @@ const totalReach = effectiveChartData.reduce(
       : hasReachData
         ? totalReach
         : null;
+  const engagementRateDenominator =
+    platform === "instagram" ? periodReach : periodViews;
+  const engagementRateDenominatorLabel =
+    platform === "instagram" ? metricConfig.reachLabel : metricConfig.viewsLabel;
   const engagementRate =
-    periodReach !== null && periodEngagements !== null && periodReach > 0
-      ? ((periodEngagements / periodReach) * 100).toFixed(2)
-      : periodReach === 0
+    engagementRateDenominator !== null &&
+    periodEngagements !== null &&
+    engagementRateDenominator > 0
+      ? ((periodEngagements / engagementRateDenominator) * 100).toFixed(2)
+      : engagementRateDenominator === 0
         ? "0.00"
         : null;
 
@@ -796,7 +805,7 @@ const totalReach = effectiveChartData.reduce(
               </p>
               <p className="text-xs text-[var(--text-muted)] mt-1">
                 {metricConfig.engagementLabel} divided by{" "}
-                {metricConfig.reachLabel.toLowerCase()}
+                {engagementRateDenominatorLabel.toLowerCase()}
               </p>
             </div>
           </div>
@@ -826,8 +835,8 @@ const totalReach = effectiveChartData.reduce(
                   <YAxis tick={{ fontSize: 10 }} />
                   <Tooltip
                     labelFormatter={(label) =>
-  formatDisplayDate(String(label))
-}
+                      formatDisplayDate(String(label))
+                    }
                   />
                   <Legend />
                   <Bar
@@ -868,9 +877,9 @@ const totalReach = effectiveChartData.reduce(
                   />
                   <YAxis tick={{ fontSize: 10 }} />
                   <Tooltip
-                   labelFormatter={(label) =>
-  formatDisplayDate(String(label))
-}
+                    labelFormatter={(label) =>
+                      formatDisplayDate(String(label))
+                    }
                   />
                   <Legend />
                   <Line
