@@ -117,6 +117,28 @@ function PerformancePageContent() {
     });
   };
 
+  const updatePerformanceUrl = ({
+    nextPlatform = platform,
+    nextStart = appliedStartDate,
+    nextEnd = appliedEndDate,
+  }: {
+    nextPlatform?: Platform;
+    nextStart?: string;
+    nextEnd?: string;
+  }) => {
+    if (!clientId) return;
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("clientId", clientId);
+    params.set("platform", nextPlatform);
+    params.set("start", nextStart);
+    params.set("end", nextEnd);
+
+    router.replace(`/dashboard/performance?${params.toString()}`, {
+      scroll: false,
+    });
+  };
+
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
@@ -231,7 +253,10 @@ function PerformancePageContent() {
         (value): value is Platform =>
           value === "facebook" || value === "instagram",
       );
-      if (nextPlatform) setPlatform(nextPlatform);
+      if (nextPlatform) {
+        setPlatform(nextPlatform);
+        updatePerformanceUrl({ nextPlatform });
+      }
     }
   }, [availablePlatforms, platform]);
 
@@ -268,16 +293,33 @@ function PerformancePageContent() {
     setDateError("");
 
     if (platform === "instagram") {
-      if (!earliestAvailableDate) return;
-      const endValue = formatDateLocal(new Date());
-      setStartDate(earliestAvailableDate);
+      if (!earliestAvailableDate || !latestAvailableDate) return;
+      const startValue = earliestAvailableDate;
+      const endValue = latestAvailableDate;
+      setStartDate(startValue);
       setEndDate(endValue);
-      setAppliedStartDate(earliestAvailableDate);
+      setAppliedStartDate(startValue);
       setAppliedEndDate(endValue);
+      updatePerformanceUrl({
+        nextStart: startValue,
+        nextEnd: endValue,
+      });
       return;
     }
 
     if (syncing) return;
+
+    if (earliestAvailableDate && latestAvailableDate) {
+      const startValue = earliestAvailableDate;
+      const endValue = latestAvailableDate;
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
+      updatePerformanceUrl({ nextStart: startValue, nextEnd: endValue });
+      return;
+    }
 
     const completedEnd = new Date();
     completedEnd.setDate(completedEnd.getDate() - 1);
@@ -289,6 +331,7 @@ function PerformancePageContent() {
     setEndDate(endValue);
     setAppliedStartDate(startValue);
     setAppliedEndDate(endValue);
+    updatePerformanceUrl({ nextStart: startValue, nextEnd: endValue });
 
     const fullHistoryIsStored = Boolean(
       earliestAvailableDate &&
@@ -407,6 +450,13 @@ const totalReach = effectiveChartData.reduce(
     coverageByMetric[metricConfig.viewsKey] ||
     metricConfig.reachKeys.map((key) => coverageByMetric[key]).find(Boolean) ||
     null;
+  const platformLabel = platform === "instagram" ? "Instagram" : "Facebook";
+  const allTimeAvailableStart =
+    datePreset === "allTime" ? earliestAvailableDate : null;
+  const allTimeAvailableEnd =
+    datePreset === "allTime" ? latestAvailableDate : null;
+  const displayedStartDate = allTimeAvailableStart || appliedStartDate;
+  const displayedEndDate = allTimeAvailableEnd || appliedEndDate;
 
   if (status === "loading" || loading) {
     return <PerformanceSkeleton />;
@@ -470,7 +520,10 @@ const totalReach = effectiveChartData.reduce(
               {(availablePlatforms.length === 0 ||
                 availablePlatforms.includes("facebook")) && (
                 <button
-                  onClick={() => setPlatform("facebook")}
+                  onClick={() => {
+                    setPlatform("facebook");
+                    updatePerformanceUrl({ nextPlatform: "facebook" });
+                  }}
                   className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
                     platform === "facebook"
                       ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
@@ -484,7 +537,10 @@ const totalReach = effectiveChartData.reduce(
               {(availablePlatforms.length === 0 ||
                 availablePlatforms.includes("instagram")) && (
                 <button
-                  onClick={() => setPlatform("instagram")}
+                  onClick={() => {
+                    setPlatform("instagram");
+                    updatePerformanceUrl({ nextPlatform: "instagram" });
+                  }}
                   className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
                     platform === "instagram"
                       ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
@@ -499,25 +555,49 @@ const totalReach = effectiveChartData.reduce(
           <AnalyticsViewTabs
             active="performance"
             platform={platform}
-            start={appliedStartDate}
-            end={appliedEndDate}
+            start={displayedStartDate}
+            end={displayedEndDate}
           />
           <p className="text-sm text-[var(--text-muted)] mb-4">
-            Showing performance from{" "}
-            <span className="font-semibold text-[var(--text-main)]">
-              {formatDisplayDate(appliedStartDate)}{" "}
-            </span>{" "}
-            to{" "}
-            <span className="font-semibold text-[var(--text-main)]">
-              {formatDisplayDate(appliedEndDate)}
-            </span>
+            {allTimeAvailableStart && allTimeAvailableEnd ? (
+              <>
+                Showing all available {platformLabel} performance from{" "}
+                <span className="font-semibold text-[var(--text-main)]">
+                  {formatDisplayDate(allTimeAvailableStart)}
+                </span>{" "}
+                to{" "}
+                <span className="font-semibold text-[var(--text-main)]">
+                  {formatDisplayDate(allTimeAvailableEnd)}
+                </span>
+              </>
+            ) : (
+              <>
+                Showing performance from{" "}
+                <span className="font-semibold text-[var(--text-main)]">
+                  {formatDisplayDate(appliedStartDate)}
+                </span>{" "}
+                to{" "}
+                <span className="font-semibold text-[var(--text-main)]">
+                  {formatDisplayDate(appliedEndDate)}
+                </span>
+              </>
+            )}
           </p>
           {loadError && (
             <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-2.5">
               <p className="text-xs text-red-700">{loadError}</p>
             </div>
           )}
-          {platform === "facebook" &&
+          {allTimeAvailableStart && allTimeAvailableEnd ? (
+            <div className="mb-4 rounded-lg border border-amber-100 bg-amber-50 px-4 py-2.5">
+              <p className="text-xs text-amber-800">
+                Oldest available {platformLabel} data starts on{" "}
+                {formatDisplayDate(allTimeAvailableStart)}. All time uses stored
+                data through {formatDisplayDate(allTimeAvailableEnd)}.
+              </p>
+            </div>
+          ) : (
+            platform === "facebook" &&
             primaryCoverage &&
             (primaryCoverage.availableFrom > appliedStartDate ||
               primaryCoverage.availableTo < appliedEndDate) && (
@@ -529,7 +609,8 @@ const totalReach = effectiveChartData.reduce(
                   remain blank rather than being counted as zero.
                 </p>
               </div>
-            )}
+            )
+          )}
           <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
             <p className="text-xs font-semibold text-[var(--text-main)]">
               Date Range:
@@ -568,6 +649,10 @@ const totalReach = effectiveChartData.reduce(
                   setAppliedEndDate(endValue);
                   setDatePreset("last7");
                   setDateError("");
+                  updatePerformanceUrl({
+                    nextStart: startValue,
+                    nextEnd: endValue,
+                  });
                 }}
                 className={presetButtonClass("last7")}
               >
@@ -585,6 +670,10 @@ const totalReach = effectiveChartData.reduce(
                   setAppliedEndDate(endValue);
                   setDatePreset("last30");
                   setDateError("");
+                  updatePerformanceUrl({
+                    nextStart: startValue,
+                    nextEnd: endValue,
+                  });
                 }}
                 className={presetButtonClass("last30")}
               >
@@ -605,6 +694,10 @@ const totalReach = effectiveChartData.reduce(
                   setAppliedEndDate(endValue);
                   setDatePreset("thisMonth");
                   setDateError("");
+                  updatePerformanceUrl({
+                    nextStart: startValue,
+                    nextEnd: endValue,
+                  });
                 }}
                 className={presetButtonClass("thisMonth")}
               >
@@ -614,7 +707,8 @@ const totalReach = effectiveChartData.reduce(
               <button
                 disabled={
                   syncing ||
-                  (platform === "instagram" && !earliestAvailableDate)
+                  (platform === "instagram" &&
+                    (!earliestAvailableDate || !latestAvailableDate))
                 }
                 onClick={handleAllTime}
                 className={`${presetButtonClass("allTime")} disabled:cursor-not-allowed disabled:opacity-50`}
@@ -636,6 +730,10 @@ const totalReach = effectiveChartData.reduce(
                   setAppliedStartDate(startDate);
                   setAppliedEndDate(endDate);
                   setDatePreset("custom");
+                  updatePerformanceUrl({
+                    nextStart: startDate,
+                    nextEnd: endDate,
+                  });
                 }}
                 className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
               >

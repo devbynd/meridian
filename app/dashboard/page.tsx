@@ -488,6 +488,13 @@ function DashboardPageContent() {
   const followerCoverage = coverageByMetric[followersKey] || null;
   const viewsAvailability = availabilityByMetric[viewsKey] || null;
   const followerAvailability = availabilityByMetric[followersKey] || null;
+  const platformLabel = isInstagram ? "Instagram" : "Facebook";
+  const allTimeAvailableStart =
+    datePreset === "allTime" ? earliestAvailableDate : null;
+  const allTimeAvailableEnd =
+    datePreset === "allTime" ? latestAvailableDate : null;
+  const displayedStartDate = allTimeAvailableStart || appliedStartDate;
+  const displayedEndDate = allTimeAvailableEnd || appliedEndDate;
 
   const selectedRangeDays =
     Math.floor(
@@ -751,6 +758,17 @@ function DashboardPageContent() {
     setDatePreset("allTime");
 
     if (platform === "facebook") {
+      if (earliestAvailableDate && latestAvailableDate) {
+        const startValue = earliestAvailableDate;
+        const endValue = latestAvailableDate;
+
+        setStartDate(startValue);
+        setEndDate(endValue);
+        setAppliedStartDate(startValue);
+        setAppliedEndDate(endValue);
+        return;
+      }
+
       const completedEnd = new Date();
       completedEnd.setDate(completedEnd.getDate() - 1);
 
@@ -798,6 +816,17 @@ function DashboardPageContent() {
     }
 
     const completedEnd = new Date();
+    if (earliestAvailableDate && latestAvailableDate) {
+      const startValue = earliestAvailableDate;
+      const endValue = latestAvailableDate;
+
+      setStartDate(startValue);
+      setEndDate(endValue);
+      setAppliedStartDate(startValue);
+      setAppliedEndDate(endValue);
+      return;
+    }
+
     completedEnd.setDate(completedEnd.getDate() - 1);
     const maximumStart = new Date(completedEnd);
     maximumStart.setDate(maximumStart.getDate() - 89);
@@ -1083,22 +1112,37 @@ function DashboardPageContent() {
               <AnalyticsViewTabs
                 active="overview"
                 platform={platform}
-                start={appliedStartDate}
-                end={appliedEndDate}
+                start={displayedStartDate}
+                end={displayedEndDate}
               />
             </div>
           </div>
 
           <div className="mb-6">
             <p className="text-sm text-[var(--text-muted)] mb-4">
-              Showing performance from{" "}
-              <span className="font-semibold text-[var(--text-main)]">
-                {formatDisplayDate(appliedStartDate)}
-              </span>{" "}
-              to{" "}
-              <span className="font-semibold text-[var(--text-main)]">
-                {formatDisplayDate(appliedEndDate)}
-              </span>
+              {allTimeAvailableStart && allTimeAvailableEnd ? (
+                <>
+                  Showing all available {platformLabel} performance from{" "}
+                  <span className="font-semibold text-[var(--text-main)]">
+                    {formatDisplayDate(allTimeAvailableStart)}
+                  </span>{" "}
+                  to{" "}
+                  <span className="font-semibold text-[var(--text-main)]">
+                    {formatDisplayDate(allTimeAvailableEnd)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  Showing performance from{" "}
+                  <span className="font-semibold text-[var(--text-main)]">
+                    {formatDisplayDate(appliedStartDate)}
+                  </span>{" "}
+                  to{" "}
+                  <span className="font-semibold text-[var(--text-main)]">
+                    {formatDisplayDate(appliedEndDate)}
+                  </span>
+                </>
+              )}
             </p>
           </div>
 
@@ -1235,27 +1279,13 @@ function DashboardPageContent() {
             <p className="-mt-4 mb-6 text-xs text-red-600">{dateError}</p>
           )}
 
-          {datePreset === "allTime" &&
-            earliestAvailableDate &&
-            latestAvailableDate && (
-              <p className="-mt-4 mb-6 text-xs text-[var(--text-muted)]">
-                {platform === "instagram" ? (
-                  <>
-                    Instagram All time is limited to stored data available from{" "}
-                    {formatDisplayDate(earliestAvailableDate)} to{" "}
-                    {formatDisplayDate(latestAvailableDate)}. It does not
-                    represent the account&apos;s lifetime history.
-                  </>
-                ) : (
-                  <>
-                    All time shows stored Facebook data from{" "}
-                    {formatDisplayDate(earliestAvailableDate)} to{" "}
-                    {formatDisplayDate(latestAvailableDate)}. Individual metrics
-                    may have shorter coverage.
-                  </>
-                )}
-              </p>
-            )}
+          {allTimeAvailableStart && allTimeAvailableEnd && (
+            <p className="-mt-4 mb-6 text-xs text-[var(--text-muted)]">
+              Oldest available {platformLabel} data starts on{" "}
+              {formatDisplayDate(allTimeAvailableStart)}. All time uses stored
+              data through {formatDisplayDate(allTimeAvailableEnd)}.
+            </p>
+          )}
 
           <div ref={reportRef}>
             {pageData && (
