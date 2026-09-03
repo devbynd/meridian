@@ -33,7 +33,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const [metaLogs, googleLogs, tiktokLogs] = await Promise.all([
+    const [metaLogs, ga4Logs, googleLogs, tiktokLogs] = await Promise.all([
       prisma.syncLog.findMany({
         where: {
           asset: {
@@ -46,6 +46,24 @@ export async function GET(request: Request) {
         take: 50,
         include: {
           asset: {
+            include: {
+              client: true,
+            },
+          },
+        },
+      }),
+      prisma.gaSyncLog.findMany({
+        where: {
+          gaProperty: {
+            clientId,
+          },
+        },
+        orderBy: {
+          startedAt: "desc",
+        },
+        take: 50,
+        include: {
+          gaProperty: {
             include: {
               client: true,
             },
@@ -101,6 +119,18 @@ export async function GET(request: Request) {
         platform: log.asset.platform || "Unknown",
         assetName: log.asset.assetName || "Unknown asset",
         clientName: log.asset.client.name || "Unknown client",
+      })),
+      ...ga4Logs.map((log) => ({
+        id: log.id,
+        clientId: log.gaProperty.clientId,
+        status: log.status,
+        message: log.message,
+        startedAt: log.startedAt,
+        finishedAt: log.finishedAt,
+        platform: "ga4",
+        assetName:
+          log.gaProperty.propertyName || `GA4 ${log.gaProperty.propertyId}`,
+        clientName: log.gaProperty.client.name || "Unknown client",
       })),
       ...googleLogs.map((log) => ({
         id: log.id,

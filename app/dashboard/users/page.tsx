@@ -208,7 +208,7 @@ const filteredUsers = users.filter((user) => {
     fetchData();
   };
 
-if (status === "loading" || loading) {
+if (status === "loading" || (isAdmin && loading)) {
   return <UsersSkeleton />;
 }
 

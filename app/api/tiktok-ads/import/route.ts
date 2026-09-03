@@ -374,6 +374,7 @@ async function runInChunks(operations: Prisma.PrismaPromise<unknown>[]) {
 export async function POST(request: Request) {
   let accountId = "";
   let fileName = "";
+  let syncLogId = "";
   try {
     const user = await getCurrentUser();
     if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -537,6 +538,15 @@ export async function POST(request: Request) {
         },
       }));
     accountId = account.id;
+    const syncLog = await prisma.tikTokAdsSyncLog.create({
+      data: {
+        tiktokAdsAccountId: account.id,
+        status: "running",
+        message: `TikTok report import started: ${fileName}`,
+        startedAt: new Date(),
+      },
+    });
+    syncLogId = syncLog.id;
 
     const operations: Prisma.PrismaPromise<unknown>[] = [];
     for (const item of campaignRows.values())
@@ -631,20 +641,32 @@ export async function POST(request: Request) {
         }),
       );
     await runInChunks(operations);
-    await prisma.tikTokAdsAccount.update({
-      where: { id: account.id },
-      data: { lastSyncedAt: new Date() },
-    });
-    await prisma.tikTokReportImport.create({
-      data: {
-        tiktokAdsAccountId: account.id,
-        fileName,
-        status: "completed",
-        rowsRead: rows.length - headerIndex - 1,
-        rowsImported: validRows,
-        rowsSkipped: skippedRows,
-        message: `Imported ${campaignRows.size} campaign-day records.`,
-      },
+    const finishedAt = new Date();
+    const successMessage = `TikTok report import completed: ${fileName}. Imported ${validRows} rows, skipped ${skippedRows}.`;
+    await prisma.$transaction(async (tx) => {
+      await tx.tikTokAdsAccount.update({
+        where: { id: account.id },
+        data: { lastSyncedAt: finishedAt },
+      });
+      await tx.tikTokReportImport.create({
+        data: {
+          tiktokAdsAccountId: account.id,
+          fileName,
+          status: "completed",
+          rowsRead: rows.length - headerIndex - 1,
+          rowsImported: validRows,
+          rowsSkipped: skippedRows,
+          message: `Imported ${campaignRows.size} campaign-day records.`,
+        },
+      });
+      await tx.tikTokAdsSyncLog.update({
+        where: { id: syncLog.id },
+        data: {
+          status: "success",
+          message: successMessage,
+          finishedAt,
+        },
+      });
     });
 
     return Response.json({
@@ -659,6 +681,18 @@ export async function POST(request: Request) {
       ads: new Set(Array.from(adRows.values()).map((row) => row.adId)).size,
     });
   } catch (error) {
+    if (syncLogId)
+      await prisma.tikTokAdsSyncLog
+        .update({
+          where: { id: syncLogId },
+          data: {
+            status: "failed",
+            message:
+              error instanceof Error ? error.message : "TikTok report import failed",
+            finishedAt: new Date(),
+          },
+        })
+        .catch(() => undefined);
     if (accountId)
       await prisma.tikTokReportImport
         .create({

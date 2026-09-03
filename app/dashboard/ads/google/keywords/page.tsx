@@ -137,6 +137,7 @@ function KeywordListContent() {
   const [type, setType] = useState("");
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [duplicateKeywordMessage, setDuplicateKeywordMessage] = useState("");
   const [editing, setEditing] = useState<Keyword | null>(null);
   const [form, setForm] = useState<Record<string, string>>(EMPTY);
   const [modalOpen, setModalOpen] = useState(false);
@@ -192,6 +193,17 @@ function KeywordListContent() {
   }, [clientId]);
 
   useEffect(() => void load(), [load]);
+
+  useEffect(() => {
+    if (!duplicateKeywordMessage) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDuplicateKeywordMessage("");
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [duplicateKeywordMessage]);
 
   useEffect(() => {
     if (!clientId) return;
@@ -369,9 +381,15 @@ function KeywordListContent() {
       return;
     }
     setModalOpen(false);
-    setMessage(
-      data.message || (editing ? "Keyword updated." : "Keyword added."),
-    );
+    if (data.alreadyExists) {
+      setDuplicateKeywordMessage(
+        "Keyword already exists. No duplicate keyword was created.",
+      );
+    } else {
+      setMessage(
+        data.message || (editing ? "Keyword updated." : "Keyword added."),
+      );
+    }
     await load();
     setSaving(false);
   };
@@ -1135,6 +1153,60 @@ const blob = new Blob([csvContent], {
           </section>
         </div>
       </main>
+
+      {duplicateKeywordMessage && (
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setDuplicateKeywordMessage("");
+            }
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="duplicate-keyword-title"
+            aria-describedby="duplicate-keyword-message"
+            className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20"
+          >
+            <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+              <h2
+                id="duplicate-keyword-title"
+                className="text-base font-bold text-slate-950"
+              >
+                Keyword already exists
+              </h2>
+              <button
+                type="button"
+                onClick={() => setDuplicateKeywordMessage("")}
+                aria-label="Close duplicate keyword notice"
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="px-5 pb-5 pt-1">
+              <p
+                id="duplicate-keyword-message"
+                className="text-sm leading-6 text-slate-600"
+              >
+                {duplicateKeywordMessage}
+              </p>
+            </div>
+            <div className="flex justify-end border-t border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:px-5">
+              <button
+                type="button"
+                onClick={() => setDuplicateKeywordMessage("")}
+                className="h-9 rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47]"
+              >
+                Okay
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {metricsModalOpen && (
         <div

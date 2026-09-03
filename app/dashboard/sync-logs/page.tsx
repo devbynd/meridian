@@ -24,6 +24,8 @@ function platformLabel(platform: string) {
       return "Meta Ads";
     case "google_ads":
       return "Google Ads";
+    case "ga4":
+      return "Google Analytics 4";
     case "tiktok_ads":
       return "TikTok Ads";
     case "facebook":

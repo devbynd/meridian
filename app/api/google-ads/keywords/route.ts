@@ -165,17 +165,24 @@ export async function POST(request: Request) {
       );
     }
 
+    const duplicateKey = {
+      clientId,
+      property,
+      country,
+      keywordType,
+      keyword,
+    };
+    const existingKeyword = await prisma.googleKeyword.findUnique({
+      where: {
+        clientId_property_country_keywordType_keyword: duplicateKey,
+      },
+      select: { id: true },
+    });
     const googleResult = await fetchMetrics(clientId, keyword, country, config);
     const metrics = metricData(googleResult);
     const created = await prisma.googleKeyword.upsert({
       where: {
-        clientId_property_country_keywordType_keyword: {
-          clientId,
-          property,
-          country,
-          keywordType,
-          keyword,
-        },
+        clientId_property_country_keywordType_keyword: duplicateKey,
       },
       update: metrics,
       create: {
@@ -191,13 +198,18 @@ export async function POST(request: Request) {
     return Response.json(
       {
         keyword: created,
+        alreadyExists: Boolean(existingKeyword),
         metricsStatus: created.metricsStatus,
         message:
-          created.metricsStatus === "synced"
-            ? "Keyword added with Google Ads metrics."
-            : "Keyword added, but Google has insufficient historical data.",
+          existingKeyword
+            ? created.metricsStatus === "synced"
+              ? "Keyword already exists. Google Ads metrics were refreshed."
+              : "Keyword already exists. Google has insufficient historical data."
+            : created.metricsStatus === "synced"
+              ? "Keyword added with Google Ads metrics."
+              : "Keyword added, but Google has insufficient historical data.",
       },
-      { status: 201 },
+      { status: existingKeyword ? 200 : 201 },
     );
   } catch (error) {
     return Response.json(
