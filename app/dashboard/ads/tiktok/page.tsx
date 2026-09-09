@@ -17,6 +17,7 @@ type Campaign = {
   budget?: number | null;
   budgetMode?: string | null;
 };
+type DatePreset = "last7" | "last30" | "thisMonth" | "allTime" | "custom";
 
 type ImportPreview = {
   fileName: string;
@@ -48,6 +49,13 @@ function reportRange() {
   start.setDate(start.getDate() - 29);
   return { start: dateString(start), end: dateString(end) };
 }
+function displayDate(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
 function label(value?: string | null) {
   return value
     ? value
@@ -68,11 +76,20 @@ function TikTokCampaignList() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId") || "";
-  const dates = useMemo(reportRange, []);
+  const defaults = useMemo(reportRange, []);
+  const initialStart = searchParams.get("start") || defaults.start;
+  const initialEnd = searchParams.get("end") || defaults.end;
   const [collapsed, setCollapsed] = useState(false);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [connected, setConnected] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [availableStart, setAvailableStart] = useState<string | null>(null);
+  const [availableEnd, setAvailableEnd] = useState<string | null>(null);
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
+  const [appliedStart, setAppliedStart] = useState(initialStart);
+  const [appliedEnd, setAppliedEnd] = useState(initialEnd);
+  const [datePreset, setDatePreset] = useState<DatePreset>("custom");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -99,8 +116,8 @@ function TikTokCampaignList() {
     try {
       const params = new URLSearchParams({
         clientId,
-        start: dates.start,
-        end: dates.end,
+        start: appliedStart,
+        end: appliedEnd,
       });
       const response = await fetch(`/api/tiktok-ads/campaigns?${params}`, {
         cache: "no-store",
@@ -111,6 +128,8 @@ function TikTokCampaignList() {
       setConnected(Boolean(data.connected));
       setCampaigns(data.campaigns || []);
       setLastUpdated(data.lastSyncedAt || null);
+      setAvailableStart(data.availableStart || null);
+      setAvailableEnd(data.availableEnd || null);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -120,10 +139,57 @@ function TikTokCampaignList() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, dates]);
+  }, [status, clientId, appliedStart, appliedEnd]);
   useEffect(() => {
     void load();
   }, [load]);
+
+  const updateUrl = (nextStart: string, nextEnd: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("clientId", clientId);
+    params.set("start", nextStart);
+    params.set("end", nextEnd);
+    router.replace(`/dashboard/ads/tiktok?${params.toString()}`);
+  };
+
+  const applyDates = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || start > end) {
+      setError("Please enter a valid date range.");
+      return;
+    }
+    setError("");
+    setAppliedStart(start);
+    setAppliedEnd(end);
+    setDatePreset("custom");
+    updateUrl(start, end);
+  };
+
+  const applyPreset = (preset: Exclude<DatePreset, "custom">) => {
+    if (preset === "allTime") {
+      if (!availableStart || !availableEnd) return;
+      setStart(availableStart);
+      setEnd(availableEnd);
+      setAppliedStart(availableStart);
+      setAppliedEnd(availableEnd);
+      setDatePreset(preset);
+      updateUrl(availableStart, availableEnd);
+      return;
+    }
+    const nextEnd = new Date();
+    nextEnd.setDate(nextEnd.getDate() - 1);
+    const nextStart = new Date(nextEnd);
+    if (preset === "last7") nextStart.setDate(nextStart.getDate() - 6);
+    if (preset === "last30") nextStart.setDate(nextStart.getDate() - 29);
+    if (preset === "thisMonth") nextStart.setDate(1);
+    const nextStartValue = dateString(nextStart);
+    const nextEndValue = dateString(nextEnd);
+    setStart(nextStartValue);
+    setEnd(nextEndValue);
+    setAppliedStart(nextStartValue);
+    setAppliedEnd(nextEndValue);
+    setDatePreset(preset);
+    updateUrl(nextStartValue, nextEndValue);
+  };
 
   const previewReport = async () => {
     if (!reportFile || !clientId) return;
@@ -178,6 +244,14 @@ function TikTokCampaignList() {
       setReportFile(null);
       setImportPreview(null);
       setConnected(true);
+      if (importPreview?.dateStart && importPreview.dateEnd) {
+        setStart(importPreview.dateStart);
+        setEnd(importPreview.dateEnd);
+        setAppliedStart(importPreview.dateStart);
+        setAppliedEnd(importPreview.dateEnd);
+        setDatePreset("custom");
+        updateUrl(importPreview.dateStart, importPreview.dateEnd);
+      }
       await load();
     } catch (requestError) {
       setImportError(
@@ -288,6 +362,24 @@ function TikTokCampaignList() {
           ) : (
             <>
               <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs font-semibold text-[var(--text-main)]">Date Range:</span>
+                  <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs" />
+                  <span className="text-xs text-[var(--text-muted)]">to</span>
+                  <input type="date" value={end} onChange={(event) => setEnd(event.target.value)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs" />
+                  <div className="flex flex-wrap gap-2 sm:ml-auto">
+                    {([["last7", "Last 7 days"], ["last30", "Last 30 days"], ["thisMonth", "This month"], ["allTime", "All time"]] as const).map(([preset, text]) => (
+                      <button key={preset} type="button" disabled={preset === "allTime" && !availableStart} onClick={() => applyPreset(preset)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${datePreset === preset ? "border-[#FE2C55] bg-[#FE2C55] text-white" : "border-[var(--border-soft)] text-[var(--text-muted)]"} disabled:cursor-not-allowed disabled:opacity-50`}>{text}</button>
+                    ))}
+                    <button type="button" onClick={applyDates} className="rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white">Apply</button>
+                  </div>
+                </div>
+                <p className="mt-3 text-[10px] text-[var(--text-muted)]">
+                  Showing imported TikTok data from {displayDate(appliedStart)} to {displayDate(appliedEnd)}.
+                  {availableStart && availableEnd && ` Available data: ${displayDate(availableStart)} to ${displayDate(availableEnd)}.`}
+                </p>
+              </section>
+              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
                 <label className="flex max-w-xl items-center gap-3 text-xs font-semibold text-[var(--text-main)]">
                   Search Campaigns:
                   <input
@@ -335,7 +427,7 @@ function TikTokCampaignList() {
                       <tbody>
                         {filtered.length ? (
                           filtered.map((campaign) => {
-                            const href = `/dashboard/ads/tiktok/campaigns/${encodeURIComponent(campaign.campaignId)}?${new URLSearchParams({ clientId, start: dates.start, end: dates.end })}`;
+                            const href = `/dashboard/ads/tiktok/campaigns/${encodeURIComponent(campaign.campaignId)}?${new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd })}`;
                             return (
                               <tr
                                 key={campaign.campaignId}

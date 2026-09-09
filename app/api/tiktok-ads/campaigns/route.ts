@@ -16,9 +16,23 @@ export async function GET(request: Request) {
     if (!(await canAccessClient(clientId))) return Response.json({ error: "Forbidden" }, { status: 403 });
     const account = await prisma.tikTokAdsAccount.findFirst({ where: { clientId, status: "active" }, orderBy: { updatedAt: "desc" } });
     if (!account) return Response.json({ connected: false, campaigns: [] });
-    const rows = await prisma.tikTokCampaignMetric.findMany({ where: { tiktokAdsAccountId: account.id, date: dateRange(params.get("start"), params.get("end")) }, orderBy: { date: "desc" } });
+    const [rows, available] = await Promise.all([
+      prisma.tikTokCampaignMetric.findMany({ where: { tiktokAdsAccountId: account.id, date: dateRange(params.get("start"), params.get("end")) }, orderBy: { date: "desc" } }),
+      prisma.tikTokCampaignMetric.aggregate({
+        where: { tiktokAdsAccountId: account.id },
+        _min: { date: true },
+        _max: { date: true },
+      }),
+    ]);
     const campaigns = new Map<string, { campaignId: string; campaignName: string; status: string | null; objective: string | null; budget: number | null; budgetMode: string | null }>();
     for (const row of rows) if (!campaigns.has(row.campaignId)) campaigns.set(row.campaignId, { campaignId: row.campaignId, campaignName: row.campaignName, status: row.status, objective: row.objective, budget: row.budget == null ? null : Number(row.budget), budgetMode: row.budgetMode });
-    return Response.json({ connected: true, connectionMode: account.connectionMode, campaigns: Array.from(campaigns.values()), lastSyncedAt: account.lastSyncedAt });
+    return Response.json({
+      connected: true,
+      connectionMode: account.connectionMode,
+      campaigns: Array.from(campaigns.values()),
+      lastSyncedAt: account.lastSyncedAt,
+      availableStart: available._min.date?.toISOString().slice(0, 10) || null,
+      availableEnd: available._max.date?.toISOString().slice(0, 10) || null,
+    });
   } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Failed to load TikTok campaigns" }, { status: 400 }); }
 }
