@@ -367,7 +367,7 @@ function TikTokCampaignList() {
                   <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs" />
                   <span className="text-xs text-[var(--text-muted)]">to</span>
                   <input type="date" value={end} onChange={(event) => setEnd(event.target.value)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs" />
-                  <div className="flex flex-wrap gap-2 sm:ml-auto">
+                  <div className="flex flex-wrap gap-2 ml-0 lg:ml-auto">
                     {([["last7", "Last 7 days"], ["last30", "Last 30 days"], ["thisMonth", "This month"], ["allTime", "All time"]] as const).map(([preset, text]) => (
                       <button key={preset} type="button" disabled={preset === "allTime" && !availableStart} onClick={() => applyPreset(preset)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${datePreset === preset ? "border-[#FE2C55] bg-[#FE2C55] text-white" : "border-[var(--border-soft)] text-[var(--text-muted)]"} disabled:cursor-not-allowed disabled:opacity-50`}>{text}</button>
                     ))}

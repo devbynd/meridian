@@ -1,5 +1,9 @@
 import { PrismaClient } from "@prisma/client";
-import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
+import {
+  canAccessClient,
+  getCurrentUser,
+  isAuthorizedCronRequest,
+} from "@/lib/auth/permissions";
 import { refreshLongLivedToken } from "@/lib/meta/refresh-token";
 
 const prisma = new PrismaClient();
@@ -664,10 +668,11 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { clientId, platform, start, end } = body;
+    const isCronRequest = isAuthorizedCronRequest(request);
 
     const user = await getCurrentUser();
 
-    if (!user) {
+    if (!user && !isCronRequest) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -679,7 +684,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "platform is required" }, { status: 400 });
     }
 
-    const allowed = await canAccessClient(clientId);
+    const allowed = isCronRequest || (await canAccessClient(clientId));
 
     if (!allowed) {
       return Response.json({ error: "Forbidden" }, { status: 403 });

@@ -551,7 +551,7 @@ function AudiencePageContent() {
               />
             </div>
 
-            <div className="flex flex-wrap gap-2 ml-auto">
+            <div className="flex flex-wrap gap-2 ml-0 lg:ml-auto">
               <button
                 onClick={() => {
                   const end = new Date();

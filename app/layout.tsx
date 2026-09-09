@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
-import { startCronJob } from "@/lib/cron";
 import "react-loading-skeleton/dist/skeleton.css";
-
-startCronJob();
 
 const montserrat = Montserrat({
   subsets: ["latin"],

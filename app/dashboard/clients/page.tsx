@@ -336,7 +336,74 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
             </div>
           ) : (
             <>
-<div className="overflow-x-auto">
+<div className="space-y-3 p-4 sm:hidden">
+  {currentClients.map((client) => {
+    const facebookAsset = client.assets?.find(
+      (asset: any) => asset.platform === "facebook",
+    );
+    return (
+      <article
+        key={client.id}
+        className="rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] p-4"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[var(--primary)]">
+              <span className="text-xs font-bold text-white">{client.name.charAt(0)}</span>
+            </div>
+            <div className="min-w-0">
+              <h4 className="truncate text-sm font-semibold text-[var(--text-main)]">{client.name}</h4>
+              <span className="mt-1 inline-flex rounded-full bg-green-500/10 px-2 py-0.5 text-[10px] font-semibold text-green-500">
+                {client.status}
+              </span>
+            </div>
+          </div>
+          <span className="shrink-0 text-[10px] text-[var(--text-muted)]">
+            {new Date(client.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+          </span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 text-[11px]">
+          <div>
+            <p className="uppercase text-[9px] font-semibold text-[var(--text-muted)]">Connections</p>
+            <div className="mt-1 space-y-1">
+              {["facebook", "instagram"].map((platform) => {
+                const asset = client.assets?.find((item: any) => item.platform === platform);
+                return (
+                  <div key={platform} className="flex items-center gap-2 text-[var(--text-main)]">
+                    <span className={`h-2 w-2 rounded-full ${asset ? "bg-green-500" : "bg-[var(--primary)]"}`} />
+                    <span className="capitalize">{platform}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <p className="uppercase text-[9px] font-semibold text-[var(--text-muted)]">Token health</p>
+            <div className="mt-1 space-y-1">
+              {client.assets?.length ? client.assets.map((asset: any) => {
+                const expired = asset.token?.expiresAt && new Date(asset.token.expiresAt) < new Date();
+                return (
+                  <span key={asset.id} className={`block w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${asset.token ? (expired ? "bg-red-500/10 text-red-500" : "bg-green-500/10 text-green-500") : "bg-gray-100 text-[var(--text-muted)]"}`}>
+                    {asset.platform.charAt(0).toUpperCase() + asset.platform.slice(1)} {asset.token ? (expired ? "Expired" : "Healthy") : "No Token"}
+                  </span>
+                );
+              }) : <span className="text-[var(--text-muted)]">No token data</span>}
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[var(--border-soft)] pt-3">
+          <button onClick={() => { window.location.href = `/api/meta/connect?clientId=${client.id}`; }} className="text-xs font-medium text-[var(--text-muted)] hover:underline">
+            {facebookAsset ? "Reconnect Facebook" : "Connect Facebook"}
+          </button>
+          <button onClick={() => openEditModal(client)} className="text-xs font-medium text-[var(--text-muted)] hover:underline">Edit</button>
+          <button onClick={() => handleDeleteClient(client.id)} className="text-xs font-medium text-[var(--primary)] hover:underline">Delete</button>
+        </div>
+      </article>
+    );
+  })}
+</div>
+
+<div className="hidden overflow-x-auto sm:block">
 <table className="min-w-[1200px] w-full">                
   <thead>
   <tr className="border-b border-[var(--border-soft)]">
@@ -522,7 +589,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
             </table>
                           </div>
 
-          {!loading && filteredClients.length > 0 && (
+          {!loading && filteredClients.length > pageSize && (
             <div className="flex flex-col gap-3 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
                 Showing {(pageStartIndex + 1).toLocaleString()}-{pageEndIndex.toLocaleString()} of {filteredClients.length.toLocaleString()}

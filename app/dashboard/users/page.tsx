@@ -4,6 +4,11 @@ import Sidebar from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import UsersSkeleton from "@/components/skeletons/UsersSkeleton";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { useMemo } from "react";
+
+const USER_PAGE_SIZE_OPTIONS = [10, 25, 50];
+const DEFAULT_USER_PAGE_SIZE = 10;
 
 export default function UsersPage() {
   const { data: session, status } = useSession();
@@ -33,6 +38,10 @@ export default function UsersPage() {
     clientIds: [] as string[],
   });
     const [searchQuery, setSearchQuery] = useState("");
+    const [clientSearchQuery, setClientSearchQuery] = useState("");
+    const [editClientSearchQuery, setEditClientSearchQuery] = useState("");
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(DEFAULT_USER_PAGE_SIZE);
 
 const filteredUsers = users.filter((user) => {
   const query = searchQuery.toLowerCase();
@@ -46,6 +55,34 @@ const filteredUsers = users.filter((user) => {
     )
   );
 });
+
+const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
+const activePage = Math.min(page, totalPages);
+const pageStartIndex = filteredUsers.length ? (activePage - 1) * pageSize : 0;
+const pageEndIndex = Math.min(pageStartIndex + pageSize, filteredUsers.length);
+const currentUsers = filteredUsers.slice(pageStartIndex, pageEndIndex);
+const paginationItems = useMemo(() => {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+  const pages = new Set([1, totalPages, activePage, activePage - 1, activePage + 1]);
+  if (activePage <= 4) [2, 3, 4, 5].forEach((item) => pages.add(item));
+  if (activePage >= totalPages - 3)
+    [totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1].forEach((item) => pages.add(item));
+  const sorted = Array.from(pages).filter((item) => item >= 1 && item <= totalPages).sort((a, b) => a - b);
+  return sorted.flatMap((item, index) =>
+    index > 0 && item - sorted[index - 1] > 1 ? (["ellipsis", item] as const) : [item],
+  );
+}, [activePage, totalPages]);
+
+const filteredClientOptions = clients.filter((client) =>
+  client.name?.toLowerCase().includes(clientSearchQuery.toLowerCase()),
+);
+const filteredEditClientOptions = clients.filter((client) =>
+  client.name?.toLowerCase().includes(editClientSearchQuery.toLowerCase()),
+);
+
+useEffect(() => {
+  setPage(1);
+}, [searchQuery]);
   
   const isAdmin = (session?.user as any)?.role === "admin";
 
@@ -222,7 +259,7 @@ if (status === "loading" || (isAdmin && loading)) {
                 
                         <main
                           className={`flex-1 p-6 transition-all duration-300 ${
-                            sidebarCollapsed ? "ml-20" : "ml-56"
+                            sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
                           }`}
                         >
                             <div className="p-4 sm:p-6">
@@ -245,7 +282,7 @@ if (status === "loading" || (isAdmin && loading)) {
               
                       <main
                         className={`flex-1 p-6 transition-all duration-300 ${
-                          sidebarCollapsed ? "ml-20" : "ml-56"
+                          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
                         }`}
                       >
                                                     <div className="p-4 sm:p-6">
@@ -415,30 +452,43 @@ if (status === "loading" || (isAdmin && loading)) {
               </div>
 
               {clients.length > 0 ? (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {clients.map((client) => {
-                    const selected = form.clientIds.includes(client.id);
-
-                    return (
-                      <label
-                        key={client.id}
-                        className={`group flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-sm transition ${
-                          selected
-                            ? "border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--text-main)]"
-                            : "border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-muted)] hover:border-[var(--primary)]/40 hover:text-[var(--text-main)]"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selected}
-                          onChange={() => toggleClient(client.id)}
-                          className="h-4 w-4 shrink-0 accent-[var(--primary)]"
-                        />
-                        <span className="min-w-0 truncate font-medium">{client.name}</span>
-                      </label>
-                    );
-                  })}
-                </div>
+                <>
+                  <div className="relative mb-3">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <input
+                      type="search"
+                      value={clientSearchQuery}
+                      onChange={(event) => setClientSearchQuery(event.target.value)}
+                      placeholder="Search clients..."
+                      className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] py-2 pl-9 pr-3 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+                    />
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)]">
+                    <table className="w-full min-w-[420px] text-xs">
+                      <thead>
+                        <tr className="border-b border-[var(--border-soft)] text-left text-[10px] uppercase text-[var(--text-muted)]">
+                          <th className="w-12 px-3 py-2">Select</th>
+                          <th className="px-3 py-2">Client</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredClientOptions.length ? filteredClientOptions.map((client) => {
+                          const selected = form.clientIds.includes(client.id);
+                          return (
+                            <tr key={client.id} className="border-b border-[var(--border-soft)] last:border-0 hover:bg-[var(--app-bg)]">
+                              <td className="px-3 py-2.5">
+                                <input type="checkbox" checked={selected} onChange={() => toggleClient(client.id)} className="h-4 w-4 accent-[var(--primary)]" />
+                              </td>
+                              <td className="px-3 py-2.5 font-medium text-[var(--text-main)]">{client.name}</td>
+                            </tr>
+                          );
+                        }) : (
+                          <tr><td colSpan={2} className="px-3 py-6 text-center text-[var(--text-muted)]">No clients match your search.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               ) : (
                 <div className="rounded-xl border border-dashed border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-8 text-center">
                   <p className="text-xs font-semibold text-[var(--text-main)]">No clients available</p>
@@ -519,7 +569,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
             </thead>
 
             <tbody>
-              {filteredUsers.map((user) => (
+              {currentUsers.map((user) => (
                 <tr key={user.id} className="border-b border-gray-50 last:border-0">
                   <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">
                     {user.name}
@@ -570,6 +620,26 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
             </tbody>
           </table>
           </div>
+          {!loading && filteredUsers.length > pageSize && (
+            <div className="flex flex-col gap-3 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+                Showing {(pageStartIndex + 1).toLocaleString()}-{pageEndIndex.toLocaleString()} of {filteredUsers.length.toLocaleString()}
+              </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
+                  Rows
+                  <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-8 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-2 text-xs text-[var(--text-main)]">
+                    {USER_PAGE_SIZE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                </label>
+                <div className="flex items-center gap-1">
+                  <button type="button" aria-label="Previous page" onClick={() => setPage(activePage - 1)} disabled={activePage === 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+                  {paginationItems.map((item, index) => item === "ellipsis" ? <span key={`ellipsis-${index}`} className="flex h-8 min-w-8 items-center justify-center px-1 text-xs text-[var(--text-muted)]">...</span> : <button key={item} type="button" aria-label={`Go to page ${item}`} aria-current={activePage === item ? "page" : undefined} onClick={() => setPage(item)} className={`h-8 min-w-8 rounded-lg border px-2 text-xs font-semibold ${activePage === item ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] text-[var(--text-main)]"}`}>{item}</button>)}
+                  <button type="button" aria-label="Next page" onClick={() => setPage(activePage + 1)} disabled={activePage === totalPages} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {editingUser && (
@@ -641,19 +711,37 @@ className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--te
                   Visible Clients
                 </p>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-56 overflow-y-auto">
-                  {clients.map((client) => (
-                    <label
-                      key={client.id}
-className="flex items-center gap-2 border border-[var(--border-soft)] rounded-lg px-3 py-2 text-sm text-[var(--text-muted)]"                    >
-                      <input
-                        type="checkbox"
-                        checked={editForm.clientIds.includes(client.id)}
-                        onChange={() => toggleEditClient(client.id)}
-                      />
-                      {client.name}
-                    </label>
-                  ))}
+                <div className="relative mb-3">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <input
+                    type="search"
+                    value={editClientSearchQuery}
+                    onChange={(event) => setEditClientSearchQuery(event.target.value)}
+                    placeholder="Search clients..."
+                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] py-2 pl-9 pr-3 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+                  />
+                </div>
+                <div className="max-h-56 overflow-auto rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)]">
+                  <table className="w-full min-w-[420px] text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--border-soft)] text-left text-[10px] uppercase text-[var(--text-muted)]">
+                        <th className="w-12 px-3 py-2">Select</th>
+                        <th className="px-3 py-2">Client</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredEditClientOptions.length ? filteredEditClientOptions.map((client) => (
+                        <tr key={client.id} className="border-b border-[var(--border-soft)] last:border-0 hover:bg-[var(--app-bg)]">
+                          <td className="px-3 py-2.5">
+                            <input type="checkbox" checked={editForm.clientIds.includes(client.id)} onChange={() => toggleEditClient(client.id)} className="h-4 w-4 accent-[var(--primary)]" />
+                          </td>
+                          <td className="px-3 py-2.5 font-medium text-[var(--text-main)]">{client.name}</td>
+                        </tr>
+                      )) : (
+                        <tr><td colSpan={2} className="px-3 py-6 text-center text-[var(--text-muted)]">No clients match your search.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
               )}

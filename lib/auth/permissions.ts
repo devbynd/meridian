@@ -44,3 +44,10 @@ export async function canAccessClient(clientId: string) {
 
   return Boolean(access);
 }
+
+export function isAuthorizedCronRequest(request: Request) {
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  return Boolean(
+    cronSecret && request.headers.get("x-cron-secret") === cronSecret,
+  );
+}

@@ -41,22 +41,60 @@ export function googleAdsOAuthAppCredentials() {
   return { clientId, clientSecret };
 }
 
+const TRANSIENT_GOOGLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
+
+export async function fetchGoogleWithRetry(
+  url: string,
+  init: RequestInit,
+  context: string,
+) {
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const response = await fetch(url, init);
+
+      if (
+        !TRANSIENT_GOOGLE_STATUS_CODES.has(response.status) ||
+        attempt === maxAttempts
+      ) {
+        return response;
+      }
+    } catch (error) {
+      if (attempt === maxAttempts) {
+        throw new Error(
+          `${context} could not reach Google. Please try again.`,
+          { cause: error },
+        );
+      }
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, attempt * 500));
+  }
+
+  throw new Error(`${context} could not reach Google. Please try again.`);
+}
+
 export async function getGoogleAdsAccessToken(
   encryptedRefreshToken: string,
 ) {
   const { clientId, clientSecret } = googleAdsOAuthAppCredentials();
   const refreshToken = decryptGoogleAdsRefreshToken(encryptedRefreshToken);
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-    }),
-    cache: "no-store",
-  });
+  const response = await fetchGoogleWithRetry(
+    "https://oauth2.googleapis.com/token",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+      }),
+      cache: "no-store",
+    },
+    "Google Ads authorization refresh",
+  );
   const data = await response.json();
 
   if (!response.ok || !data.access_token) {

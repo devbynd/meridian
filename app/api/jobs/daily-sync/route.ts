@@ -4,12 +4,13 @@ const prisma = new PrismaClient();
 
 export async function GET(request: Request) {
   try {
-   const { searchParams } = new URL(request.url);
-const secret = searchParams.get("secret");
+    const { searchParams } = new URL(request.url);
+    const secret = searchParams.get("secret");
+    const configuredSecret = process.env.CRON_SECRET?.trim();
 
-if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
-  return Response.json({ error: "Unauthorized" }, { status: 401 });
-}
+    if (!configuredSecret || secret !== configuredSecret) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const activeClients = await prisma.client.findMany({
       where: {
         status: "active",
@@ -32,7 +33,9 @@ if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
     }> = [];
 
     for (const client of activeClients) {
-      for (const asset of client.assets) {
+      for (const asset of client.assets.filter((item) =>
+        ["facebook", "instagram", "ads"].includes(item.platform),
+      )) {
         try {
           const syncResponse = await fetch(
             `${process.env.NEXTAUTH_URL}/api/meta/sync`,
@@ -40,6 +43,7 @@ if (process.env.CRON_SECRET && secret !== process.env.CRON_SECRET) {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
+                "x-cron-secret": configuredSecret,
               },
               body: JSON.stringify({
                 clientId: client.id,

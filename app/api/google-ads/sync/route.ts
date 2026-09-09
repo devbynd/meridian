@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import {
   GOOGLE_ADS_API_VERSION,
+  fetchGoogleWithRetry,
   getGoogleAdsAccessToken,
   googleAdsErrorMessage,
   normalizeGoogleAdsCustomerId,
@@ -98,7 +99,7 @@ async function searchCampaigns(
     headers["login-customer-id"] = managerCustomerId;
   }
 
-  const response = await fetch(
+  const response = await fetchGoogleWithRetry(
     `https://googleads.googleapis.com/${GOOGLE_ADS_API_VERSION}/customers/${customerId}/googleAds:searchStream`,
     {
       method: "POST",
@@ -106,6 +107,7 @@ async function searchCampaigns(
       body: JSON.stringify({ query }),
       cache: "no-store",
     },
+    "Google Ads campaign data request",
   );
   const data = await response.json();
 console.error("GOOGLE ADS RESPONSE:", JSON.stringify(data, null, 2));

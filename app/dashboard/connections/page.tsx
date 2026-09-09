@@ -15,6 +15,8 @@ type ConnectedAsset = {
   status?: string | null;
   credentialStatus?: CredentialStatus;
   reconnectReason?: string | null;
+  tokenExpiresAt?: string | null;
+  tokenLastRefreshed?: string | null;
   createdAt: string;
 };
 
@@ -29,14 +31,9 @@ type MetaConnection = {
   status?: string | null;
   credentialStatus?: CredentialStatus;
   reconnectReason?: string | null;
+  tokenExpiresAt?: string | null;
+  tokenLastRefreshed?: string | null;
   createdAt: string;
-};
-
-type TokenStatus = {
-  hasToken?: boolean;
-  isExpired?: boolean;
-  expiresAt?: string | null;
-  lastRefreshed?: string | null;
 };
 
 type GoogleAdsAccount = {
@@ -141,12 +138,7 @@ export default function ConnectionsPage() {
   const clientId = searchParams.get("clientId");
   const [connections, setConnections] = useState<MetaConnection[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tokenStatus, setTokenStatus] = useState<TokenStatus | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [showTokenForm, setShowTokenForm] = useState(false);
-  const [pageToken, setPageToken] = useState("");
-  const [savingToken, setSavingToken] = useState(false);
-  const [tokenMessage, setTokenMessage] = useState("");
 
   const [gaPropertyId, setGaPropertyId] = useState("");
   const [gaPropertyName, setGaPropertyName] = useState("");
@@ -194,12 +186,6 @@ export default function ConnectionsPage() {
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
-
-  useEffect(() => {
-    if (status === "authenticated") {
-      checkTokenStatus();
-    }
-  }, [status]);
 
   useEffect(() => {
     if (status !== "authenticated") return;
@@ -392,38 +378,6 @@ export default function ConnectionsPage() {
     void loadTikTokAdsAccount();
     return () => controller.abort();
   }, [clientId]);
-
-  const checkTokenStatus = async () => {
-    const res = await fetch("/api/meta/token");
-    const data = await res.json();
-    setTokenStatus(data);
-  };
-
-  const handleStoreToken = async () => {
-    if (!pageToken.trim()) {
-      setTokenMessage("Please enter a token");
-      return;
-    }
-    setSavingToken(true);
-    setTokenMessage("");
-
-    const res = await fetch("/api/meta/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pageToken }),
-    });
-
-    const data = await res.json();
-    if (data.error) {
-      setTokenMessage(data.error);
-    } else {
-      setTokenMessage("Token stored successfully!");
-      setPageToken("");
-      setShowTokenForm(false);
-      checkTokenStatus();
-    }
-    setSavingToken(false);
-  };
 
   const saveGaProperty = async () => {
     if (!clientId) {
@@ -793,6 +747,8 @@ export default function ConnectionsPage() {
       status: connection.status,
       credentialStatus: connection.credentialStatus,
       reconnectReason: connection.reconnectReason,
+      tokenExpiresAt: connection.tokenExpiresAt,
+      tokenLastRefreshed: connection.tokenLastRefreshed,
       createdAt: connection.createdAt,
     })),
     ...(googleAdsAccount
@@ -824,6 +780,41 @@ export default function ConnectionsPage() {
         ]
       : []),
   ];
+
+  const metaAssets = connectedAssets.filter((asset) =>
+    ["facebook", "instagram", "ads"].includes(asset.platform),
+  );
+  const reconnectRequired = metaAssets.some(
+    (asset) => asset.credentialStatus === "reconnect_required",
+  );
+  const expiringSoon = metaAssets.some(
+    (asset) => asset.credentialStatus === "expiring_soon",
+  );
+  const tokenExpiry = metaAssets
+    .map((asset) => asset.tokenExpiresAt)
+    .filter((value): value is string => Boolean(value))
+    .sort()[0];
+  const refreshedDates = metaAssets
+    .map((asset) => asset.tokenLastRefreshed)
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  const tokenLastRefreshed = refreshedDates[refreshedDates.length - 1];
+  const tokenHealthLabel = !clientId
+    ? "Select a client"
+    : metaAssets.length === 0
+      ? "No Meta assets"
+      : reconnectRequired
+        ? "Reconnect required"
+        : expiringSoon
+          ? "Refreshing soon"
+          : "Active";
+  const tokenHealthColor = !clientId || metaAssets.length === 0
+    ? "bg-slate-400"
+    : reconnectRequired
+    ? "bg-red-400"
+    : expiringSoon
+      ? "bg-amber-400"
+      : "bg-green-400";
 
   if (status === "loading" || loading) {
     return <ConnectionsSkeleton />;
@@ -863,70 +854,17 @@ export default function ConnectionsPage() {
               <h3 className="text-sm font-black text-[var(--text-main)]">
                 Token Health
               </h3>
-              <button
-                onClick={() => setShowTokenForm(!showTokenForm)}
-                className="px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
-              >
-                Update Token
-              </button>
             </div>
-
-            {tokenMessage && (
-              <div
-                className={`rounded-lg px-4 py-2 mb-4 ${
-                  tokenMessage.includes("success")
-                    ? "bg-green-50 border border-green-100"
-                    : "bg-red-50 border border-red-100"
-                }`}
-              >
-                <p
-                  className={`text-xs ${tokenMessage.includes("success") ? "text-green-600" : "text-[var(--primary)]"}`}
-                >
-                  {tokenMessage}
-                </p>
-              </div>
-            )}
-
-            {showTokenForm && (
-              <div className="mb-4 p-4 bg-[var(--app-bg)] rounded-lg">
-                <p className="text-xs text-[var(--text-muted)] mb-2">
-                  Get a fresh Page Token from Graph API Explorer:
-                  <code className="bg-[var(--border-soft)] px-1 rounded ml-1">
-                    /384749345696454?fields=access_token
-                  </code>
-                </p>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    type="text"
-                    value={pageToken}
-                    onChange={(e) => setPageToken(e.target.value)}
-                    placeholder="Paste Page Access Token here"
-                    className="flex-1 border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-                  />
-                  <button
-                    onClick={handleStoreToken}
-                    disabled={savingToken}
-                    className="px-4 py-2 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary-hover)] disabled:opacity-50"
-                  >
-                    {savingToken ? "Saving..." : "Save"}
-                  </button>
-                </div>
-              </div>
-            )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="flex items-center gap-3 p-3 bg-[var(--app-bg)] rounded-lg">
-                <div
-                  className={`w-2 h-2 rounded-full ${tokenStatus?.hasToken && !tokenStatus?.isExpired ? "bg-green-400" : "bg-red-400"}`}
-                ></div>
+                <div className={`w-2 h-2 rounded-full ${tokenHealthColor}`}></div>
                 <div>
                   <p className="text-xs font-semibold text-[var(--text-main)]">
                     Status
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    {tokenStatus?.hasToken && !tokenStatus?.isExpired
-                      ? "Active"
-                      : "Expired or missing"}
+                    {tokenHealthLabel}
                   </p>
                 </div>
               </div>
@@ -937,8 +875,8 @@ export default function ConnectionsPage() {
                     Expires At
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    {tokenStatus?.expiresAt
-                      ? new Date(tokenStatus.expiresAt).toLocaleDateString()
+                    {tokenExpiry
+                      ? new Date(tokenExpiry).toLocaleDateString()
                       : "No expiry set"}
                   </p>
                 </div>
@@ -950,8 +888,8 @@ export default function ConnectionsPage() {
                     Last Refreshed
                   </p>
                   <p className="text-xs text-[var(--text-muted)]">
-                    {tokenStatus?.lastRefreshed
-                      ? new Date(tokenStatus.lastRefreshed).toLocaleDateString()
+                    {tokenLastRefreshed
+                      ? new Date(tokenLastRefreshed).toLocaleDateString()
                       : "Never"}
                   </p>
                 </div>
@@ -960,8 +898,8 @@ export default function ConnectionsPage() {
 
             <div className="mt-3">
               <p className="text-xs text-[var(--text-muted)]">
-                🔄 Token auto-refreshes when expiring within 7 days. Manual
-                update only needed if auto-refresh fails.
+                Token refresh is handled automatically. Reconnect through this
+                page only if Meta requires new authorization.
               </p>
             </div>
           </div>

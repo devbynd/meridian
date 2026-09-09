@@ -1161,8 +1161,8 @@ function DashboardPageContent() {
             </div>
           )}
 
-          <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5 min-[1201px]:flex-row min-[1201px]:items-center">
-            <p className="text-xs font-semibold text-[var(--text-main)]">
+          <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5 min-[640px]:flex-row min-[640px]:flex-wrap min-[640px]:items-center min-[1201px]:flex-nowrap">
+            <p className="shrink-0 text-xs font-semibold text-[var(--text-main)]">
               Date Range:
             </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -1190,7 +1190,7 @@ function DashboardPageContent() {
                 className="min-w-0 w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] sm:w-auto"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap min-[1201px]:ml-auto">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap min-[640px]:ml-0 min-[640px]:w-full min-[640px]:justify-start min-[1201px]:ml-auto min-[1201px]:w-auto">
               <button
                 onClick={() => {
                   const { start: startValue, end: endValue } =
