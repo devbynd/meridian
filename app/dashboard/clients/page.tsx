@@ -4,8 +4,12 @@ import Sidebar from "@/components/sidebar";
 import ClientsSkeleton from "@/components/skeletons/ClientsSkeleton";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Suspense } from "react";
+
+const CLIENT_PAGE_SIZE_OPTIONS = [10, 25, 50];
+const DEFAULT_CLIENT_PAGE_SIZE = 10;
 
 function ClientsPageContent() {
   const { status } = useSession();
@@ -20,6 +24,8 @@ function ClientsPageContent() {
   const [error, setError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_CLIENT_PAGE_SIZE);
 
   const [editingClient, setEditingClient] = useState<any | null>(null);
 const [editClientName, setEditClientName] = useState("");
@@ -55,6 +61,27 @@ const [savingEdit, setSavingEdit] = useState(false);
   const filteredClients = clients.filter((client) =>
     client.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+  const totalPages = Math.max(1, Math.ceil(filteredClients.length / pageSize));
+  const activePage = Math.min(page, totalPages);
+  const pageStartIndex = filteredClients.length ? (activePage - 1) * pageSize : 0;
+  const pageEndIndex = Math.min(pageStartIndex + pageSize, filteredClients.length);
+  const currentClients = filteredClients.slice(pageStartIndex, pageEndIndex);
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+    const pages = new Set([1, totalPages, activePage, activePage - 1, activePage + 1]);
+    if (activePage <= 4) [2, 3, 4, 5].forEach((item) => pages.add(item));
+    if (activePage >= totalPages - 3)
+      [totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1].forEach((item) => pages.add(item));
+    const sorted = Array.from(pages).filter((item) => item >= 1 && item <= totalPages).sort((a, b) => a - b);
+    return sorted.flatMap((item, index) =>
+      index > 0 && item - sorted[index - 1] > 1 ? (["ellipsis", item] as const) : [item],
+    );
+  }, [activePage, totalPages]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery]);
 
   const handleAddClient = async () => {
     if (!newClientName.trim()) {
@@ -308,6 +335,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
               </p>
             </div>
           ) : (
+            <>
 <div className="overflow-x-auto">
 <table className="min-w-[1200px] w-full">                
   <thead>
@@ -337,7 +365,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
               </thead>
 
               <tbody>
-                {filteredClients.map((client) => {
+                {currentClients.map((client) => {
                   const facebookAsset = client.assets?.find(
                     (asset: any) => asset.platform === "facebook"
                   );
@@ -494,6 +522,32 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
             </table>
                           </div>
 
+          {!loading && filteredClients.length > 0 && (
+            <div className="flex flex-col gap-3 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+                Showing {(pageStartIndex + 1).toLocaleString()}-{pageEndIndex.toLocaleString()} of {filteredClients.length.toLocaleString()}
+              </p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
+                  Rows
+                  <select
+                    value={pageSize}
+                    onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}
+                    className="h-8 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-2 text-xs text-[var(--text-main)]"
+                  >
+                    {CLIENT_PAGE_SIZE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                </label>
+                <div className="flex items-center gap-1">
+                  <button type="button" aria-label="Previous page" onClick={() => setPage(activePage - 1)} disabled={activePage === 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+                  {paginationItems.map((item, index) => item === "ellipsis" ? <span key={`ellipsis-${index}`} className="flex h-8 min-w-8 items-center justify-center px-1 text-xs text-[var(--text-muted)]">...</span> : <button key={item} type="button" aria-label={`Go to page ${item}`} aria-current={activePage === item ? "page" : undefined} onClick={() => setPage(item)} className={`h-8 min-w-8 rounded-lg border px-2 text-xs font-semibold ${activePage === item ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] text-[var(--text-main)]"}`}>{item}</button>)}
+                  <button type="button" aria-label="Next page" onClick={() => setPage(activePage + 1)} disabled={activePage === totalPages} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+                </div>
+              </div>
+            </div>
+          )}
+
+            </>
           )}
         </div>
         {editingClient && (
