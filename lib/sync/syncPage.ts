@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getPageToken } from "@/lib/meta/tokenManager";
 
-const prisma = new PrismaClient();
+
 const BASE_URL = "https://graph.facebook.com/v25.0";
 
 export async function syncPageData(assetId: string, accessToken?: string) {

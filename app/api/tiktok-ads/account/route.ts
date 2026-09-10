@@ -1,8 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import { encryptTikTokToken } from "@/lib/tiktok-ads";
 
-const prisma = new PrismaClient();
+
 
 async function authorize(clientId: string) {
   const user = await getCurrentUser();

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import {
   exchangeCodeForToken,
   getLongLivedToken,
   getPageToken,
 } from "@/lib/meta/facebook";
 
-const prisma = new PrismaClient();
+
 
 export async function GET(req: Request) {
   try {

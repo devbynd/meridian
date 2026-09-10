@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import {
   canAccessClient,
   getCurrentUser,
@@ -6,7 +6,7 @@ import {
 } from "@/lib/auth/permissions";
 import { refreshLongLivedToken } from "@/lib/meta/refresh-token";
 
-const prisma = new PrismaClient();
+
 const BASE_URL = "https://graph.facebook.com/v25.0";
 const DASHBOARD_TIME_ZONE = process.env.DASHBOARD_TIME_ZONE || "Asia/Manila";
 const META_RECONNECT_REQUIRED = "META_RECONNECT_REQUIRED";

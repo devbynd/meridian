@@ -1,11 +1,12 @@
 import ExcelJS from "exceljs";
 import { Readable } from "node:stream";
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import { generateKeywordHistoricalMetrics } from "@/lib/google-keyword-metrics";
 import { normalizeKeywordSettings } from "@/lib/keyword-settings";
 
-const prisma = new PrismaClient();
+
 
 const unwrapExcelValue = (value: unknown): unknown => {
   if (value === null || value === undefined) return "";

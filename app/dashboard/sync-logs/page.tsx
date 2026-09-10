@@ -113,7 +113,7 @@ export default function SyncLogsPage() {
 
       <main
         className={`flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="p-4 sm:p-6">
@@ -146,7 +146,77 @@ export default function SyncLogsPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                <div className="space-y-3 p-4 lg:hidden">
+                  {logs.map((log) => (
+                    <article
+                      key={log.id}
+                      className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                            {log.assetName}
+                          </p>
+                          <p className="mt-1 text-xs text-[var(--text-muted)]">
+                            {log.clientName} · {platformLabel(log.platform)}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${
+                            log.status === "success"
+                              ? "bg-green-500/10 text-green-400"
+                              : log.status === "reconnected"
+                                ? "bg-green-500/10 text-green-600"
+                                : log.status === "failed"
+                                  ? "bg-red-500/10 text-red-400"
+                                  : log.status === "revoked"
+                                    ? "bg-red-500/10 text-red-500"
+                                    : log.status === "disconnected"
+                                      ? "bg-slate-500/10 text-slate-500"
+                                      : "bg-yellow-500/10 text-yellow-400"
+                          }`}
+                        >
+                          {log.status}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 space-y-3 text-xs">
+                        <div>
+                          <p className="font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                            Message
+                          </p>
+                          <p className="mt-1 break-words leading-5 text-[var(--text-main)]">
+                            {log.message || "No message"}
+                          </p>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <p className="font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                              Started
+                            </p>
+                            <p className="mt-1 text-[var(--text-main)]">
+                              {new Date(log.startedAt).toLocaleString()}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                              Finished
+                            </p>
+                            <p className="mt-1 text-[var(--text-main)]">
+                              {log.finishedAt
+                                ? new Date(log.finishedAt).toLocaleString()
+                                : "Running"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+
+                <div className="hidden overflow-x-auto lg:block">
                 <table className="min-w-[1100px] w-full">
                   <thead>
                     <tr className="border-b border-[var(--border-soft)]">
@@ -230,6 +300,7 @@ export default function SyncLogsPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         </div>

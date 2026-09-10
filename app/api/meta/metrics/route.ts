@@ -1,7 +1,8 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
-const prisma = new PrismaClient();
+
 
 const SUPPORTED_PLATFORMS = new Set(["facebook", "instagram"]);
 

@@ -1390,10 +1390,13 @@ function DashboardPageContent() {
                 </p>
 
                 {engagementChartData.length > 0 ? (
-                  <div className="-mx-1 overflow-x-auto px-1">
-                    <div className="h-[220px] min-w-[560px] sm:min-w-0">
+                  <div className="min-w-0 px-1">
+                    <div className="h-[220px] min-w-0 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={engagementChartData}>
+                        <LineChart
+                          data={engagementChartData}
+                          margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
+                        >
                           <CartesianGrid
                             strokeDasharray="3 3"
                             stroke="#f0f0f0"
@@ -1434,7 +1437,12 @@ function DashboardPageContent() {
                               formatDisplayDate(String(label))
                             }
                           />
-                          <Legend />
+                          <Legend
+                            wrapperStyle={{
+                              width: "100%",
+                              fontSize: "11px",
+                            }}
+                          />
                           <Line
                             type="linear"
                             yAxisId="left"
@@ -1489,10 +1497,13 @@ function DashboardPageContent() {
                 {followerChartData.length > 0 &&
                 hasFollowerActivity &&
                 canShowInstagramFollowerChart ? (
-                  <div className="-mx-1 overflow-x-auto px-1">
-                    <div className="h-[220px] min-w-[480px] sm:min-w-0">
+                  <div className="min-w-0 px-1">
+                    <div className="h-[220px] min-w-0 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={followerChartData}>
+                        <BarChart
+                          data={followerChartData}
+                          margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
+                        >
                           <CartesianGrid
                             strokeDasharray="3 3"
                             stroke="#f0f0f0"

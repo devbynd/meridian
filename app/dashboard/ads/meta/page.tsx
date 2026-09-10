@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import Sidebar from "@/components/sidebar";
-import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
+import AdsSkeleton from "@/components/skeletons/AdsSkeleton";
 import { useSession } from "next-auth/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -177,7 +177,7 @@ function AdsPageContent() {
     );
   }, [campaigns, searchQuery]);
 
-  if (status === "loading") return <AudienceSkeleton />;
+  if (status === "loading") return <AdsSkeleton platform="Meta Ads" />;
 
   return (
     <div className="flex min-h-screen min-w-0 bg-[var(--app-bg)]">
@@ -313,9 +313,107 @@ function AdsPageContent() {
                 </div>
 
                 {loading ? (
-                  <AudienceSkeleton />
+                  <AdsSkeleton platform="Meta Ads" />
                 ) : (
-                  <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+                  <>
+                    <div className="space-y-3 sm:hidden">
+                      {filteredCampaigns.length > 0 ? (
+                        filteredCampaigns.map((campaign) => (
+                          <button
+                            key={campaign.campaignId}
+                            type="button"
+                            onClick={() => openCampaign(campaign.campaignId)}
+                            className="w-full rounded-lg border border-[var(--border-soft)] p-4 text-left transition hover:bg-[var(--app-bg)]"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                                  {campaign.campaignName}
+                                </p>
+                                <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                                  {campaign.campaignId}
+                                </p>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(
+                                  campaign.status,
+                                )}`}
+                              >
+                                {campaign.status || "Unknown"}
+                              </span>
+                            </div>
+
+                            <div className="mt-3">
+                              <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                Objective
+                              </p>
+                              <p className="mt-1 text-xs text-[var(--text-main)]">
+                                {campaign.objective || "N/A"}
+                              </p>
+                            </div>
+
+                            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  Spend
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {formatCurrency(campaign.spend)}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  Reach
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {Number(campaign.reach || 0).toLocaleString()}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  Impressions
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {Number(campaign.impressions || 0).toLocaleString()}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  Clicks
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {Number(campaign.clicks || 0).toLocaleString()}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  CTR
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {Number(campaign.ctr || 0).toFixed(2)}%
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  CPC
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {formatCurrency(campaign.cpc)}
+                                </p>
+                              </div>
+                            </div>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="py-12 text-center text-xs text-[var(--text-muted)]">
+                          {campaigns.length > 0
+                            ? "No campaigns match your search."
+                            : "No campaigns available. Sync Ads to load campaign data."}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="hidden max-w-full overflow-x-auto overscroll-x-contain pb-1 sm:block">
                     <table className="w-full min-w-[1080px] text-sm">
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
@@ -424,6 +522,7 @@ function AdsPageContent() {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </section>
             </>
@@ -436,7 +535,7 @@ function AdsPageContent() {
 
 export default function AdsPage() {
   return (
-    <Suspense fallback={<AudienceSkeleton />}>
+    <Suspense fallback={<AdsSkeleton platform="Meta Ads" />}>
       <AdsPageContent />
     </Suspense>
   );

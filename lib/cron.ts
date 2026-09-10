@@ -1,7 +1,7 @@
 import cron from "node-cron";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
-const prisma = new PrismaClient();
+
 const BASE_URL = "https://graph.facebook.com/v25.0";
 const PAGE_ID = "384749345696454";
 

@@ -502,7 +502,7 @@ function CampaignDetailContent() {
         onToggle={() => setCollapsed((value) => !value)}
       />
       <main
-        className={`ml-0 min-w-0 w-full transition-all duration-300 ${collapsed ? "lg:ml-20 lg:w-[calc(100%-5rem)]" : "lg:ml-56 lg:w-[calc(100%-14rem)]"}`}
+        className={`ml-0 min-w-0 w-full transition-all duration-300 ${collapsed ? "min-[1201px]:ml-20 min-[1201px]:w-[calc(100%-5rem)]" : "min-[1201px]:ml-56 min-[1201px]:w-[calc(100%-14rem)]"}`}
       >
         <div className="p-4 sm:p-6">
           <Link

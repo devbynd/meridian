@@ -424,7 +424,69 @@ function PageContent() {
           </p>
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div className="space-y-3 sm:hidden">
+        {rows.length ? (
+          rows.map((row: any) => (
+            <button
+              key={row[idKey]}
+              type="button"
+              onClick={() => onRowClick?.(row)}
+              className="w-full rounded-lg border border-[var(--border-soft)] p-4 text-left transition hover:bg-[var(--app-bg)]"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 break-words text-sm font-semibold text-[var(--text-main)]">
+                    {row[nameKey]}
+                    {onRowClick && (
+                      <span aria-hidden="true" className="text-[var(--primary)]">
+                        -&gt;
+                      </span>
+                    )}
+                  </p>
+                  <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                    ID {row[idKey]}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle(row.status)}`}
+                >
+                  {label(row.status)}
+                </span>
+              </div>
+
+              {extra && (
+                <div className="mt-3">
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    {extra.label}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--text-main)]">
+                    {row[extra.key]}
+                  </p>
+                </div>
+              )}
+
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                {selected.map((column: Column) => (
+                  <div key={column}>
+                    <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                      {COLUMNS.find((item) => item.id === column)?.label}
+                    </p>
+                    <p className="mt-1 text-[var(--text-main)]">
+                      {value(column, row[column])}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </button>
+          ))
+        ) : (
+          <p className="py-10 text-center text-xs text-[var(--text-muted)]">
+            No data found for this date range.
+          </p>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead>
             <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
@@ -520,7 +582,7 @@ function PageContent() {
   onToggle={() => setSidebarCollapsed((current) => !current)}
 />
       <main
-        className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"}`}
+        className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"}`}
       >
         <div className="min-w-0 p-4 sm:p-6">
           <header className="mb-6">
@@ -724,11 +786,11 @@ function PageContent() {
                   )}
                 </div>
                 {daily.length ? (
-                  <div className="h-80 w-full">
+                  <div className="h-64 min-w-0 w-full sm:h-80">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart
                         data={daily}
-                        margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                        margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
                       >
                         <CartesianGrid
                           strokeDasharray="3 3"
@@ -737,7 +799,8 @@ function PageContent() {
                         <XAxis
                           dataKey="date"
                           tickFormatter={chartDate}
-                          tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                          interval="preserveStartEnd"
+                          tick={{ fontSize: 10, fill: "var(--text-muted)" }}
                           axisLine={false}
                           tickLine={false}
                         />

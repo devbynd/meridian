@@ -1,8 +1,9 @@
 import ExcelJS from "exceljs";
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
-const prisma = new PrismaClient();
+
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 type MetricValues = {

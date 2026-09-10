@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getInstagramFromPage } from "@/lib/meta/facebook";
 
-const prisma = new PrismaClient();
+
 
 type PendingMetaPage = {
   id: string;

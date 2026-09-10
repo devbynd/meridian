@@ -866,7 +866,7 @@ function CampaignDetailContent() {
 
       <main
         className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="min-w-0 p-4 sm:p-6">
@@ -1782,7 +1782,53 @@ function BreakdownTable({
         <p className="mt-1 text-xs text-[var(--text-muted)]">{description}</p>
       </div>
 
-      <div className="max-w-full overflow-x-auto">
+      <div className="space-y-3 sm:hidden">
+        {rows.length > 0 ? (
+          rows.map((row) => (
+            <article
+              key={row.id}
+              className="rounded-lg border border-[var(--border-soft)] p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                    {row.name}
+                  </p>
+                  <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                    {row.parentName ? `${row.parentName} - ` : ""}ID {row.id}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(
+                    row.status,
+                  )}`}
+                >
+                  {row.status || "Unknown"}
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                {visibleColumns.map((column) => (
+                  <div key={column.key}>
+                    <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                      {column.label}
+                    </p>
+                    <p className="mt-1 text-[var(--text-main)]">
+                      {column.render(row)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </article>
+          ))
+        ) : (
+          <p className="py-12 text-center text-xs text-[var(--text-muted)]">
+            No {title.toLowerCase()} found for this date range.
+          </p>
+        )}
+      </div>
+
+      <div className="hidden max-w-full overflow-x-auto sm:block">
         <table
           className="w-full text-sm"
           style={{

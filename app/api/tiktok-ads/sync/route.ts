@@ -1,8 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import { decryptTikTokToken, tikTokRequest } from "@/lib/tiktok-ads";
 
-const prisma = new PrismaClient();
+
 
 type ReportRow = {
   dimensions?: { stat_time_day?: string; campaign_id?: string };

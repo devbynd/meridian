@@ -1,11 +1,11 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import {
   getGoogleAdsAccessToken,
   listAccessibleGoogleAdsCustomerIds,
 } from "@/lib/google-ads-oauth";
 
-const prisma = new PrismaClient();
+
 
 export async function GET(request: Request) {
   try {

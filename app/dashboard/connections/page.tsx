@@ -829,7 +829,7 @@ export default function ConnectionsPage() {
 
       <main
         className={`flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="p-4 sm:p-6">
@@ -1254,8 +1254,46 @@ export default function ConnectionsPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-[860px] w-full table-fixed">
+              <>
+              <div className="space-y-3 p-4 lg:hidden">
+                {connectedAssets.map((conn) => {
+                  const effectiveStatus = effectiveConnectionStatus(conn.status, conn.credentialStatus);
+                  const isActive = normalizeConnectionStatus(conn.status) === "active";
+                  const needsReconnect = effectiveStatus === "reconnect_required";
+                  const actionLoading = connectionActionId === conn.id;
+                  return (
+                    <article key={conn.id} className="rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h4 className="truncate text-sm font-semibold text-[var(--text-main)]">{conn.assetName}</h4>
+                          <p className="mt-1 text-xs text-[var(--text-muted)]">{platformLabel(conn.platform)}</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${statusBadgeClass(conn.status, conn.credentialStatus)}`}>
+                          {statusLabel(conn.status, conn.credentialStatus)}
+                        </span>
+                      </div>
+                      {conn.reconnectReason && <p className="mt-3 text-xs text-[var(--text-muted)]">{conn.reconnectReason}</p>}
+                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--border-soft)] pt-3">
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          Connected {new Date(conn.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
+                        </span>
+                        {isActive && !needsReconnect ? (
+                          <button type="button" onClick={() => void openDisconnectModal(conn)} className="inline-flex items-center gap-1.5 rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600">
+                            <Unplug className="h-3.5 w-3.5" /> Disconnect
+                          </button>
+                        ) : (
+                          <button type="button" disabled={actionLoading} onClick={() => void reconnectAsset(conn)} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-main)] disabled:opacity-50">
+                            <RefreshCcw className={`h-3.5 w-3.5 ${actionLoading ? "animate-spin" : ""}`} />
+                            {actionLoading ? "Reconnecting..." : "Reconnect"}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <div className="hidden overflow-x-auto lg:block">
+                <table className="min-w-[720px] w-full table-fixed">
                   <thead>
                     <tr className="border-b border-[var(--border-soft)]">
                       <th className="w-[30%] text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
@@ -1355,6 +1393,7 @@ export default function ConnectionsPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
 

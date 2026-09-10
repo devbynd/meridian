@@ -259,7 +259,7 @@ if (status === "loading" || (isAdmin && loading)) {
                 
                         <main
                           className={`flex-1 p-6 transition-all duration-300 ${
-                            sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+                            sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
                           }`}
                         >
                             <div className="p-4 sm:p-6">
@@ -282,7 +282,7 @@ if (status === "loading" || (isAdmin && loading)) {
               
                       <main
                         className={`flex-1 p-6 transition-all duration-300 ${
-                          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+                          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
                         }`}
                       >
                                                     <div className="p-4 sm:p-6">

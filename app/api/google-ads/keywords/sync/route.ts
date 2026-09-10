@@ -1,9 +1,10 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import { generateKeywordHistoricalMetrics } from "@/lib/google-keyword-metrics";
 import { normalizeKeywordSettings } from "@/lib/keyword-settings";
 
-const prisma = new PrismaClient();
+
 
 const text = (value: unknown) =>
   typeof value === "string" && value.trim() ? value.trim() : "";

@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import Sidebar from "@/components/sidebar";
-import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
+import AdsSkeleton from "@/components/skeletons/AdsSkeleton";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -293,7 +293,7 @@ function TikTokCampaignList() {
       : campaigns;
   }, [campaigns, query]);
 
-  if (status === "loading") return <AudienceSkeleton />;
+  if (status === "loading") return <AdsSkeleton platform="TikTok Ads" />;
   return (
     <div className="flex min-h-screen bg-[var(--app-bg)]">
       <Sidebar
@@ -301,9 +301,9 @@ function TikTokCampaignList() {
         onToggle={() => setCollapsed((value) => !value)}
       />
       <main
-        className={`ml-0 min-w-0 w-full transition-all duration-300 ${collapsed ? "lg:ml-20 lg:w-[calc(100%-5rem)]" : "lg:ml-56 lg:w-[calc(100%-14rem)]"}`}
+        className={`ml-0 min-w-0 w-full transition-all duration-300 ${collapsed ? "min-[1201px]:ml-20 min-[1201px]:w-[calc(100%-5rem)]" : "min-[1201px]:ml-56 min-[1201px]:w-[calc(100%-14rem)]"}`}
       >
-        <div className="p-4 sm:p-6">
+        <div className="p-4 pt-12 sm:p-6 sm:pt-6">
           <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h1 className="text-lg font-black text-[var(--text-main)]">
@@ -362,12 +362,14 @@ function TikTokCampaignList() {
           ) : (
             <>
               <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                   <span className="text-xs font-semibold text-[var(--text-main)]">Date Range:</span>
-                  <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs" />
-                  <span className="text-xs text-[var(--text-muted)]">to</span>
-                  <input type="date" value={end} onChange={(event) => setEnd(event.target.value)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs" />
-                  <div className="flex flex-wrap gap-2 ml-0 lg:ml-auto">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs sm:flex-none" />
+                    <span className="text-xs text-[var(--text-muted)]">to</span>
+                    <input type="date" value={end} onChange={(event) => setEnd(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs sm:flex-none" />
+                  </div>
+                  <div className="ml-0 flex flex-wrap gap-2 lg:ml-auto">
                     {([["last7", "Last 7 days"], ["last30", "Last 30 days"], ["thisMonth", "This month"], ["allTime", "All time"]] as const).map(([preset, text]) => (
                       <button key={preset} type="button" disabled={preset === "allTime" && !availableStart} onClick={() => applyPreset(preset)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${datePreset === preset ? "border-[#FE2C55] bg-[#FE2C55] text-white" : "border-[var(--border-soft)] text-[var(--text-muted)]"} disabled:cursor-not-allowed disabled:opacity-50`}>{text}</button>
                     ))}
@@ -380,16 +382,19 @@ function TikTokCampaignList() {
                 </p>
               </section>
               <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
-                <label className="flex max-w-xl items-center gap-3 text-xs font-semibold text-[var(--text-main)]">
-                  Search Campaigns:
+                <div className="flex max-w-xl flex-col gap-2 text-xs font-semibold text-[var(--text-main)] sm:flex-row sm:items-center sm:gap-3">
+                  <label htmlFor="tiktok-campaign-search" className="shrink-0">
+                    Search Campaigns:
+                  </label>
                   <input
+                    id="tiktok-campaign-search"
                     type="search"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Search by name, ID, status, or objective..."
                     className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs font-normal outline-none focus:ring-2 focus:ring-[var(--primary)]"
                   />
-                </label>
+                </div>
               </section>
               <section className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
                 <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
@@ -402,7 +407,7 @@ function TikTokCampaignList() {
                       groups, and ads.
                     </p>
                   </div>
-                  <div className="text-right text-xs text-[var(--text-muted)]">
+                  <div className="text-left text-xs text-[var(--text-muted)] lg:text-right">
                     <p className="font-semibold">{filtered.length} campaigns</p>
                     {lastUpdated && (
                       <p className="mt-1 text-[10px]">
@@ -412,9 +417,65 @@ function TikTokCampaignList() {
                   </div>
                 </div>
                 {loading ? (
-                  <AudienceSkeleton />
+                  <AdsSkeleton platform="TikTok Ads" />
                 ) : (
-                  <div className="overflow-x-auto">
+                  <>
+                    <div className="space-y-3 lg:hidden">
+                      {filtered.length ? (
+                        filtered.map((campaign) => {
+                          const href = `/dashboard/ads/tiktok/campaigns/${encodeURIComponent(campaign.campaignId)}?${new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd })}`;
+                          return (
+                            <Link
+                              key={campaign.campaignId}
+                              href={href}
+                              className="block rounded-lg border border-[var(--border-soft)] p-4 transition hover:bg-[var(--app-bg)]"
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                                    {campaign.campaignName}
+                                  </p>
+                                  <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                                    {campaign.campaignId}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(campaign.status)}`}
+                                >
+                                  {label(campaign.status)}
+                                </span>
+                              </div>
+                              <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                    Objective
+                                  </p>
+                                  <p className="mt-1 text-[var(--text-main)]">
+                                    {label(campaign.objective)}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                    Budget
+                                  </p>
+                                  <p className="mt-1 text-[var(--text-main)]">
+                                    {campaign.budget == null
+                                      ? "—"
+                                      : campaign.budget.toLocaleString()}
+                                  </p>
+                                </div>
+                              </div>
+                            </Link>
+                          );
+                        })
+                      ) : (
+                        <p className="py-12 text-center text-xs text-[var(--text-muted)]">
+                          No campaigns match your search.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="hidden overflow-x-auto lg:block">
                     <table className="w-full min-w-[680px] text-xs">
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-[var(--text-muted)]">
@@ -476,6 +537,7 @@ function TikTokCampaignList() {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </section>
             </>
@@ -717,7 +779,7 @@ function Empty({ title, text }: { title: string; text: string }) {
 
 export default function TikTokAdsPage() {
   return (
-    <Suspense fallback={<AudienceSkeleton />}>
+    <Suspense fallback={<AdsSkeleton platform="TikTok Ads" />}>
       <TikTokCampaignList />
     </Suspense>
   );

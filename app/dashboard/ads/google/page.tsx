@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import Sidebar from "@/components/sidebar";
-import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
+import AdsSkeleton from "@/components/skeletons/AdsSkeleton";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
@@ -273,7 +273,7 @@ function GoogleAdsPageContent() {
       campaign.status?.toUpperCase() === "ACTIVE",
   ).length;
 
-  if (status === "loading") return <AudienceSkeleton />;
+  if (status === "loading") return <AdsSkeleton platform="Google Ads" />;
 
   return (
     <div className="flex min-h-screen min-w-0 bg-[var(--app-bg)]">
@@ -507,9 +507,83 @@ function GoogleAdsPageContent() {
                 </div>
 
                 {loading ? (
-                  <AudienceSkeleton />
+                  <AdsSkeleton platform="Google Ads" />
                 ) : (
-                  <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+                  <>
+                    <div className="space-y-3 sm:hidden">
+                      {filteredCampaigns.length ? (
+                        filteredCampaigns.map((campaign) => (
+                          <button
+                            key={campaign.campaignId}
+                            type="button"
+                            onClick={() => openCampaign(campaign.campaignId)}
+                            className="w-full rounded-lg border border-[var(--border-soft)] p-4 text-left transition hover:bg-[var(--app-bg)]"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                                  {campaign.campaignName}
+                                </p>
+                                <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                                  {campaign.campaignId}
+                                </p>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(
+                                  campaign.status,
+                                )}`}
+                              >
+                                {labelize(campaign.status)}
+                              </span>
+                            </div>
+
+                            <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  Type
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {labelize(campaign.channelType)}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  Budget
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {campaign.dailyBudget == null
+                                    ? "—"
+                                    : formatCurrency(campaign.dailyBudget)}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  Spend
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {formatCurrency(campaign.spend)}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                  Conversions
+                                </p>
+                                <p className="mt-1 text-[var(--text-main)]">
+                                  {campaign.conversions.toLocaleString()}
+                                </p>
+                              </div>
+                            </div>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="py-12 text-center text-xs text-[var(--text-muted)]">
+                          No Google Ads data for this date range. Click Sync Now
+                          to fetch it.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="hidden max-w-full overflow-x-auto overscroll-x-contain pb-1 sm:block">
                     <table className="w-full min-w-[1120px] table-fixed text-sm">
                       <thead>
                         <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
@@ -612,6 +686,7 @@ function GoogleAdsPageContent() {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </section>
             </>
@@ -624,7 +699,7 @@ function GoogleAdsPageContent() {
 
 export default function GoogleAdsPage() {
   return (
-    <Suspense fallback={<AudienceSkeleton />}>
+    <Suspense fallback={<AdsSkeleton platform="Google Ads" />}>
       <GoogleAdsPageContent />
     </Suspense>
   );

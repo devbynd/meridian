@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getInstagramFromPage } from "@/lib/meta/facebook";
 
-const prisma = new PrismaClient();
+
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

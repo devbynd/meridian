@@ -304,7 +304,65 @@ function PageContent() {
           </p>
         </div>
       </div>
-      <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+      <div className="space-y-3 sm:hidden">
+        {rows.length ? (
+          rows.map((row) => {
+            const keyword = title === "Keywords" ? (row as Keyword) : null;
+            const ad = title === "Ads" ? (row as Ad) : null;
+            const id = keyword?.keywordId || ad?.adId || "";
+            return (
+              <article
+                key={id}
+                className="rounded-lg border border-[var(--border-soft)] p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                      {keyword?.keywordText || ad?.adName}
+                    </p>
+                    <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                      ID {id}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle(row.status)}`}
+                  >
+                    {label(row.status)}
+                  </span>
+                </div>
+
+                <div className="mt-3">
+                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    {title === "Keywords" ? "Match Type" : "Ad Type"}
+                  </p>
+                  <p className="mt-1 text-xs text-[var(--text-main)]">
+                    {label(keyword?.matchType || ad?.adType)}
+                  </p>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                  {selected.map((column) => (
+                    <div key={column}>
+                      <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                        {COLUMNS.find((item) => item.id === column)?.label}
+                      </p>
+                      <p className="mt-1 text-[var(--text-main)]">
+                        {value(column, row[column])}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            );
+          })
+        ) : (
+          <p className="py-10 text-center text-xs text-[var(--text-muted)]">
+            No {title.toLowerCase()} found for this date range.
+          </p>
+        )}
+      </div>
+
+      <div className="hidden max-w-full overflow-x-auto overscroll-x-contain pb-1 sm:block">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">

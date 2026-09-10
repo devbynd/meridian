@@ -1,8 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
-const prisma = new PrismaClient();
+
 const analyticsDataClient = new BetaAnalyticsDataClient();
 
 const TRAFFIC_TYPES = new Set([

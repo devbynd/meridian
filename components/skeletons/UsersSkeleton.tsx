@@ -4,71 +4,48 @@ import Skeleton from "react-loading-skeleton";
 
 export default function UsersSkeleton() {
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      {/* Sidebar */}
-      <div className="w-56 h-screen bg-white border-r border-gray-100 p-4">
-        <Skeleton height={52} width={180} />
-
+    <div className="min-h-screen bg-[var(--app-bg)] lg:flex">
+      <div className="hidden w-56 shrink-0 border-r border-[var(--border-soft)] bg-[var(--card-bg)] p-4 min-[1201px]:block">
+        <Skeleton height={42} width={150} />
         <div className="mt-10 space-y-5">
-          {[...Array(7)].map((_, i) => (
-            <Skeleton key={i} height={20} width={150} />
-          ))}
+          {[...Array(7)].map((_, i) => <Skeleton key={i} height={18} width={150} />)}
         </div>
       </div>
 
-      {/* Main */}
-      <main className="flex-1 p-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
+      <main className="min-w-0 flex-1 p-4 sm:p-6">
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <Skeleton height={30} width={220} />
-            <Skeleton height={14} width={280} className="mt-2" />
+            <Skeleton height={24} width={190} />
+            <Skeleton className="mt-2" height={14} width={270} />
           </div>
-
-          <Skeleton height={40} width={130} borderRadius={999} />
+          <Skeleton height={36} width={110} borderRadius={999} />
         </div>
 
-        {/* Search */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 mt-6">
-          <Skeleton height={44} borderRadius={12} />
-        </div>
-
-        {/* Table */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm mt-4 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-            <div>
-              <Skeleton height={22} width={140} />
-              <Skeleton height={14} width={90} className="mt-2" />
+        <div className="mt-6 rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
+          <Skeleton height={18} width={140} />
+          <Skeleton className="mt-5" height={40} borderRadius={10} />
+          <div className="mt-5 rounded-xl border border-[var(--border-soft)] p-4">
+            <Skeleton height={16} width={110} />
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[...Array(4)].map((_, i) => <Skeleton key={i} height={38} borderRadius={8} />)}
             </div>
           </div>
+          <Skeleton className="mt-5 ml-auto" height={34} width={120} borderRadius={999} />
+        </div>
 
-          {/* Header */}
-          <div className="grid grid-cols-5 gap-4 px-5 py-4 border-b border-gray-100">
-            {[...Array(5)].map((_, i) => (
-              <Skeleton key={i} height={14} />
-            ))}
-          </div>
-
-          {/* Rows */}
+        <div className="mt-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+          <Skeleton height={18} width={120} />
+          <div className="mt-5 space-y-4">
           {[...Array(6)].map((_, i) => (
-            <div
-              key={i}
-              className="grid grid-cols-5 gap-4 px-5 py-5 border-b border-gray-50 last:border-0 items-center"
-            >
-              <div className="flex items-center gap-3">
-                <Skeleton circle width={38} height={38} />
-                <div>
-                  <Skeleton height={16} width={120} />
-                  <Skeleton height={12} width={90} className="mt-2" />
-                </div>
-              </div>
-
-              <Skeleton height={20} width={80} />
-              <Skeleton height={24} width={70} borderRadius={999} />
-              <Skeleton height={20} width={110} />
-              <Skeleton height={20} width={90} />
+            <div key={i} className="grid grid-cols-1 gap-2 border-b border-[var(--border-soft)] pb-4 sm:grid-cols-5 sm:items-center sm:gap-4">
+              <Skeleton height={16} width={130} />
+              <Skeleton height={13} width={170} />
+              <Skeleton height={22} width={65} borderRadius={999} />
+              <Skeleton height={13} width={110} />
+              <Skeleton height={13} width={80} />
             </div>
           ))}
+          </div>
         </div>
       </main>
     </div>

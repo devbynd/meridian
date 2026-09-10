@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
-const prisma = new PrismaClient();
+
 
 function normalizeCustomerId(value: unknown) {
   return typeof value === "string" ? value.replace(/\D/g, "") : "";

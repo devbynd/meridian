@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/permissions";
 
-const prisma = new PrismaClient();
+
 
 function hydrateClientsWithTokens(clients: any[], tokens: any[]) {
   const tokenMap = new Map(tokens.map((token) => [token.assetId, token]));

@@ -524,7 +524,7 @@ function PerformancePageContent() {
 
         <main
           className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-            sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+            sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
           }`}
         >
           <div className="p-4 sm:p-6">
@@ -551,7 +551,7 @@ function PerformancePageContent() {
 
       <main
         className={`flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="p-4 sm:p-6">
@@ -867,29 +867,39 @@ function PerformancePageContent() {
                 row[metricConfig.engagementKey] !== undefined &&
                 row[metricConfig.engagementKey] !== null,
             ) ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={effectiveChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 10 }}
-                    tickFormatter={formatChartDate}
-                    minTickGap={28}
-                  />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip
-                    labelFormatter={(label) =>
-                      formatDisplayDate(String(label))
-                    }
-                  />
-                  <Legend />
-                  <Bar
-                    dataKey={metricConfig.engagementKey}
-                    fill="#FF5851"
-                    name={metricConfig.engagementLabel}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="min-w-0 h-[220px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={effectiveChartData}
+                    margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 10 }}
+                      tickFormatter={formatChartDate}
+                      minTickGap={28}
+                    />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip
+                      labelFormatter={(label) =>
+                        formatDisplayDate(String(label))
+                      }
+                    />
+                    <Legend
+                      wrapperStyle={{
+                        width: "100%",
+                        fontSize: "11px",
+                      }}
+                    />
+                    <Bar
+                      dataKey={metricConfig.engagementKey}
+                      fill="#FF5851"
+                      name={metricConfig.engagementLabel}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             ) : (
               <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                 <p className="text-xs text-[var(--text-muted)]">No data yet</p>
@@ -910,33 +920,43 @@ function PerformancePageContent() {
                 row[metricConfig.viewsKey] !== undefined &&
                 row[metricConfig.viewsKey] !== null,
             ) ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={effectiveChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 10 }}
-                    tickFormatter={formatChartDate}
-                    minTickGap={28}
-                  />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip
-                    labelFormatter={(label) =>
-                      formatDisplayDate(String(label))
-                    }
-                  />
-                  <Legend />
-                  <Line
-                    type="linear"
-                    dataKey={metricConfig.viewsKey}
-                    stroke="#A882DD"
-                    strokeWidth={2}
-                    dot={false}
-                    connectNulls={false}
-                    name={metricConfig.viewsLabel}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <div className="min-w-0 h-[220px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={effectiveChartData}
+                    margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 10 }}
+                      tickFormatter={formatChartDate}
+                      minTickGap={28}
+                    />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip
+                      labelFormatter={(label) =>
+                        formatDisplayDate(String(label))
+                      }
+                    />
+                    <Legend
+                      wrapperStyle={{
+                        width: "100%",
+                        fontSize: "11px",
+                      }}
+                    />
+                    <Line
+                      type="linear"
+                      dataKey={metricConfig.viewsKey}
+                      stroke="#A882DD"
+                      strokeWidth={2}
+                      dot={false}
+                      connectNulls={false}
+                      name={metricConfig.viewsLabel}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             ) : (
               <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                 <p className="text-xs text-[var(--text-muted)]">No data yet</p>

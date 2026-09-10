@@ -1,6 +1,7 @@
 "use client";
 
 import Sidebar from "@/components/sidebar";
+import KeywordTableSkeleton from "@/components/skeletons/KeywordTableSkeleton";
 import {
   ChevronLeft,
   ChevronRight,
@@ -1059,14 +1060,7 @@ const blob = new Blob([csvContent], {
                     </tr>
                   )}
                   {loading && (
-                    <tr>
-                      <td
-                        colSpan={columnLabels.length + 1}
-                        className="px-5 py-12 text-center text-xs text-[var(--text-muted)]"
-                      >
-                        Loading keywords...
-                      </td>
-                    </tr>
+                    <KeywordTableSkeleton columnCount={columnLabels.length + 1} />
                   )}
                 </tbody>
               </table>

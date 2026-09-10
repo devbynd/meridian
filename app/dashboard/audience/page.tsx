@@ -403,7 +403,7 @@ function AudiencePageContent() {
         />
         <main
           className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-            sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+            sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
           }`}
         >
           <div className="p-4 sm:p-6">
@@ -428,7 +428,7 @@ function AudiencePageContent() {
 
       <main
         className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "lg:ml-20" : "lg:ml-56"
+          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
         }`}
       >
         <div className="p-4 sm:p-6">
@@ -705,25 +705,35 @@ function AudiencePageContent() {
             </p>
 
             {availableGrowthRows.length > 0 ? (
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={followerGrowthData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 10 }}
-                    tickFormatter={formatChartDate}
-                    minTickGap={28}
-                  />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar
-                    dataKey="daily_growth"
-                    fill="#FF5851"
-                    name="New Followers"
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="h-[220px] min-w-0 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={followerGrowthData}
+                    margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 10 }}
+                      tickFormatter={formatChartDate}
+                      minTickGap={28}
+                    />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip />
+                    <Legend
+                      wrapperStyle={{
+                        width: "100%",
+                        fontSize: "11px",
+                      }}
+                    />
+                    <Bar
+                      dataKey="daily_growth"
+                      fill="#FF5851"
+                      name="New Followers"
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             ) : (
               <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                 <p className="text-xs text-[var(--text-muted)]">No data yet</p>
@@ -749,18 +759,23 @@ function AudiencePageContent() {
                     Current followers by age group
                   </p>
                   {ageDistributionData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <BarChart data={ageDistributionData}>
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke="#f0f0f0"
-                        />
-                        <XAxis dataKey="ageGroup" tick={{ fontSize: 10 }} />
-                        <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip />
-                        <Bar dataKey="value" fill="#A882DD" name="Audience" />
-                      </BarChart>
-                    </ResponsiveContainer>
+                    <div className="h-[220px] min-w-0 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={ageDistributionData}
+                          margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="#f0f0f0"
+                          />
+                          <XAxis dataKey="ageGroup" tick={{ fontSize: 10 }} />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <Tooltip />
+                          <Bar dataKey="value" fill="#A882DD" name="Audience" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
                   ) : (
                     <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                       <p className="text-xs text-[var(--text-muted)]">
@@ -778,36 +793,41 @@ function AudiencePageContent() {
                     Current followers by gender
                   </p>
                   {genderDistributionData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={220}>
-                      <BarChart data={genderDistributionData}>
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke="#f0f0f0"
-                        />
-                        <XAxis
-                          dataKey="gender"
-                          tick={{ fontSize: 10 }}
-                          tickFormatter={(value: string) =>
-                            value === "M"
-                              ? "Male"
-                              : value === "F"
-                                ? "Female"
-                                : value
-                          }
-                        />
-                        <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip
-                          labelFormatter={(value) =>
-                            value === "M"
-                              ? "Male"
-                              : value === "F"
-                                ? "Female"
-                                : String(value)
-                          }
-                        />
-                        <Bar dataKey="value" fill="#FF5851" name="Audience" />
-                      </BarChart>
-                    </ResponsiveContainer>
+                    <div className="h-[220px] min-w-0 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={genderDistributionData}
+                          margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="#f0f0f0"
+                          />
+                          <XAxis
+                            dataKey="gender"
+                            tick={{ fontSize: 10 }}
+                            tickFormatter={(value: string) =>
+                              value === "M"
+                                ? "Male"
+                                : value === "F"
+                                  ? "Female"
+                                  : value
+                            }
+                          />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <Tooltip
+                            labelFormatter={(value) =>
+                              value === "M"
+                                ? "Male"
+                                : value === "F"
+                                  ? "Female"
+                                  : String(value)
+                            }
+                          />
+                          <Bar dataKey="value" fill="#FF5851" name="Audience" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
                   ) : (
                     <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
                       <p className="text-xs text-[var(--text-muted)]">
@@ -830,30 +850,28 @@ function AudiencePageContent() {
                 </p>
 
                 {topCitiesData.length > 0 ? (
-                  <div className="overflow-x-auto">
-                    <div className="min-w-[540px]">
-                      <ResponsiveContainer width="100%" height={260}>
-                        <BarChart
-                          data={topCitiesData}
-                          layout="vertical"
-                          margin={{ top: 4, right: 16, bottom: 4, left: 96 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="#f0f0f0"
-                          />
-                          <XAxis type="number" tick={{ fontSize: 10 }} />
-                          <YAxis
-                            dataKey="city"
-                            type="category"
-                            tick={{ fontSize: 10 }}
-                            width={96}
-                          />
-                          <Tooltip />
-                          <Bar dataKey="value" fill="#A882DD" name="Audience" />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
+                  <div className="h-[260px] min-w-0 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={topCitiesData}
+                        layout="vertical"
+                        margin={{ top: 4, right: 8, bottom: 4, left: 4 }}
+                      >
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          stroke="#f0f0f0"
+                        />
+                        <XAxis type="number" tick={{ fontSize: 10 }} />
+                        <YAxis
+                          dataKey="city"
+                          type="category"
+                          tick={{ fontSize: 10 }}
+                          width={88}
+                        />
+                        <Tooltip />
+                        <Bar dataKey="value" fill="#A882DD" name="Audience" />
+                      </BarChart>
+                    </ResponsiveContainer>
                   </div>
                 ) : (
                   <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">

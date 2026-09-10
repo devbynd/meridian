@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
@@ -14,7 +14,7 @@ import {
   encryptGoogleAdsRefreshToken,
 } from "@/lib/google-ads-token";
 
-const prisma = new PrismaClient();
+
 
 type OAuthState = {
   state: string;

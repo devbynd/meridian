@@ -1,8 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import { sanitizeKeywordSettings } from "@/lib/keyword-settings";
 
-const prisma = new PrismaClient();
+
 
 const text = (value: unknown) =>
   typeof value === "string" && value.trim() ? value.trim() : "";

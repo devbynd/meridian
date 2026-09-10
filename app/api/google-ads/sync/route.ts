@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import {
   GOOGLE_ADS_API_VERSION,
@@ -8,7 +8,7 @@ import {
   normalizeGoogleAdsCustomerId,
 } from "@/lib/google-ads-oauth";
 
-const prisma = new PrismaClient();
+
 
 type GoogleAdsRow = {
   customer?: {

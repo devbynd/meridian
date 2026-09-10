@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import {
   GOOGLE_ADS_API_VERSION,
   getGoogleAdsAccessToken,
@@ -6,7 +6,7 @@ import {
   normalizeGoogleAdsCustomerId,
 } from "@/lib/google-ads-oauth";
 
-const prisma = new PrismaClient();
+
 
 export type KeywordLocationOption = {
   label: string;

@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import {
   getPageBasicInfo,
@@ -7,7 +7,7 @@ import {
   getInstagramPosts,
 } from "@/lib/meta/facebook";
 
-const prisma = new PrismaClient();
+
 const BASE_URL = "https://graph.facebook.com/v25.0";
 const META_RECONNECT_REQUIRED = "META_RECONNECT_REQUIRED";
 

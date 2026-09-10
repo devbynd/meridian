@@ -1,8 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import { decryptGoogleAdsRefreshToken } from "@/lib/google-ads-token";
 
-const prisma = new PrismaClient();
+
 
 export async function DELETE(request: Request) {
   try {

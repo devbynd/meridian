@@ -1098,8 +1098,8 @@ function TrafficPageContent() {
                     </div>
 
                     {normalizedDailyTrendData.length > 0 ? (
-                      <div className="overflow-x-auto overscroll-x-contain pb-2">
-                        <div className="h-80 min-w-[640px] sm:min-w-0">
+                      <div className="min-w-0 pb-2">
+                        <div className="h-64 min-w-0 sm:h-80">
                           <ResponsiveContainer width="100%" height="100%">
                             <LineChart
                               data={normalizedDailyTrendData}
@@ -1112,6 +1112,7 @@ function TrafficPageContent() {
                               <XAxis
                                 dataKey="date"
                                 tickFormatter={formatChartDate}
+                                interval="preserveStartEnd"
                                 tick={{
                                   fontSize: 10,
                                   fill: "var(--text-muted)",
@@ -1207,7 +1208,41 @@ function TrafficPageContent() {
                     )}
                   </>
                 ) : (
-                  <div className="max-w-full overflow-x-auto overscroll-x-contain">
+                  <>
+                    <div className="sm:hidden">
+                    {normalizedDailyTrendData.length > 0 ? (
+                      <div className="space-y-3">
+                        {normalizedDailyTrendData.map((item) => (
+                          <article
+                            key={item.date}
+                            className="rounded-lg border border-[var(--border-soft)] p-4"
+                          >
+                            <p className="text-xs font-semibold text-[var(--text-main)]">
+                              {formatDisplayDate(item.date)}
+                            </p>
+                            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                              {metricSettings.performanceTable.map((metric) => (
+                                <div key={metric}>
+                                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                    {TRAFFIC_METRIC_LABELS[metric]}
+                                  </p>
+                                  <p className="mt-1 text-[var(--text-main)]">
+                                    {formatTrafficMetric(metric, item[metric])}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="py-10 text-center text-xs text-[var(--text-muted)]">
+                        No traffic data for this date range
+                      </p>
+                    )}
+                    </div>
+
+                    <div className="hidden max-w-full overflow-x-auto overscroll-x-contain sm:block">
                     <table
                       className="w-full text-sm"
                       style={{
@@ -1264,7 +1299,8 @@ function TrafficPageContent() {
                         )}
                       </tbody>
                     </table>
-                  </div>
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -1278,7 +1314,45 @@ function TrafficPageContent() {
                     Traffic sources ranked by sessions
                   </p>
 
-                  <div className="overflow-x-auto overscroll-x-contain">
+                  <div className="sm:hidden">
+                    {topSourcesWithShare.length > 0 ? (
+                      <div className="space-y-3">
+                        {topSourcesWithShare.slice(0, 8).map((item) => (
+                          <article
+                            key={item.source}
+                            className="rounded-lg border border-[var(--border-soft)] p-4"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="min-w-0 break-words text-sm font-semibold text-[var(--text-main)]">
+                                {item.source}
+                              </p>
+                              <span className="shrink-0 text-xs font-semibold text-[var(--text-main)]">
+                                {item.share.toFixed(1)}%
+                              </span>
+                            </div>
+                            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                              {metricSettings.topSources.map((metric) => (
+                                <div key={metric}>
+                                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                    {TRAFFIC_METRIC_LABELS[metric]}
+                                  </p>
+                                  <p className="mt-1 text-[var(--text-main)]">
+                                    {formatTrafficMetric(metric, item[metric])}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="py-10 text-center text-xs text-[var(--text-muted)]">
+                        No source data for the selected filters
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="hidden overflow-x-auto overscroll-x-contain sm:block">
                     <table
                       className="w-full whitespace-nowrap text-sm"
                       style={{
@@ -1356,7 +1430,40 @@ function TrafficPageContent() {
                     Pages receiving the most sessions
                   </p>
 
-                  <div className="overflow-x-auto overscroll-x-contain">
+                  <div className="sm:hidden">
+                    {normalizedLandingPageData.length > 0 ? (
+                      <div className="space-y-3">
+                        {normalizedLandingPageData.slice(0, 8).map((item) => (
+                          <article
+                            key={item.landingPage}
+                            className="rounded-lg border border-[var(--border-soft)] p-4"
+                          >
+                            <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                              {item.landingPage}
+                            </p>
+                            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                              {metricSettings.topLandingPages.map((metric) => (
+                                <div key={metric}>
+                                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                    {TRAFFIC_METRIC_LABELS[metric]}
+                                  </p>
+                                  <p className="mt-1 text-[var(--text-main)]">
+                                    {formatTrafficMetric(metric, item[metric])}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="py-10 text-center text-xs text-[var(--text-muted)]">
+                        No landing page data for the selected filters
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="hidden overflow-x-auto overscroll-x-contain sm:block">
                     <table
                       className="w-full whitespace-nowrap text-sm"
                       style={{
