@@ -1,6 +1,7 @@
 "use client";
 
 import Sidebar from "@/components/sidebar";
+import GoogleAdsViewTabs from "@/components/google-ads-view-tabs";
 import KeywordTableSkeleton from "@/components/skeletons/KeywordTableSkeleton";
 import {
   ChevronLeft,
@@ -758,6 +759,8 @@ const blob = new Blob([csvContent], {
               </button>
             </div>
           </header>
+
+          <GoogleAdsViewTabs active="keywords" clientId={clientId} />
 
           {!clientId && (
             <Notice text="Select a client workspace to manage its keyword list." />

@@ -19,26 +19,6 @@ type Campaign = {
 };
 type DatePreset = "last7" | "last30" | "thisMonth" | "allTime" | "custom";
 
-type ImportPreview = {
-  fileName: string;
-  rowsRead: number;
-  rowsReady: number;
-  rowsSkipped: number;
-  campaigns: number;
-  adGroups: number;
-  ads: number;
-  dateStart: string | null;
-  dateEnd: string | null;
-  levels: {
-    campaign: boolean;
-    adGroup: boolean;
-    ad: boolean;
-  };
-  presentMetrics: string[];
-  missingMetrics: string[];
-  warnings: string[];
-};
-
 function dateString(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -89,20 +69,12 @@ function TikTokCampaignList() {
   const [end, setEnd] = useState(initialEnd);
   const [appliedStart, setAppliedStart] = useState(initialStart);
   const [appliedEnd, setAppliedEnd] = useState(initialEnd);
-  const [datePreset, setDatePreset] = useState<DatePreset>("custom");
+  const [datePreset, setDatePreset] = useState<DatePreset>(
+    searchParams.get("start") && searchParams.get("end") ? "custom" : "allTime",
+  );
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [importOpen, setImportOpen] = useState(false);
-  const [reportFile, setReportFile] = useState<File | null>(null);
-  const [importPreview, setImportPreview] = useState<ImportPreview | null>(
-    null,
-  );
-  const [previewing, setPreviewing] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState("");
-  const [importMessage, setImportMessage] = useState("");
-
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
@@ -119,6 +91,7 @@ function TikTokCampaignList() {
         start: appliedStart,
         end: appliedEnd,
       });
+      if (datePreset === "allTime") params.set("allTime", "1");
       const response = await fetch(`/api/tiktok-ads/campaigns?${params}`, {
         cache: "no-store",
       });
@@ -130,6 +103,12 @@ function TikTokCampaignList() {
       setLastUpdated(data.lastSyncedAt || null);
       setAvailableStart(data.availableStart || null);
       setAvailableEnd(data.availableEnd || null);
+      if (datePreset === "allTime" && data.availableStart && data.availableEnd) {
+        setStart(data.availableStart);
+        setEnd(data.availableEnd);
+        setAppliedStart(data.availableStart);
+        setAppliedEnd(data.availableEnd);
+      }
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -139,7 +118,7 @@ function TikTokCampaignList() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, appliedStart, appliedEnd]);
+  }, [status, clientId, appliedStart, appliedEnd, datePreset]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -191,94 +170,6 @@ function TikTokCampaignList() {
     updateUrl(nextStartValue, nextEndValue);
   };
 
-  const previewReport = async () => {
-    if (!reportFile || !clientId) return;
-    setPreviewing(true);
-    setImportError("");
-    try {
-      const form = new FormData();
-      form.set("clientId", clientId);
-      form.set("file", reportFile);
-      form.set("mode", "preview");
-      const response = await fetch("/api/tiktok-ads/import", {
-        method: "POST",
-        body: form,
-      });
-      const data = await response.json();
-      if (!response.ok || data.error)
-        throw new Error(data.error || "Unable to review the TikTok report.");
-      setImportPreview(data as ImportPreview);
-    } catch (requestError) {
-      setImportError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unable to review the TikTok report.",
-      );
-    } finally {
-      setPreviewing(false);
-    }
-  };
-
-  const importReport = async () => {
-    if (!reportFile || !clientId) return;
-    setImporting(true);
-    setImportError("");
-    setImportMessage("");
-    try {
-      const form = new FormData();
-      form.set("clientId", clientId);
-      form.set("file", reportFile);
-      form.set("mode", "import");
-      form.set("confirmed", "true");
-      const response = await fetch("/api/tiktok-ads/import", {
-        method: "POST",
-        body: form,
-      });
-      const data = await response.json();
-      if (!response.ok || data.error)
-        throw new Error(data.error || "Unable to import the TikTok report.");
-      setImportMessage(
-        `Imported ${data.imported.toLocaleString()} rows across ${data.campaigns.toLocaleString()} campaigns, ${data.adGroups.toLocaleString()} ad groups, and ${data.ads.toLocaleString()} ads.`,
-      );
-      setImportOpen(false);
-      setReportFile(null);
-      setImportPreview(null);
-      setConnected(true);
-      if (importPreview?.dateStart && importPreview.dateEnd) {
-        setStart(importPreview.dateStart);
-        setEnd(importPreview.dateEnd);
-        setAppliedStart(importPreview.dateStart);
-        setAppliedEnd(importPreview.dateEnd);
-        setDatePreset("custom");
-        updateUrl(importPreview.dateStart, importPreview.dateEnd);
-      }
-      await load();
-    } catch (requestError) {
-      setImportError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unable to import the TikTok report.",
-      );
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const closeImport = () => {
-    if (previewing || importing) return;
-    setImportOpen(false);
-    setReportFile(null);
-    setImportPreview(null);
-    setImportError("");
-  };
-
-  const openImport = () => {
-    setImportError("");
-    setReportFile(null);
-    setImportPreview(null);
-    setImportOpen(true);
-  };
-
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return needle
@@ -317,24 +208,10 @@ function TikTokCampaignList() {
                 breakdown.
               </p>
             </div>
-            {clientId && connected && !loading && (
-              <button
-                type="button"
-                onClick={openImport}
-                className="rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white"
-              >
-                Import Report
-              </button>
-            )}
           </header>
           {error && (
             <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
               {error}
-            </div>
-          )}
-          {importMessage && (
-            <div className="mb-4 rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs text-emerald-700">
-              {importMessage}
             </div>
           )}
           {!clientId ? (
@@ -348,16 +225,11 @@ function TikTokCampaignList() {
                 No TikTok Ads data yet
               </h2>
               <p className="mx-auto my-3 max-w-xl text-sm text-[var(--text-muted)]">
-                Import a CSV or XLSX report exported from TikTok Ads Manager to
-                view campaign performance.
+                Connect a TikTok Ads account to view campaign performance.
               </p>
-              <button
-                type="button"
-                onClick={openImport}
-                className="rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white"
-              >
-                Import Report
-              </button>
+              <Link href={`/dashboard/connections?${new URLSearchParams({ clientId })}`} className="inline-block rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white">
+                Connect TikTok Ads
+              </Link>
             </div>
           ) : (
             <>
@@ -377,7 +249,7 @@ function TikTokCampaignList() {
                   </div>
                 </div>
                 <p className="mt-3 text-[10px] text-[var(--text-muted)]">
-                  Showing imported TikTok data from {displayDate(appliedStart)} to {displayDate(appliedEnd)}.
+                  Showing TikTok data from {displayDate(appliedStart)} to {displayDate(appliedEnd)}.
                   {availableStart && availableEnd && ` Available data: ${displayDate(availableStart)} to ${displayDate(availableEnd)}.`}
                 </p>
               </section>
@@ -544,226 +416,6 @@ function TikTokCampaignList() {
           )}
         </div>
       </main>
-      {importOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Import TikTok Ads report"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeImport();
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-base font-black text-[var(--text-main)]">
-                  {importPreview
-                    ? "Review TikTok Ads Report"
-                    : "Import TikTok Ads Report"}
-                </h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
-                  {importPreview
-                    ? "Nothing has been imported yet. Check the summary before continuing."
-                    : "Choose the CSV or XLSX file exactly as exported from TikTok Ads Manager."}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={previewing || importing}
-                onClick={closeImport}
-                className="rounded-lg px-2 py-1 text-lg text-[var(--text-muted)] hover:bg-[var(--app-bg)] disabled:opacity-50"
-                aria-label="Close import window"
-              >
-                ×
-              </button>
-            </div>
-            {importError && (
-              <div className="mt-4 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">
-                {importError}
-              </div>
-            )}
-            {!importPreview ? (
-              <>
-                <div className="my-5 rounded-xl border border-dashed border-[var(--border-soft)] bg-[var(--app-bg)] p-5">
-                  <label className="block text-xs font-bold text-[var(--text-main)]">
-                    Report file
-                    <input
-                      type="file"
-                      accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                      disabled={previewing || importing}
-                      onChange={(event) => {
-                        setImportError("");
-                        setImportPreview(null);
-                        setReportFile(event.target.files?.[0] || null);
-                      }}
-                      className="mt-2 block w-full text-xs text-[var(--text-muted)] file:mr-3 file:rounded-lg file:border-0 file:bg-[#FE2C55] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white"
-                    />
-                  </label>
-                  <p className="mt-3 text-[10px] leading-4 text-[var(--text-muted)]">
-                    Required: Date or By Day, Campaign ID, Campaign Name, and at
-                    least one supported metric. The review will clearly show
-                    missing optional columns before anything is imported.
-                  </p>
-                </div>
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={previewing}
-                    onClick={closeImport}
-                    className="rounded-lg border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!reportFile || previewing}
-                    onClick={() => void previewReport()}
-                    className="rounded-lg bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {previewing ? "Checking file..." : "Review File"}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="mt-5 rounded-lg bg-[var(--app-bg)] px-4 py-3">
-                  <p className="truncate text-xs font-bold text-[var(--text-main)]">
-                    {importPreview.fileName}
-                  </p>
-                  <p className="mt-1 text-[10px] text-[var(--text-muted)]">
-                    {importPreview.dateStart && importPreview.dateEnd
-                      ? `${importPreview.dateStart} to ${importPreview.dateEnd}`
-                      : "No date range detected"}
-                  </p>
-                </div>
-
-                <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {[
-                    ["Rows ready", importPreview.rowsReady],
-                    ["Rows skipped", importPreview.rowsSkipped],
-                    ["Campaigns", importPreview.campaigns],
-                    ["Metrics found", importPreview.presentMetrics.length],
-                  ].map(([title, value]) => (
-                    <div
-                      key={String(title)}
-                      className="rounded-lg border border-[var(--border-soft)] p-3"
-                    >
-                      <p className="text-[10px] text-[var(--text-muted)]">
-                        {title}
-                      </p>
-                      <p className="mt-1 text-base font-black text-[var(--text-main)]">
-                        {Number(value).toLocaleString()}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <section className="rounded-xl border border-[var(--border-soft)] p-4">
-                    <h3 className="text-xs font-black text-[var(--text-main)]">
-                      Dashboard breakdowns
-                    </h3>
-                    <div className="mt-3 space-y-2 text-xs">
-                      {[
-                        [
-                          "Campaigns",
-                          importPreview.levels.campaign,
-                          importPreview.campaigns,
-                        ],
-                        [
-                          "Ad groups",
-                          importPreview.levels.adGroup,
-                          importPreview.adGroups,
-                        ],
-                        [
-                          "Individual ads",
-                          importPreview.levels.ad,
-                          importPreview.ads,
-                        ],
-                      ].map(([name, available, count]) => (
-                        <div
-                          key={String(name)}
-                          className="flex items-center justify-between gap-3"
-                        >
-                          <span className="text-[var(--text-main)]">
-                            {name}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${available ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}
-                          >
-                            {available
-                              ? `${Number(count).toLocaleString()} found`
-                              : "Not available"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section className="rounded-xl border border-[var(--border-soft)] p-4">
-                    <h3 className="text-xs font-black text-[var(--text-main)]">
-                      Metric coverage
-                    </h3>
-                    <p className="mt-2 text-xs text-emerald-700">
-                      {importPreview.presentMetrics.join(", ")}
-                    </p>
-                    {importPreview.missingMetrics.length > 0 && (
-                      <p className="mt-2 text-[10px] leading-4 text-amber-700">
-                        Missing: {importPreview.missingMetrics.join(", ")}
-                      </p>
-                    )}
-                  </section>
-                </div>
-
-                {importPreview.warnings.length > 0 && (
-                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                    <h3 className="text-xs font-black text-amber-800">
-                      Please review
-                    </h3>
-                    <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-4 text-amber-800">
-                      {importPreview.warnings.map((warning) => (
-                        <li key={warning}>{warning}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <p className="mt-4 text-[10px] leading-4 text-[var(--text-muted)]">
-                  Re-importing the same campaign, ad group, or ad for the same
-                  date updates that saved daily record instead of duplicating
-                  it.
-                </p>
-
-                <div className="mt-5 flex flex-wrap justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={importing}
-                    onClick={() => {
-                      setImportError("");
-                      setReportFile(null);
-                      setImportPreview(null);
-                    }}
-                    className="rounded-lg border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
-                  >
-                    Choose Another File
-                  </button>
-                  <button
-                    type="button"
-                    disabled={importing}
-                    onClick={() => void importReport()}
-                    className="rounded-lg bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {importing
-                      ? "Importing..."
-                      : `Import ${importPreview.rowsReady.toLocaleString()} Rows`}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

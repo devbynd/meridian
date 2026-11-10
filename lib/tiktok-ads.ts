@@ -45,10 +45,17 @@ export async function tikTokRequest<T>(
   parameters: Record<string, string>,
 ) {
   const query = new URLSearchParams(parameters);
-  const response = await fetch(`${TIKTOK_API_BASE}${path}?${query}`, {
-    headers: { "Access-Token": accessToken },
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${TIKTOK_API_BASE}${path}?${query}`, {
+      headers: { "Access-Token": accessToken },
+      cache: "no-store",
+    });
+  } catch (error) {
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : "Network request failed";
+    console.error(`TikTok request ${path} failed: ${cause}`);
+    throw new Error(`Could not reach TikTok while requesting ${path}. Check the server connection and try again.`);
+  }
   const payload = await response.json();
 
   if (!response.ok || payload.code !== 0) {

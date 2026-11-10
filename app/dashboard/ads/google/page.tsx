@@ -3,6 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import Sidebar from "@/components/sidebar";
+import GoogleAdsViewTabs from "@/components/google-ads-view-tabs";
 import AdsSkeleton from "@/components/skeletons/AdsSkeleton";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -332,6 +333,8 @@ function GoogleAdsPageContent() {
               </button>
             </div>
           </header>
+
+          <GoogleAdsViewTabs active="campaigns" clientId={clientId} />
 
           {syncMessage && (
             <div

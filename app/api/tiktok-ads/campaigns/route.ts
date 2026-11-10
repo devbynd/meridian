@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const account = await prisma.tikTokAdsAccount.findFirst({ where: { clientId, status: "active" }, orderBy: { updatedAt: "desc" } });
     if (!account) return Response.json({ connected: false, campaigns: [] });
     const [rows, available] = await Promise.all([
-      prisma.tikTokCampaignMetric.findMany({ where: { tiktokAdsAccountId: account.id, date: dateRange(params.get("start"), params.get("end")) }, orderBy: { date: "desc" } }),
+      prisma.tikTokCampaignMetric.findMany({ where: { tiktokAdsAccountId: account.id, ...(params.get("allTime") === "1" ? {} : { date: dateRange(params.get("start"), params.get("end")) }) }, orderBy: { date: "desc" } }),
       prisma.tikTokCampaignMetric.aggregate({
         where: { tiktokAdsAccountId: account.id },
         _min: { date: true },
