@@ -52,7 +52,7 @@ export async function getPageBasicInfo(pageId: string, accessToken?: string) {
   return res.json();
 }
 
-export async function getPagePosts(pageId: string, accessToken?: string) {
+export async function getPagePosts(pageId: string, accessToken?: string, after?: string) {
   const token = accessToken;
 
   if (!token) {
@@ -75,8 +75,10 @@ export async function getPagePosts(pageId: string, accessToken?: string) {
   "shares",
   "attachments{media,type,target,url,subattachments{media,type,target,url}}",
 ].join(",");
+  const params = new URLSearchParams({ fields, access_token: token });
+  if (after) { params.set("after", after); params.set("limit", "12"); }
   const res = await fetch(
-    `${BASE_URL}/${pageId}/posts?fields=${fields}&access_token=${token}`,
+    `${BASE_URL}/${pageId}/posts?${params}`,
     { cache: "no-store" }
   );
 
@@ -152,7 +154,7 @@ const token = accessToken;
       : null,
     name: data.name || data.username || "Instagram",
   };
-}export async function getInstagramPosts(igId: string, accessToken?: string) {
+}export async function getInstagramPosts(igId: string, accessToken?: string, after?: string) {
 const token = accessToken;
   if (!token) {
   return {
@@ -172,8 +174,10 @@ const token = accessToken;
     "timestamp",
   ].join(",");
 
+  const params = new URLSearchParams({ fields, access_token: token });
+  if (after) { params.set("after", after); params.set("limit", "12"); }
   const res = await fetch(
-    `${BASE_URL}/${igId}/media?fields=${fields}&access_token=${token}`,
+    `${BASE_URL}/${igId}/media?${params}`,
     { cache: "no-store" }
   );
 

@@ -163,6 +163,10 @@ function DashboardPageContent() {
       : formatDateLocal(new Date());
   const [pageData, setPageData] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
+  const [visiblePosts, setVisiblePosts] = useState(12);
+  const [postsNextCursor, setPostsNextCursor] = useState<string | null>(null);
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+  const [morePostsError, setMorePostsError] = useState("");
   const [periodPostCount, setPeriodPostCount] = useState<number | null>(null);
   const [periodPostCountComplete, setPeriodPostCountComplete] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -197,6 +201,9 @@ function DashboardPageContent() {
   >("thisMonth");
   const [selectedPost, setSelectedPost] = useState<any>(null);
   const [platform, setPlatform] = useState<Platform>(initialPlatform);
+  const postsContext = `${clientId}:${platform}:${appliedStartDate}:${appliedEndDate}`;
+  const postsContextRef = useRef(postsContext);
+  postsContextRef.current = postsContext;
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [selectedReportItems, setSelectedReportItems] = useState<Set<string>>(
@@ -330,6 +337,10 @@ function DashboardPageContent() {
     setLatestAvailableDate(null);
     setConnectionIssue("");
     setConnectionIssueAction("");
+    setVisiblePosts(12);
+    setPostsNextCursor(null);
+    setLoadingMorePosts(false);
+    setMorePostsError("");
 
     const pageParams = new URLSearchParams({
       clientId,
@@ -370,6 +381,7 @@ function DashboardPageContent() {
 
         setPageData(pageRes?.page || null);
         setPosts(Array.isArray(pageRes?.posts) ? pageRes.posts : []);
+        setPostsNextCursor(typeof pageRes?.nextCursor === "string" ? pageRes.nextCursor : null);
         setPeriodPostCount(
           typeof pageRes?.periodPostCount === "number"
             ? pageRes.periodPostCount
@@ -468,6 +480,35 @@ function DashboardPageContent() {
   ]);
 
   const isInstagram = platform === "instagram";
+
+  const loadMorePosts = async () => {
+    if (!clientId || loadingMorePosts) return;
+    const nextVisible = visiblePosts + 12;
+    if (posts.length >= nextVisible || !postsNextCursor) {
+      setVisiblePosts(nextVisible);
+      return;
+    }
+    const requestContext = postsContext;
+    setLoadingMorePosts(true);
+    setMorePostsError("");
+    try {
+      const params = new URLSearchParams({ clientId, platform, postsOnly: "1", after: postsNextCursor });
+      const response = await fetch(`/api/meta/page?${params}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || result.error) throw new Error(result.error || "Unable to load more posts.");
+      if (postsContextRef.current !== requestContext) return;
+      setPosts((current) => {
+        const ids = new Set(current.map((post) => post.id));
+        return [...current, ...(Array.isArray(result.posts) ? result.posts.filter((post: { id: string }) => !ids.has(post.id)) : [])];
+      });
+      setPostsNextCursor(typeof result.nextCursor === "string" && result.nextCursor !== postsNextCursor ? result.nextCursor : null);
+      setVisiblePosts(nextVisible);
+    } catch (error) {
+      if (postsContextRef.current === requestContext) setMorePostsError(error instanceof Error ? error.message : "Unable to load more posts.");
+    } finally {
+      if (postsContextRef.current === requestContext) setLoadingMorePosts(false);
+    }
+  };
   const engagementKey = isInstagram
     ? "accounts_engaged"
     : "page_post_engagements";
@@ -1549,7 +1590,7 @@ function DashboardPageContent() {
               Recent Posts
             </h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-              {posts.slice(0, 12).map((post) => (
+              {posts.slice(0, visiblePosts).map((post) => (
                 <FacebookPostCard
                   key={post.id}
                   post={post}
@@ -1558,6 +1599,14 @@ function DashboardPageContent() {
                 />
               ))}
             </div>
+            {morePostsError && <p role="alert" className="mt-4 text-center text-xs text-red-600">{morePostsError}</p>}
+            {(visiblePosts < posts.length || postsNextCursor) && (
+              <div className="mt-4 flex justify-center">
+                <button type="button" onClick={() => void loadMorePosts()} disabled={loadingMorePosts} className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:opacity-50">
+                  {loadingMorePosts ? "Loading..." : "See More"}
+                </button>
+              </div>
+            )}
           </div>
 
           {selectedPost && (

@@ -31,6 +31,7 @@ type FacebookPostsResponse = {
   data?: unknown[];
   paging?: {
     next?: string;
+    cursors?: { after?: string };
   };
   error?: {
     message?: string;
@@ -123,6 +124,8 @@ export async function GET(request: Request) {
     const clientId = searchParams.get("clientId");
     const start = searchParams.get("start");
     const end = searchParams.get("end");
+    const postsOnly = searchParams.get("postsOnly") === "1";
+    const after = searchParams.get("after") || undefined;
 
     if (!clientId) {
       return Response.json(
@@ -202,6 +205,15 @@ export async function GET(request: Request) {
       );
     }
 
+    if (postsOnly) {
+      if (!after || after.length > 2048) return Response.json({ error: "A valid post cursor is required." }, { status: 400 });
+      const result = platform === "instagram"
+        ? await getInstagramPosts(asset.assetId, accessToken, after)
+        : await getPagePosts(asset.assetId, accessToken, after);
+      if (result?.error) return Response.json({ error: result.error.message || "Unable to load more posts." }, { status: 502 });
+      return Response.json({ posts: Array.isArray(result?.data) ? result.data : [], nextCursor: result?.paging?.next ? result.paging.cursors?.after || null : null });
+    }
+
     if (platform === "instagram") {
       const page = await getInstagramBasicInfo(asset.assetId, accessToken);
       const postsData = await getInstagramPosts(asset.assetId, accessToken);
@@ -209,6 +221,7 @@ export async function GET(request: Request) {
       return Response.json({
         page: page?.error ? null : page,
         posts: Array.isArray(postsData?.data) ? postsData.data : [],
+        nextCursor: postsData?.paging?.next ? postsData.paging.cursors?.after || null : null,
         periodPostCount: null,
         periodPostCountComplete: false,
         availablePlatforms,
@@ -227,6 +240,7 @@ export async function GET(request: Request) {
     return Response.json({
       page: page?.error ? null : page,
       posts: Array.isArray(postsData?.data) ? postsData.data : [],
+      nextCursor: postsData?.paging?.next ? postsData.paging.cursors?.after || null : null,
       periodPostCount: postCountResult.count,
       periodPostCountComplete: postCountResult.complete,
       periodPostCountError: postCountResult.error,

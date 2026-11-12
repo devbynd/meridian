@@ -75,6 +75,14 @@ function formatDateTime(value?: string | null) {
   });
 }
 
+function formatDisplayDate(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 function labelize(value?: string | null) {
   if (!value) return "—";
   return value
@@ -500,7 +508,7 @@ function GoogleAdsPageContent() {
                       All Google Campaigns
                     </h2>
                     <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      Performance from {appliedStart} to {appliedEnd}.
+                      Performance from {formatDisplayDate(appliedStart)} to {formatDisplayDate(appliedEnd)}.
                     </p>
                   </div>
                   <p className="text-xs font-semibold text-[var(--text-muted)] sm:shrink-0">
