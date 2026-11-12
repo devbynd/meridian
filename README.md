@@ -1,3 +1,13 @@
+# BYND Meta Dashboard
+
+## User documentation
+
+See the [MERIDIAN Analytics Platform User Manual](USER_MANUAL.md) for login, client setup, connections, analytics, advertising, keyword research, reports, and administration.
+
+The [testing checklist](TESTING_CHECKLIST.md) tracks application verification.
+
+## Development
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

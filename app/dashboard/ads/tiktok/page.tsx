@@ -75,6 +75,8 @@ function TikTokCampaignList() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
@@ -122,6 +124,28 @@ function TikTokCampaignList() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const syncNow = async () => {
+    if (!clientId || syncing) return;
+    setSyncing(true);
+    setSyncMessage("");
+    setError("");
+    try {
+      const response = await fetch("/api/tiktok-ads/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "TikTok Ads sync failed.");
+      setSyncMessage("TikTok Ads synced for the last 30 completed days.");
+      await load();
+    } catch (syncError) {
+      setError(syncError instanceof Error ? syncError.message : "TikTok Ads sync failed.");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const updateUrl = (nextStart: string, nextEnd: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -208,7 +232,20 @@ function TikTokCampaignList() {
                 breakdown.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => void syncNow()}
+              disabled={!clientId || !connected || syncing}
+              className="w-full rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50 sm:w-auto sm:py-1.5"
+            >
+              {syncing ? "Syncing..." : "Sync Now"}
+            </button>
           </header>
+          {syncMessage && (
+            <div role="status" className="mb-4 rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs text-emerald-700">
+              {syncMessage}
+            </div>
+          )}
           {error && (
             <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
               {error}

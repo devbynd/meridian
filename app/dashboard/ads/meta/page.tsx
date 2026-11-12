@@ -22,6 +22,33 @@ type CampaignRow = {
   cpc: number;
 };
 
+type Summary = {
+  spend: number;
+  impressions: number;
+  clicks: number;
+  results: number;
+};
+
+const EMPTY_SUMMARY: Summary = { spend: 0, impressions: 0, clicks: 0, results: 0 };
+
+function formatDateLocal(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function defaultDateRange(days = 30) {
+  const end = new Date();
+  end.setDate(end.getDate() - 1);
+  const start = new Date(end);
+  start.setDate(start.getDate() - (days - 1));
+  return { start: formatDateLocal(start), end: formatDateLocal(end) };
+}
+
+function formatDate(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-US", {
+    year: "numeric", month: "long", day: "numeric",
+  });
+}
+
 function formatDisplayDateTime(dateString: string) {
   return new Date(dateString).toLocaleString("en-US", {
     year: "numeric",
@@ -52,10 +79,17 @@ function AdsPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId");
+  const initialRange = useMemo(() => defaultDateRange(), []);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
+  const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
+  const [startDate, setStartDate] = useState(initialRange.start);
+  const [endDate, setEndDate] = useState(initialRange.end);
+  const [appliedStart, setAppliedStart] = useState(initialRange.start);
+  const [appliedEnd, setAppliedEnd] = useState(initialRange.end);
+  const [datePreset, setDatePreset] = useState("30");
   const [searchQuery, setSearchQuery] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [loading, setLoading] = useState(true);
@@ -78,7 +112,7 @@ function AdsPageContent() {
     setError("");
 
     try {
-      const params = new URLSearchParams({ clientId });
+      const params = new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd });
 
       const response = await fetch(
         `/api/meta/ads-breakdown?${params.toString()}`,
@@ -91,10 +125,12 @@ function AdsPageContent() {
       }
 
       setCampaigns(data.campaignBreakdown || []);
+      setSummary(data.summary || EMPTY_SUMMARY);
       setCurrency(data.currency || "USD");
       setLastUpdated(data.lastSyncedAt || null);
     } catch (requestError) {
       setCampaigns([]);
+      setSummary(EMPTY_SUMMARY);
       setError(
         requestError instanceof Error
           ? requestError.message
@@ -103,7 +139,7 @@ function AdsPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId]);
+  }, [status, clientId, appliedStart, appliedEnd]);
 
   useEffect(() => {
     void loadCampaigns();
@@ -132,6 +168,8 @@ function AdsPageContent() {
         body: JSON.stringify({
           clientId,
           platform: "ads",
+          start: appliedStart,
+          end: appliedEnd,
         }),
       });
       const data = await response.json();
@@ -155,12 +193,35 @@ function AdsPageContent() {
   };
 
   const openCampaign = (campaignId: string) => {
-    const params = new URLSearchParams({ clientId: clientId || "" });
+    const params = new URLSearchParams({ clientId: clientId || "", start: appliedStart, end: appliedEnd });
 
     router.push(
       `${pathname}/${encodeURIComponent(campaignId)}?${params.toString()}`,
     );
   };
+
+  const applyPreset = (days: number) => {
+    const range = defaultDateRange(days);
+    setDatePreset(String(days));
+    setStartDate(range.start);
+    setEndDate(range.end);
+    setAppliedStart(range.start);
+    setAppliedEnd(range.end);
+    setError("");
+  };
+
+  const applyCustomRange = () => {
+    if (!startDate || !endDate || startDate > endDate) {
+      setError("Enter a valid start and end date.");
+      return;
+    }
+    setError("");
+    setDatePreset("custom");
+    setAppliedStart(startDate);
+    setAppliedEnd(endDate);
+  };
+
+  const activeCampaigns = campaigns.filter((campaign) => campaign.status?.toUpperCase() === "ACTIVE").length;
 
   const filteredCampaigns = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -256,6 +317,46 @@ function AdsPageContent() {
             </div>
           ) : (
             <>
+              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+                <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                  <p className="text-xs font-semibold text-[var(--text-main)]">Meta Ads Account</p>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="flex w-full gap-1 rounded-lg bg-[var(--app-bg)] p-1 sm:w-auto">
+                      {[7, 30, 90].map((days) => (
+                        <button key={days} type="button" onClick={() => applyPreset(days)} className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${datePreset === String(days) ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm" : "text-[var(--text-muted)]"}`}>
+                          {days}D
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid w-full grid-cols-1 items-end gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
+                      <label className="text-[10px] font-semibold text-[var(--text-muted)]">Start
+                        <input type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); setDatePreset("custom"); }} className="mt-1 block w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto" />
+                      </label>
+                      <label className="text-[10px] font-semibold text-[var(--text-muted)]">End
+                        <input type="date" value={endDate} onChange={(event) => { setEndDate(event.target.value); setDatePreset("custom"); }} className="mt-1 block w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto" />
+                      </label>
+                      <button type="button" onClick={applyCustomRange} className="w-full rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--app-bg)] sm:w-auto">Apply</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                {[
+                  ["Campaigns", campaigns.length.toLocaleString()],
+                  ["Active", activeCampaigns.toLocaleString()],
+                  ["Spend", formatCurrency(summary.spend)],
+                  ["Impressions", Number(summary.impressions || 0).toLocaleString()],
+                  ["Clicks", Number(summary.clicks || 0).toLocaleString()],
+                  ["Results", Number(summary.results || 0).toLocaleString()],
+                ].map(([label, value]) => (
+                  <div key={label} className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm">
+                    <p className="text-[10px] font-semibold text-[var(--text-muted)]">{label}</p>
+                    <p className="mt-1 break-words text-lg font-black leading-tight text-[var(--text-main)]">{value}</p>
+                  </div>
+                ))}
+              </section>
+
               <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <label
@@ -301,7 +402,10 @@ function AdsPageContent() {
                       All Campaigns
                     </h2>
                     <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      Click any campaign to view its full breakdown.
+                      Performance from {formatDate(appliedStart)} to {formatDate(appliedEnd)}.
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      Note: Results depend on the data synced for this period.
                     </p>
                   </div>
                   <p className="text-xs font-semibold text-[var(--text-muted)] sm:shrink-0">

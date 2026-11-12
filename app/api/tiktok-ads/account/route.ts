@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 import { encryptTikTokToken } from "@/lib/tiktok-ads";
+import { after } from "next/server";
+import { autoSyncTikTokAccount } from "@/lib/tiktok-ads-auto-sync";
+
+export const maxDuration = 60;
 
 
 
@@ -101,7 +105,11 @@ export async function POST(request: Request) {
         },
       });
     });
-    return Response.json({ account, message: "TikTok Ads account connected." });
+    after(async () => {
+      try { await autoSyncTikTokAccount(account.id); }
+      catch (error) { console.error("TikTok initial sync failed:", error instanceof Error ? error.message : "Unknown error"); }
+    });
+    return Response.json({ account, message: "TikTok Ads account connected. Data sync has started." });
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "Failed to save TikTok Ads account" },

@@ -173,9 +173,6 @@ export default function ConnectionsPage() {
   const [tikTokAdsMessage, setTikTokAdsMessage] = useState("");
   const [tikTokAdvertisers, setTikTokAdvertisers] = useState<Array<{ id: string; name: string }>>([]);
   const [tikTokSelection, setTikTokSelection] = useState("");
-  const [tikTokSyncing, setTikTokSyncing] = useState(false);
-  const [tikTokSyncStart, setTikTokSyncStart] = useState("");
-  const [tikTokSyncEnd, setTikTokSyncEnd] = useState("");
   const [connectionMessage, setConnectionMessage] = useState("");
   const [disconnectAsset, setDisconnectAsset] =
     useState<ConnectedAsset | null>(null);
@@ -417,29 +414,11 @@ export default function ConnectionsPage() {
       setTikTokAdvertiserId(data.account.advertiserId);
       setTikTokAccountName(data.account.advertiserName || "");
       setTikTokAdvertisers([]);
-      setTikTokAdsMessage("TikTok Ads connected successfully.");
+      setTikTokAdsMessage("TikTok Ads connected successfully. Data sync has started.");
       router.replace(`/dashboard/connections?clientId=${encodeURIComponent(clientId || "")}`);
     } catch (error) {
       setTikTokAdsMessage(error instanceof Error ? error.message : "Unable to connect TikTok account.");
     } finally { setTikTokAdsLoading(false); }
-  };
-
-  const syncTikTokAds = async () => {
-    if (!clientId) return;
-    if (!tikTokSyncStart || !tikTokSyncEnd || tikTokSyncStart > tikTokSyncEnd) {
-      setTikTokAdsMessage("Select a valid start and end date.");
-      return;
-    }
-    setTikTokSyncing(true);
-    setTikTokAdsMessage("");
-    try {
-      const response = await fetch("/api/tiktok-ads/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId, start: tikTokSyncStart, end: tikTokSyncEnd }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "TikTok sync failed.");
-      setTikTokAdsMessage(data.message || "TikTok Ads synced successfully.");
-    } catch (error) {
-      setTikTokAdsMessage(error instanceof Error ? error.message : "TikTok sync failed.");
-    } finally { setTikTokSyncing(false); }
   };
 
   const saveGaProperty = async () => {
@@ -1212,11 +1191,6 @@ export default function ConnectionsPage() {
               <button type="button" disabled={!clientId} onClick={() => window.location.assign(`/api/tiktok-ads/oauth/start?clientId=${encodeURIComponent(clientId || "")}`)} className="rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
                 Connect TikTok Ads
               </button>
-              {tikTokAdsAccount?.status === "active" && <>
-                <label className="text-xs font-semibold text-[var(--text-main)]">From<input type="date" value={tikTokSyncStart} onChange={(event) => setTikTokSyncStart(event.target.value)} className="mt-1 block rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs" /></label>
-                <label className="text-xs font-semibold text-[var(--text-main)]">To<input type="date" value={tikTokSyncEnd} onChange={(event) => setTikTokSyncEnd(event.target.value)} className="mt-1 block rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs" /></label>
-                <button type="button" disabled={tikTokSyncing} onClick={() => void syncTikTokAds()} className="rounded-lg border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] disabled:opacity-50">{tikTokSyncing ? "Syncing..." : "Sync TikTok Ads"}</button>
-              </>}
               {tikTokAdvertisers.length > 0 && <>
                 <label className="text-xs font-semibold text-[var(--text-main)]">Advertiser account
                   <select value={tikTokSelection} onChange={(event) => setTikTokSelection(event.target.value)} className="mt-1 block rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs">

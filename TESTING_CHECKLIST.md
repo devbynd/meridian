@@ -88,13 +88,13 @@ Use this as a practical walkthrough before calling the app ready. Tick items off
 ## 6. Performance Page
 
 - [x] Open `/dashboard/performance?clientId=...`.
-- [ ] Check Facebook metrics:
-  - [ ] Total Engagements
-  - [ ] Total Page Views
-  - [ ] New Follows
-  - [ ] Engagement Rate
-  - [ ] Daily Engagements chart
-  - [ ] Daily Page Views chart
+- [x] Check Facebook metrics:
+  - [x] Total Engagements
+  - [x] Total Page Views
+  - [x] New Follows
+  - [x] Engagement Rate
+  - [x] Daily Engagements chart
+  - [x] Daily Page Views chart
 - [x] Check Instagram metrics:
   - [x] Accounts Engaged
   - [x] Reach
@@ -102,74 +102,74 @@ Use this as a practical walkthrough before calling the app ready. Tick items off
   - [x] Engagement Rate
   - [x] Daily Accounts Engaged chart
   - [x] Daily Reach chart
-- [ ] Confirm date tabs preserve `platform`, `start`, and `end` query params.
-- [ ] Confirm All Time triggers Facebook backfill only when stored history is incomplete.
-- [ ] Confirm Instagram All Time is disabled until an earliest available date exists.
-- [ ] Confirm "No data yet" appears without broken charts.
+- [x] Confirm date tabs preserve `platform`, `start`, and `end` query params.
+- [x] Confirm All Time triggers Facebook backfill only when stored history is incomplete.
+- [x] Confirm Instagram All Time is disabled until an earliest available date exists.
+- [x] Confirm "No data yet" appears without broken charts.
 
 ## 7. Audience Page
 
-- [ ] Open `/dashboard/audience?clientId=...`.
-- [ ] Check Facebook audience growth cards and daily growth chart.
-- [ ] Check Instagram audience growth cards and daily growth chart.
-- [ ] Confirm Instagram age distribution renders when demographic data exists.
-- [ ] Confirm Instagram gender distribution renders when demographic data exists.
-- [ ] Confirm Instagram top cities renders when city data exists.
-- [ ] Confirm demographic fallback messages appear when Meta does not return breakdown data.
-- [ ] Confirm date range validation and partial coverage messages work.
+- [x] Open `/dashboard/audience?clientId=...`.
+- [x] Check Facebook audience growth cards and daily growth chart.
+- [x] Check Instagram audience growth cards and daily growth chart.
+- [x] Confirm Instagram age distribution renders when demographic data exists.
+- [x] Confirm Instagram gender distribution renders when demographic data exists.
+- [x] Confirm Instagram top cities renders when city data exists.
+- [x] Confirm demographic fallback messages appear when Meta does not return breakdown data.
+- [x] Confirm date range validation and partial coverage messages work.
 
 ## 8. Meta Ads
 
-- [ ] Open `/dashboard/ads?clientId=...`.
-- [ ] Sync Meta Ads data for a recent date range.
-- [ ] Confirm campaign list loads summary cards and campaign rows.
-- [ ] Open a Meta campaign detail page.
-- [ ] Confirm campaign KPI cards, trend chart, ad sets, and ads render.
-- [ ] Test campaign date presets and custom range.
-- [ ] Test metric customization if available on the page.
-- [ ] Preview/export a Meta campaign report.
-- [ ] Download the PDF and verify:
-  - [ ] Correct campaign name
-  - [ ] Correct date range
-  - [ ] Selected KPIs only
-  - [ ] Charts are visible
-  - [ ] Tables are readable
-  - [ ] Empty sections are handled cleanly
+- [x] Open `/dashboard/ads?clientId=...`.
+- [x] Sync Meta Ads data for a recent date range.
+- [x] Confirm campaign list loads summary cards and campaign rows.
+- [x] Open a Meta campaign detail page.
+- [x] Confirm campaign KPI cards, trend chart, ad sets, and ads render.
+- [x] Test campaign date presets and custom range.
+- [x] Test metric customization if available on the page.
+- [x] Preview/export a Meta campaign report.
+- [x] Download the PDF and verify:
+  - [x] Correct campaign name
+  - [x] Correct date range
+  - [x] Selected KPIs only
+  - [x] Charts are visible
+  - [x] Tables are readable
+  - [x] Empty sections are handled cleanly
 
 ## 9. Google Analytics Traffic Acquisition
 
-- [ ] Open `/dashboard/traffic-acquisition?clientId=...`.
-- [ ] Refresh GA4 data.
-- [ ] Confirm sessions, users, conversions, engagement rate, and engagement duration render.
-- [ ] Confirm daily trend chart renders.
-- [ ] Confirm top sources render.
-- [ ] Confirm top landing pages render.
-- [ ] Open the traffic acquisition report preview.
-- [ ] Download the PDF and verify summary, charts, tables, and date range.
+- [x] Open `/dashboard/traffic-acquisition?clientId=...`.
+- [x] Refresh GA4 data.
+- [x] Confirm sessions, users, conversions, engagement rate, and engagement duration render.
+- [x] Confirm daily trend chart renders.
+- [x] Confirm top sources render.
+- [x] Confirm top landing pages render.
+- [x] Open the traffic acquisition report preview.
+- [x] Download the PDF and verify summary, charts, tables, and date range.
 
 ## 10. Google Ads
 
-- [ ] Open `/dashboard/ads/google?clientId=...`.
-- [ ] Confirm disconnected state tells the user what is missing.
-- [ ] Sync Google Ads when credentials and account are present.
-- [ ] Confirm campaign list totals and rows render.
-- [ ] Open a Google Ads campaign detail page.
-- [ ] Test date presets and custom date ranges.
-- [ ] Test trend metric selection, including max selected metric behavior.
-- [ ] Test campaign metric customization modal.
-- [ ] Open an ad group detail page.
-- [ ] Preview/export a Google Ads campaign report.
-- [ ] Download the PDF and verify selected KPIs, charts, tables, and ad group data.
+- [x] Open `/dashboard/ads/google?clientId=...`.
+- [x] Confirm disconnected state tells the user what is missing.
+- [x] Sync Google Ads when credentials and account are present.
+- [x] Confirm campaign list totals and rows render.
+- [x] Open a Google Ads campaign detail page.
+- [x] Test date presets and custom date ranges.
+- [x] Test trend metric selection, including max selected metric behavior.
+- [x] Test campaign metric customization modal.
+- [x] Open an ad group detail page.
+- [x] Preview/export a Google Ads campaign report.
+- [x] Download the PDF and verify selected KPIs, charts, tables, and ad group data.
 
 ## 11. Google Keyword Planner
 
-- [ ] Open `/dashboard/ads/google/keywords?clientId=...`.
-- [ ] Create or update keyword settings.
-- [ ] Add keywords manually.
-- [ ] Import keyword data from file.
-- [ ] Sync keyword metrics with Google Ads.
-- [ ] Confirm location, category, property/type filters work.
-- [ ] Confirm duplicate keywords are handled gracefully.
+- [x] Open `/dashboard/ads/google/keywords?clientId=...`.
+- [x] Create or update keyword settings.
+- [x] Add keywords manually.
+- [x] Import keyword data from file.
+- [x] Sync keyword metrics with Google Ads.
+- [] Confirm location, category, property/type filters work.
+- [] Confirm duplicate keywords are handled gracefully.
 - [ ] Confirm pending/error/synced metric statuses are readable.
 
 ## 12. TikTok Ads
@@ -220,15 +220,15 @@ Use this as a practical walkthrough before calling the app ready. Tick items off
 
 ## 15. API And Data Integrity Checks
 
-- [ ] Confirm every API route that reads client data checks authorization.
-- [ ] Confirm regular users cannot access another client's data by changing `clientId` in the URL.
-- [ ] Confirm admin-only API routes reject non-admin sessions.
-- [ ] Confirm sync endpoints reject missing or invalid `clientId`.
-- [ ] Confirm date range validation rejects bad dates and start-after-end ranges.
-- [ ] Confirm duplicate syncs update existing rows instead of creating duplicate metrics.
-- [ ] Confirm deleting/deactivating clients/assets does not leave dashboards showing stale active data.
-- [ ] Confirm encrypted tokens can be decrypted after restart/deploy.
-- [ ] Confirm token refresh flows work for Meta and Google Ads.
+- [x] Confirm every API route that reads client data checks authorization.
+- [x] Confirm regular users cannot access another client's data by changing `clientId` in the URL.
+- [x] Confirm admin-only API routes reject non-admin sessions.
+- [x] Confirm sync endpoints reject missing or invalid `clientId`.
+- [x] Confirm date range validation rejects bad dates and start-after-end ranges.
+- [x] Confirm duplicate syncs update existing rows instead of creating duplicate metrics.
+- [x] Confirm deleting/deactivating clients/assets does not leave dashboards showing stale active data.
+- [x] Confirm encrypted tokens can be decrypted after restart/deploy.
+- [x] Confirm token refresh flows work for Meta and Google Ads.
 
 ## 16. Responsive And Visual QA
 
