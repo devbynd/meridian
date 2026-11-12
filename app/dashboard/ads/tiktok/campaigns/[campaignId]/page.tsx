@@ -205,7 +205,7 @@ function CampaignDetailContent() {
   const [daily, setDaily] = useState<Daily[]>([]);
   const [adGroups, setAdGroups] = useState<Breakdown[]>([]);
   const [ads, setAds] = useState<Breakdown[]>([]);
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState<string | null>(null);
   const [start, setStart] = useState(search.get("start") || defaults.start);
   const [end, setEnd] = useState(search.get("end") || defaults.end);
   const [appliedStart, setAppliedStart] = useState(start);
@@ -276,7 +276,7 @@ function CampaignDetailContent() {
             `${row.adGroupName || "Ad"} · ${row.adFormat || row.assetType || "Asset"}`,
         })),
       );
-      setCurrency(data.currency || "USD");
+      setCurrency(data.currency || null);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -293,11 +293,11 @@ function CampaignDetailContent() {
 
   const money = useCallback(
     (amount: number) =>
-      new Intl.NumberFormat("en-US", {
+      currency ? new Intl.NumberFormat("en-US", {
         style: "currency",
         currency,
         maximumFractionDigits: 2,
-      }).format(amount || 0),
+      }).format(amount || 0) : `${Number(amount || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })} (currency unavailable)`,
     [currency],
   );
   const format = useCallback(

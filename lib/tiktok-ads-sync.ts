@@ -1,6 +1,7 @@
 import type { TikTokAdsAccount } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decryptTikTokToken, tikTokRequest } from "@/lib/tiktok-ads";
+import { refreshTikTokCurrency } from "@/lib/tiktok-ads-currency";
 
 type Page<T> = { list?: T[]; page_info?: { total_page?: number } };
 type ReportRow = { dimensions?: Record<string, string>; metrics?: Record<string, string | number> };
@@ -55,6 +56,7 @@ export async function syncTikTokRange(account: TikTokAdsAccount, start: string, 
     const log = await prisma.tikTokAdsSyncLog.create({ data: { tiktokAdsAccountId: account.id, status: "running", message: `Syncing ${start} to ${end}`, startedAt: new Date() } });
     logId = log.id;
     const token = decryptTikTokToken(account.encryptedToken);
+    await refreshTikTokCurrency(account);
     const advertiser_id = account.advertiserId;
     const metadata = <T,>(path: string, fields: string[]) => allPages<T>(path, token, { advertiser_id, fields: JSON.stringify(fields) });
     const report = (level: string, id: string) => allPages<ReportRow>("/report/integrated/get/", token, {

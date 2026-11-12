@@ -17,7 +17,10 @@ type Campaign = {
   budget?: number | null;
   budgetMode?: string | null;
 };
-type DatePreset = "last7" | "last30" | "thisMonth" | "allTime" | "custom";
+type DatePreset = "last7" | "last30" | "last90" | "allTime" | "custom";
+
+type Summary = { spend: number; impressions: number; clicks: number; conversions: number };
+const EMPTY_SUMMARY: Summary = { spend: 0, impressions: 0, clicks: 0, conversions: 0 };
 
 function dateString(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -61,6 +64,8 @@ function TikTokCampaignList() {
   const initialEnd = searchParams.get("end") || defaults.end;
   const [collapsed, setCollapsed] = useState(false);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
+  const [currency, setCurrency] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [availableStart, setAvailableStart] = useState<string | null>(null);
@@ -102,6 +107,8 @@ function TikTokCampaignList() {
         throw new Error(data.error || "Unable to load TikTok campaigns.");
       setConnected(Boolean(data.connected));
       setCampaigns(data.campaigns || []);
+      setSummary(data.summary || EMPTY_SUMMARY);
+      setCurrency(data.currency || null);
       setLastUpdated(data.lastSyncedAt || null);
       setAvailableStart(data.availableStart || null);
       setAvailableEnd(data.availableEnd || null);
@@ -112,6 +119,9 @@ function TikTokCampaignList() {
         setAppliedEnd(data.availableEnd);
       }
     } catch (requestError) {
+      setCampaigns([]);
+      setSummary(EMPTY_SUMMARY);
+      setCurrency(null);
       setError(
         requestError instanceof Error
           ? requestError.message
@@ -183,7 +193,7 @@ function TikTokCampaignList() {
     const nextStart = new Date(nextEnd);
     if (preset === "last7") nextStart.setDate(nextStart.getDate() - 6);
     if (preset === "last30") nextStart.setDate(nextStart.getDate() - 29);
-    if (preset === "thisMonth") nextStart.setDate(1);
+    if (preset === "last90") nextStart.setDate(nextStart.getDate() - 89);
     const nextStartValue = dateString(nextStart);
     const nextEndValue = dateString(nextEnd);
     setStart(nextStartValue);
@@ -207,6 +217,11 @@ function TikTokCampaignList() {
         )
       : campaigns;
   }, [campaigns, query]);
+
+  const activeCampaigns = campaigns.filter((campaign) => ["ENABLE", "ACTIVE"].includes(campaign.status?.toUpperCase() || "")).length;
+  const formattedSpend = currency
+    ? new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(summary.spend)
+    : `${Number(summary.spend || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })} (currency unavailable)`;
 
   if (status === "loading") return <AdsSkeleton platform="TikTok Ads" />;
   return (
@@ -270,25 +285,42 @@ function TikTokCampaignList() {
             </div>
           ) : (
             <>
-              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                  <span className="text-xs font-semibold text-[var(--text-main)]">Date Range:</span>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs sm:flex-none" />
-                    <span className="text-xs text-[var(--text-muted)]">to</span>
-                    <input type="date" value={end} onChange={(event) => setEnd(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs sm:flex-none" />
-                  </div>
-                  <div className="ml-0 flex flex-wrap gap-2 lg:ml-auto">
-                    {([["last7", "Last 7 days"], ["last30", "Last 30 days"], ["thisMonth", "This month"], ["allTime", "All time"]] as const).map(([preset, text]) => (
-                      <button key={preset} type="button" disabled={preset === "allTime" && !availableStart} onClick={() => applyPreset(preset)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${datePreset === preset ? "border-[#FE2C55] bg-[#FE2C55] text-white" : "border-[var(--border-soft)] text-[var(--text-muted)]"} disabled:cursor-not-allowed disabled:opacity-50`}>{text}</button>
-                    ))}
-                    <button type="button" onClick={applyDates} className="rounded-full bg-[#FE2C55] px-4 py-2 text-xs font-semibold text-white">Apply</button>
+              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+                <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                  <p className="text-xs font-semibold text-[var(--text-main)]">TikTok Ads Account</p>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="flex w-full gap-1 rounded-lg bg-[var(--app-bg)] p-1 sm:w-auto">
+                      {([["last7", "7D"], ["last30", "30D"], ["last90", "90D"], ["allTime", "All time"]] as const).map(([preset, text]) => (
+                        <button key={preset} type="button" disabled={preset === "allTime" && !availableStart} onClick={() => applyPreset(preset)} className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${datePreset === preset ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm" : "text-[var(--text-muted)]"} disabled:cursor-not-allowed disabled:opacity-50`}>{text}</button>
+                      ))}
+                    </div>
+                    <div className="grid w-full grid-cols-1 items-end gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
+                      <label className="text-[10px] font-semibold text-[var(--text-muted)]">Start
+                        <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className="mt-1 block w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto" />
+                      </label>
+                      <label className="text-[10px] font-semibold text-[var(--text-muted)]">End
+                        <input type="date" value={end} onChange={(event) => setEnd(event.target.value)} className="mt-1 block w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto" />
+                      </label>
+                      <button type="button" onClick={applyDates} className="w-full rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] hover:bg-[var(--app-bg)] sm:w-auto">Apply</button>
+                    </div>
                   </div>
                 </div>
-                <p className="mt-3 text-[10px] text-[var(--text-muted)]">
-                  Showing TikTok data from {displayDate(appliedStart)} to {displayDate(appliedEnd)}.
-                  {availableStart && availableEnd && ` Available data: ${displayDate(availableStart)} to ${displayDate(availableEnd)}.`}
-                </p>
+              </section>
+
+              <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                {[
+                  ["Campaigns", campaigns.length.toLocaleString()],
+                  ["Active", activeCampaigns.toLocaleString()],
+                  ["Spend", formattedSpend],
+                  ["Impressions", Number(summary.impressions || 0).toLocaleString()],
+                  ["Clicks", Number(summary.clicks || 0).toLocaleString()],
+                  ["Conversions", Number(summary.conversions || 0).toLocaleString()],
+                ].map(([title, value]) => (
+                  <div key={title} className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm">
+                    <p className="text-[10px] font-semibold text-[var(--text-muted)]">{title}</p>
+                    <p className="mt-1 break-words text-lg font-black leading-tight text-[var(--text-main)]">{value}</p>
+                  </div>
+                ))}
               </section>
               <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
                 <div className="flex max-w-xl flex-col gap-2 text-xs font-semibold text-[var(--text-main)] sm:flex-row sm:items-center sm:gap-3">
@@ -309,11 +341,13 @@ function TikTokCampaignList() {
                 <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-black text-[var(--text-main)]">
-                      TikTok Campaigns
+                      All Campaigns
                     </h2>
                     <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      Click a campaign to open its detailed metrics, chart, ad
-                      groups, and ads.
+                      Performance from {displayDate(appliedStart)} to {displayDate(appliedEnd)}.
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      Note: Results depend on the data synced for this period.
                     </p>
                   </div>
                   <div className="text-left text-xs text-[var(--text-muted)] lg:text-right">

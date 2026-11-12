@@ -3,8 +3,8 @@
 ## User Manual
 
 **Project:** BYND Meta Dashboard  
-**Manual version:** 1.1  
-**Prepared:** 10 November 2026  
+**Manual version:** 1.2  
+**Prepared:** 12 November 2026  
 **Audience:** Account managers, marketing teams, and system administrators
 
 This manual explains how to use the features in the current application. The interface uses the name **MERIDIAN Analytics Platform**; some reports and project files use **BYND**.
@@ -78,7 +78,7 @@ For a client that is already set up:
 2. Search for and select the client.
 3. Open the area you need: **Analytics**, **Traffic Acquisition**, or a platform under **Ads**.
 4. Set the reporting dates. For a custom range, select **Apply**.
-5. Update the data using that area's control: **Sync Now**, **Refresh Data**, or **Sync TikTok Ads** in Connections.
+5. Update the data using that area's **Sync Now** or **Refresh Data** control. For TikTok Ads, the button is on the TikTok Ads page.
 6. Check the last sync time and any coverage warnings before interpreting the results.
 7. Open a campaign or analytics view for details.
 8. Use the report export control, review the preview, and select **Download PDF**.
@@ -137,11 +137,11 @@ Changing the dates changes the requested reporting period. It does not guarantee
 | Area | Update control | What to expect |
 | --- | --- | --- |
 | Facebook/Instagram Analytics | Sync Now on Overview | Updates the selected social platform's data |
-| Meta Ads | Sync Now on the campaign list | Pulls Meta advertising data |
+| Meta Ads | Sync Now on the campaign list | Requests the dates currently applied on the Meta Ads page |
 | Traffic Acquisition | Refresh Data | Pulls GA4 data for the applied dates |
 | Google Ads campaigns | Sync Now on the campaign list | Pulls Google Ads data for the applied dates |
 | Google Keyword List | Sync Metrics or Sync Selected | Refreshes keyword research metrics |
-| TikTok Ads | Sync TikTok Ads in Connections | Pulls API data for the chosen dates; scheduled updates are not yet implemented |
+| TikTok Ads | Sync Now on the campaign list | Requests the latest 30 completed days, regardless of the viewing filter |
 
 Wait for the update to finish and check the result message. Updating one area does not refresh every other platform. Scheduled updates depend on deployment configuration; use the displayed sync time to judge freshness.
 
@@ -153,8 +153,19 @@ Wait for the update to finish and check the result message. Updating one area do
 - **No data yet**, **N/A**, and a blank chart do not necessarily mean performance was zero. Check the connection, dates, and latest sync.
 - A reported zero can be a valid platform result. Read the explanation beneath the card before treating it as missing data.
 - Instagram live insight requests support up to 30 completed reporting days in this application. Longer ranges use stored daily history and show availability warnings where needed.
+- Instagram's backfill operation supports the latest 90 completed days. This is separate from the shorter live-insights request window; older stored records may still be displayed if available.
 
 Instagram period totals and daily chart sums can differ because period-level reach and engaged-account counts can count accounts differently from daily figures. Follow the page's coverage and calculation notes when comparing them.
+
+### Understanding a page before sharing numbers
+
+1. Check the selected client in the sidebar. The same advertising platform may be connected to more than one client; each workspace has its own saved data.
+2. Check the platform and the account or campaign name. Meta Ads, Google Ads, TikTok Ads, and Google Analytics measure different things.
+3. Check the displayed start and end dates. A date filter chooses which saved records to display. It does not always start a new API request.
+4. Check the last sync and any warning or empty-state message. The displayed sync time is when the application last recorded a sync, not proof that every day of your selected range is available. TikTok's timestamp may also reflect an older-history batch.
+5. Use the platform-specific update control and wait for its result. If you still see missing days, ask an administrator to check the account's permissions, the selected dates, the platform's history availability, and Sync Logs.
+
+An empty or partial period can have several causes: no activity, incomplete collection, a permission problem, an unavailable platform metric, or a failed sync. Do not tell a client that the performance was zero until the source and coverage are confirmed.
 
 ## 6. Managing clients
 
@@ -238,7 +249,7 @@ Before opening Connections, identify the client, the platform and the asset's na
 - If your organization's login cannot see the client's advertiser in TikTok Ads Manager or Business Center, ask the client's Business Center or advertiser administrator to share the account or grant the necessary advertiser access. Accept any invitation and verify the correct advertiser appears. The required level can depend on the account and permissions requested.
 - The organization operating MERIDIAN needs an approved TikTok developer profile and app with the relevant ads-management and consolidated-report permissions. The MERIDIAN administrator configures the app ID, secret, exact registered callback URL and token encryption key. Individual dashboard users do not each need to create their own developer app.
 - During connection, TikTok asks the signed-in advertiser to authorize the application. Review the requested permissions, choose the client's advertiser in MERIDIAN, and save it. If authorization expires before completion, start the connection again.
-- **Check:** Open TikTok Ads Manager using the same TikTok for Business login and confirm the client advertiser appears. Then connect it in MERIDIAN and sync dates when the client actually had ad activity.
+- **Check:** Open TikTok Ads Manager using the same TikTok for Business login and confirm the client advertiser appears. Then connect it in MERIDIAN and check a period when the client actually had ad activity.
 
 ### Who can help?
 
@@ -298,7 +309,7 @@ The account-save button is disabled until Google authorization is present. Use *
 2. Open **Connections** and select **Connect TikTok Ads**.
 3. Sign in with a TikTok for Business account that has access to the client's advertiser. Review and confirm the permissions requested.
 4. Back in MERIDIAN, choose the correct advertiser in the dropdown and select **Save Account**.
-5. Enter a From and To date and select **Sync TikTok Ads**. Wait for the result before opening the TikTok Ads page.
+5. The application starts an initial sync after the advertiser is saved. Open **Ads > TikTok Ads** to review the data. You can select **Sync Now** there to refresh recent data; no sync dates are entered in Connections.
 
 The application administrator registers the exact callback URL with TikTok and configures the app credentials. The local development example is `http://localhost:3000/api/tiktok-ads/oauth/callback`; production requires its own correct registered URL. Do not share secrets or tokens in chat.
 
@@ -357,6 +368,14 @@ Review total followers, new followers, average daily growth, and the daily growt
 
 Instagram also provides **Age Distribution**, **Gender Distribution**, and **Top Cities** when Meta supplies these breakdowns. These are current audience snapshots with available snapshot dates; selecting an earlier reporting range does not turn them into historical demographics. If the platform does not return a breakdown, the page displays an explanation instead.
 
+### What the charts and post section mean
+
+- **Engagement and views/reach chart:** Plots available daily interaction and page-view or reach data. The labels differ between Facebook and Instagram. An empty point can mean data was not supplied for that day.
+- **Daily New Followers / follower growth chart:** Displays available daily follower additions. It is not the same as the current Total Followers snapshot, and it does not subtract unfollows to give net growth.
+- **Recent Posts:** Shows posts returned for the chosen account and period. Open an item for its available media and engagement details. A missing post or an incomplete list does not prove no post was published; check the page's availability note and the source platform.
+- **Performance charts:** Show daily values for the selected period. The summary cards and charts have different purposes: a card summarizes a metric, while a chart helps identify when it changed.
+- **Audience breakdowns:** Show available age, gender, or city snapshots. They are not necessarily historical demographic figures for the selected period, and availability depends on the platform.
+
 ## 9. Website traffic acquisition
 
 Before using this area, [connect a GA4 property](#7-connecting-accounts-and-properties).
@@ -376,14 +395,55 @@ Select between one and three available metrics to compare in the trend chart. Us
 
 The traffic filters also carry into the report preview. Confirm them before using **Export Report**.
 
+### What each traffic section shows
+
+| Section | What it tells you |
+| --- | --- |
+| Date range | The period used for the report. Apply dates before refreshing; check the displayed dates before comparing with GA4. |
+| Traffic Type | Groups traffic into categories such as Organic Search, Social, Paid, or AI Traffic. All Traffic removes this category filter. The categories are the application's classifications of source and medium. |
+| Source and Medium | Source identifies where the visit came from; medium describes the acquisition method. These filters narrow the selected traffic type further. |
+| Sessions | The number of sessions returned by GA4 for the selected dates and filters. A session is a visit-like period of activity, not necessarily a unique person. |
+| Users | The user metric returned and aggregated by the dashboard. Do not assume that adding daily user counts gives a deduplicated unique-user total for the whole period. |
+| Engaged Sessions | Sessions GA4 classified as engaged. |
+| Engagement Rate | Engaged sessions divided by sessions, expressed as a percentage in this dashboard. |
+| Average Engagement Time | Recorded engagement duration divided by sessions in this dashboard. |
+| Key Events | Events marked as key events in the GA4 property, as returned to the application. Their meaning depends on the client's configuration. |
+| Traffic trend / daily table | Chart or table of available values over time. Select one to three metrics for chart comparison. |
+| Top Sources | A breakdown of traffic by source and medium for the applied filters. |
+| Top Landing Pages | Pages where sessions began, using the landing-page values returned by GA4. |
+
+**Refresh Data** retrieves GA4 data for the applied dates; changing a traffic filter is a viewing action. **Customize Metrics** changes which metrics appear in the screen sections. **Export Report** prepares a separate report based on the report selections and current filters.
+
 ## 10. Meta Ads
 
 ### Find a campaign
 
 1. Select the client and open **Ads > Meta Ads**.
-2. Check **Last Ads Sync** and select **Sync Now** if needed.
-3. Use **Search Campaigns** to find a campaign by name or ID.
-4. Select a campaign to open its details.
+2. In the date row, select **7D**, **30D**, or **90D**, or enter Start and End dates and select **Apply**. The preset periods end yesterday. The text under **All Campaigns** confirms the applied period in words.
+3. Check **Last Ads Sync**. To request Meta data for the applied period, select **Sync Now** and wait for the result. Applying a date filter alone only changes what saved data is displayed.
+4. Review the summary cards, then use **Search Campaigns** to find a campaign by name or ID. Search changes the campaign list; the summary cards still describe the account's applied period, not only the search matches.
+5. Select a campaign to open its details. The applied dates are passed to the campaign page.
+
+### Read the Meta Ads summary cards
+
+These cards are above the search bar. The period shown under **All Campaigns** is the period used for the performance totals. Campaigns with no delivery in that period can still appear in the list because the app keeps a catalog of known campaigns.
+
+| Card | What it shows |
+| --- | --- |
+| Campaigns | The number of campaigns in the displayed account's campaign catalog. It can include campaigns with no delivery in the chosen period. It does not change when you type a search. |
+| Active | How many listed campaigns have an Active status in the saved data used by the page. Status is subject to the last data received; it is not a live confirmation of delivery. |
+| Spend | The sum of saved campaign spend for the applied period, shown in the account currency. Check the currency and data coverage before sharing. |
+| Impressions | The total number of times the campaigns' ads were shown in the applied period. One person can generate multiple impressions. |
+| Clicks | The total clicks reported by Meta for the applied period. This is not necessarily the same as link clicks or completed conversions. |
+| Results | The sum of results saved for the campaigns in the applied period. The result type can vary by campaign objective, so a combined total is not always a single comparable action. Check the campaign details and Meta Ads Manager. |
+
+The note under **All Campaigns** reminds you that totals depend on data synced for the period. A valid date selection does not prove all of that period is available. The application has historically defaulted to a recent sync window when dates are omitted, while the current Meta Ads page sends its applied dates when you press Sync Now. Meta may still restrict or return incomplete historical data.
+
+### Read the campaign list
+
+Each row represents a campaign. **Campaign** shows its name and ID; **Status** is the saved status; **Objective** describes the campaign's goal; and the remaining columns show its saved performance for the applied dates. **Reach** and **Impressions** are different: reach is an audience measure, while impressions count displays. The list also shows clicks, CTR, and CPC. CTR is clicks divided by impressions; CPC is spend divided by clicks in the page's calculations. Check the click type when comparing with Meta.
+
+Click or tap a campaign row to open its details. On smaller screens the same information is shown in individual campaign entries rather than a wide table. If the search produces no matches, clear it; if there are no campaigns or the values look incomplete, confirm the client, connection, reporting dates, and sync result.
 
 ### Review campaign performance
 
@@ -409,6 +469,19 @@ Use **Export Report** to prepare a campaign report. Report contents are selected
 4. Review the account totals and campaign rows.
 5. Search for a campaign. Search can match its name, ID, status, or channel type.
 6. Select a campaign to open its details.
+
+### What the Google Ads campaign page shows
+
+- **Account and Customer ID:** Identify the Google Ads account being reported. Confirm these belong to the selected client before reading the numbers.
+- **Last Google Ads Sync and Sync Now:** Show the saved sync time and request an update for the applied date range. A successful sync does not guarantee that Google returned every possible historical value.
+- **7D, 30D, 90D, Start, End, and Apply:** Select the reporting period. The presets use completed days ending yesterday. For a custom period, set both dates and select Apply. The period shown above the campaign list is the applied period, not necessarily the last dates typed into the inputs.
+- **Campaigns:** The number of campaigns returned for the selected period. **Active** counts returned campaigns whose saved status is active or enabled. Neither card is a live delivery guarantee.
+- **Spend:** Total saved Google Ads cost for the applied period, formatted in the account's currency. **Impressions** count displays; **Clicks** count reported ad clicks; **Conversions** count actions tracked as conversions in the Google Ads account. Conversion definitions depend on the client's setup.
+- **Search Campaigns:** Narrows the list by name, ID, status, or channel type. It does not recalculate the account summary cards. Clear the search to show all returned campaigns again.
+- **All Google Campaigns:** Lists campaigns and their available metrics for the period. Select a campaign for its charts and ad groups. An empty list can mean no saved rows for the period, missing permissions, or no activity; it is not proof that the account has never had campaigns.
+- **Campaigns and Keyword List tabs:** Campaigns reports actual advertising performance. Keyword List is a separate research and planning tool; its search volume and bid estimates are not campaign results.
+
+The list uses data stored by the dashboard for the selected range. If a date period is older than the stored history, run Sync Now for that range and inspect the result, subject to Google API access and data availability.
 
 ### Review a campaign and ad group
 
@@ -512,11 +585,24 @@ TikTok Ads displays saved campaign data for the selected workspace. A connected 
 ### Sync and review
 
 1. In **Connections**, confirm the correct advertiser is connected to the selected client.
-2. Enter a From and To date and select **Sync TikTok Ads**. This fetches the requested date range; it is not currently a scheduled automatic update.
-3. Read the result and row counts. Zero rows can mean that TikTok returned no activity in that range, rather than a connection failure.
-4. Open **Ads > TikTok Ads**. All time displays all history already stored by the dashboard, not necessarily all history in TikTok. Use the date controls to narrow your view.
+2. Open **Ads > TikTok Ads**. Connecting an advertiser starts an initial background sync; if you need to refresh recent data, select **Sync Now** on this page. It requests the latest 30 completed days, not the dates selected in the viewing filter.
+3. Wait for the result. An update with no campaign rows can mean TikTok returned no activity for the requested period; it does not necessarily mean the connection failed.
+4. The **All time** filter displays history already stored by the dashboard, not necessarily all history in TikTok. Use **7D**, **30D**, **90D**, or Start, End, and Apply to narrow the view. No sync dates are entered in Connections.
 5. Open a campaign to inspect daily metrics and, where returned and synced, its ad groups and ads. Compare dates, currency and metric definitions with TikTok Ads Manager before distributing results.
 6. Select **Export Report** on a campaign detail page to prepare a PDF.
+
+### What each TikTok Ads section shows
+
+- **Sync Now:** Refreshes recent TikTok data for the latest 30 completed days. Changing the page's viewing dates does not change that sync window. During an update, the button displays **Syncing** and becomes unavailable until the request finishes.
+- **Date row:** Selects the period shown in the cards and campaign list. **All time** means all available saved campaign history, not the advertiser's guaranteed lifetime history. The written-out period under **All Campaigns** confirms the dates being displayed.
+- **Campaigns and Active:** Count campaigns returned for the chosen period and those with an enabled or active saved status. They are not a guarantee that a campaign is delivering at this moment.
+- **Spend:** Adds saved campaign spend for the viewing period. The application attempts to obtain the advertiser's actual currency from TikTok. If it cannot obtain a currency, it says **currency unavailable** rather than assuming a currency; confirm the account and retry or contact an administrator.
+- **Impressions:** Times ads were shown. **Clicks:** destination clicks saved for the selected period. **Conversions:** conversion actions reported by TikTok for the account's configuration. A click, a conversion, and a view are different events.
+- **Search Campaigns:** Filters the displayed campaign names, IDs, statuses, and objectives. It does not change the summary card totals.
+- **All Campaigns:** Shows the campaign name, ID, saved status, objective, and budget when available. Select a campaign to view daily details, ad groups, ads, and report export controls. The note below the reporting period reminds you that the result depends on what has been synced.
+- **Last updated:** Indicates when a TikTok data sync last saved data. This timestamp can reflect an older-history batch; it does not by itself guarantee that the latest reporting period is complete. Use Sync Logs to investigate failures and the success message after a manual refresh.
+
+After a connection is saved, the app attempts an initial background sync. A separate daily TikTok job is configured in the repository to refresh recent data and work backward through older history in batches. Automatic scheduled runs require deployment and scheduler configuration; a local development server does not by itself guarantee that the daily job runs. Historical availability and completion depend on TikTok, permissions, failures, and the job's progress. Ask an administrator if expected older data is missing.
 
 **Data limitations:** The API sync updates matching daily records and leaves other saved rows intact. Older imported values may therefore coexist with API values, and the database does not label the origin of each row. The API request does not populate Clicks (All); existing values can be retained from imports, while new rows default to zero. Do not interpret that zero as a verified result. TikTok access, permissions, reporting availability and supported campaign types can limit results. The successful connection and sync message do not by themselves prove that every requested breakdown is complete.
 

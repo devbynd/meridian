@@ -226,7 +226,7 @@ function CampaignReportContent() {
   const [daily, setDaily] = useState<Daily[]>([]);
   const [adGroups, setAdGroups] = useState<Breakdown[]>([]);
   const [ads, setAds] = useState<Breakdown[]>([]);
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
@@ -269,7 +269,7 @@ function CampaignReportContent() {
         ),
       );
       setAds((data.ads || []).map((row: any) => normalizeBreakdown(row, "ad")));
-      setCurrency(data.currency || "USD");
+      setCurrency(data.currency || null);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -286,15 +286,13 @@ function CampaignReportContent() {
 
   const money = useCallback(
     (amount: number) => {
-      const currencyCode = String(currency || "USD")
+      const currencyCode = String(currency || "")
         .trim()
         .toUpperCase();
-      const safeCurrency = /^[A-Z]{3}$/.test(currencyCode)
-        ? currencyCode
-        : "USD";
+      if (!/^[A-Z]{3}$/.test(currencyCode)) return `${finiteNumber(amount).toLocaleString("en-US", { maximumFractionDigits: 2 })} (currency unavailable)`;
       return new Intl.NumberFormat("en-US", {
         style: "currency",
-        currency: safeCurrency,
+        currency: currencyCode,
         maximumFractionDigits: 2,
       }).format(finiteNumber(amount));
     },

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
+import { refreshTikTokCurrency } from "@/lib/tiktok-ads-currency";
 
 
 
@@ -54,6 +55,7 @@ export async function GET(request: Request, context: { params: Promise<{ campaig
     if (!(await canAccessClient(clientId))) return Response.json({ error: "Forbidden" }, { status: 403 });
     const account = await prisma.tikTokAdsAccount.findFirst({ where: { clientId, status: "active" }, orderBy: { updatedAt: "desc" } });
     if (!account) return Response.json({ error: "Connect TikTok Ads from Connections." }, { status: 400 });
+    const currency = account.currencyCode || await refreshTikTokCurrency(account);
     const range = { gte: new Date(`${start}T00:00:00.000Z`), lte: new Date(`${end}T23:59:59.999Z`) };
     const [rows, adGroupMetricRows, adMetricRows] = await Promise.all([
       prisma.tikTokCampaignMetric.findMany({ where: { tiktokAdsAccountId: account.id, campaignId, date: range }, orderBy: { date: "asc" } }),
@@ -70,6 +72,6 @@ export async function GET(request: Request, context: { params: Promise<{ campaig
     const latest = rows[rows.length - 1];
     const adGroups = summarizeBreakdowns(adGroupMetricRows, (row) => ({ id: row.adGroupId, name: row.adGroupName, secondary: row.adGroupId, status: row.status }));
     const ads = summarizeBreakdowns(adMetricRows, (row) => ({ id: row.adId, name: row.adName, secondary: `${row.adGroupName}${row.adFormat ? ` · ${row.adFormat}` : ""}`, status: row.status }));
-    return Response.json({ campaign: { campaignId, campaignName: latest.campaignName, status: latest.status, objective: latest.objective, budget: latest.budget == null ? null : Number(latest.budget), budgetMode: latest.budgetMode }, summary: derived(summary, playTimeUserWeighted / Math.max(summary.reach, 1), playTimeViewWeighted / Math.max(summary.videoViews2s, 1)), daily, adGroups, ads, currency: account.currencyCode || "USD", lastSyncedAt: account.lastSyncedAt });
+    return Response.json({ campaign: { campaignId, campaignName: latest.campaignName, status: latest.status, objective: latest.objective, budget: latest.budget == null ? null : Number(latest.budget), budgetMode: latest.budgetMode }, summary: derived(summary, playTimeUserWeighted / Math.max(summary.reach, 1), playTimeViewWeighted / Math.max(summary.videoViews2s, 1)), daily, adGroups, ads, currency, lastSyncedAt: account.lastSyncedAt });
   } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Unable to load TikTok campaign details." }, { status: 500 }); }
 }

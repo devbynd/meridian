@@ -59,13 +59,13 @@ Use long, securely generated stable encryption keys. Back them up in the approve
 
 The OAuth routes under `app/api/tiktok-ads/oauth` start authorization, verify state and the current user, exchange the authorization code, list authorized advertisers, and save the selected advertiser for the current client. `lib/tiktok-ads.ts` encrypts stored tokens with AES-256-GCM and sends API calls. `TikTokAdsAccount` is tied to a client; the active account is used for reporting.
 
-The sync route fetches campaign, ad-group and ad metadata and integrated daily reports for the requested range, then upserts results in one database transaction. It does not schedule future syncs, fetch all historical dates on connection, or eliminate stale unmatched rows. The dashboard's All time filter displays the bounds of saved campaign history only. There is no per-row import provenance; do not assume every field is API-origin. The old import API route remains in the repository even though its UI was removed.
+The sync route fetches campaign, ad-group and ad metadata and integrated daily reports for the requested range, then upserts results in one database transaction. TikTok connection starts an initial background sync. The TikTok-specific auto-sync job refreshes recent data and processes older history in batches; it does not eliminate stale unmatched rows or guarantee all TikTok history is available. The dashboard's All time filter displays the bounds of saved campaign history only. There is no per-row import provenance; do not assume every field is API-origin. The old import API route remains in the repository even though its UI was removed.
 
 TikTok's reporting API can change or limit metrics, campaign types, available history and permissions. In particular `clicks_all` is not requested by the current sync. Reporting reaches and video averages require careful aggregation; verify against TikTok for representative data. Do not infer missing values are zero. Never delete the TikTokAdsAccount row merely to clear metrics because that can remove connection records and related data.
 
 ### Scheduling and operations
 
-`app/api/jobs/daily-sync` is protected with CRON_SECRET and loops over Meta Facebook, Instagram and ads assets; it does not run TikTok, Google Ads or GA4 syncs. A scheduler must be provisioned separately for any deployed endpoint. A legacy `lib/cron.ts` helper is not evidence of an active production scheduler. Its current fixed page configuration must be reviewed before use. Automatic TikTok history loading and recurring updates remain work to be designed, implemented and tested.
+`app/api/jobs/daily-sync` is protected with CRON_SECRET and loops over Meta Facebook, Instagram and ads assets; it does not run TikTok, Google Ads or GA4 syncs. TikTok has a separate `/api/tiktok-ads/auto-sync` job configured in `vercel.json`. The deployment must have the correct CRON_SECRET and a working scheduler; local development alone does not prove scheduled runs are active. A legacy `lib/cron.ts` helper is not evidence of an active production scheduler. Its current fixed page configuration must be reviewed before use.
 
 Monitor application errors and Sync Logs; note that dashboard logs are a limited recent view. Keep a tested PostgreSQL backup and restore plan, control access to credentials and database snapshots, and document the deployment URL, owner, scheduler, timezone and on-call contact outside this guide. Test recovery and credential rotation. Protect job secrets from URL logs and review current job authentication before production use.
 
@@ -80,7 +80,7 @@ Monitor application errors and Sync Logs; note that dashboard logs are a limited
 
 ### Known handover gaps
 
-- Automatic TikTok backfill and scheduled refresh are not implemented in the reviewed code. Manual date-range sync remains necessary.
+- TikTok's background backfill and scheduled refresh require successful deployment, scheduler configuration and live verification. Older history is processed in batches and may be incomplete.
 - The import UI is removed but imported and API rows can coexist; source-level provenance is unavailable, and import-only metric values may remain.
 - A live TikTok fetch failure occurred during testing; connectivity and all reporting levels need end-to-end verification in the deployment environment.
 - No production URL, hosting provider, backup schedule, ownership contacts or deployment-specific credentials were provided for this handover. The administrator must document these separately.
@@ -94,7 +94,7 @@ TikTok authorization troubleshooting: https://business-api.tiktok.com/gateway/do
 Prisma documentation: https://www.prisma.io/docs
 Google Analytics Data API: https://developers.google.com/analytics/devguides/reporting/data/v1
 
-Prepared 10 November 2026 from the project repository and public TikTok documentation. Deployment-specific account settings and live data have not been independently certified.
+Prepared 12 November 2026 from the project repository and public TikTok documentation. Deployment-specific account settings and live data have not been independently certified.
 '''
 
 out = root / 'output/pdf/MERIDIAN_Analytics_Handover_Guide.pdf'
@@ -115,7 +115,7 @@ def rich(text):
     text = re.sub(r'`([^`]+)`', r'<font name="Courier">\1</font>', text)
     return text
 
-story = [Spacer(1, 35*mm), Paragraph('MERIDIAN<br/>Analytics Platform', styles['CoverTitle2']), Paragraph('User and Developer Handover Guide', styles['CoverText2']), Spacer(1, 8*mm), Paragraph('Workflows, integrations, administration, deployment and known limitations', styles['CoverText2']), Spacer(1, 55*mm), Paragraph('Handover snapshot | 10 November 2026', styles['CoverText2']), Paragraph('Prepared from the project repository. Keep credentials and deployment-specific access details in your approved secret manager.', styles['Body2']), PageBreak()]
+story = [Spacer(1, 35*mm), Paragraph('MERIDIAN<br/>Analytics Platform', styles['CoverTitle2']), Paragraph('User and Developer Handover Guide', styles['CoverText2']), Spacer(1, 8*mm), Paragraph('Workflows, integrations, administration, deployment and known limitations', styles['CoverText2']), Spacer(1, 55*mm), Paragraph('Handover snapshot | 12 November 2026', styles['CoverText2']), Paragraph('Prepared from the project repository. Keep credentials and deployment-specific access details in your approved secret manager.', styles['Body2']), PageBreak()]
 story.append(Paragraph('Contents', styles['HeadOne2']))
 for entry in ['1. What the system does', '2. Signing in and out', '3. Quick start', '4. Navigation and client workspaces', '5. Dates, data freshness, and missing data', '6. Managing clients', '7. Connecting accounts and properties', '8. Facebook and Instagram analytics', '9. Website traffic acquisition', '10. Meta Ads', '11. Google Ads campaigns', '12. Google keyword list', '13. TikTok Ads', '14. Creating and downloading reports', '15. Checking sync logs', '16. Profile and password settings', '17. Managing users as an administrator', '18. Troubleshooting', '19. Metric glossary', '20. Developer handover']:
     story.append(Paragraph(escape(entry), styles['Body2']))
