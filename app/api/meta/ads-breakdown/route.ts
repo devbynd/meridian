@@ -181,7 +181,7 @@ export async function GET(request: Request) {
     // These catalogs are intentionally independent of the selected date range.
     // This keeps every campaign and ad set visible even when it recorded zero
     // delivery during the selected period.
-    const [campaignCatalog, adSetCatalog] = await Promise.all([
+    const [campaignCatalog, adSetCatalog, bounds] = await Promise.all([
       prisma.adCampaignMetric.findMany({
         where: { assetId: asset.assetId },
         select: {
@@ -203,6 +203,11 @@ export async function GET(request: Request) {
         },
         distinct: ["adSetId"],
         orderBy: { adSetName: "asc" },
+      }),
+      prisma.adCampaignMetric.aggregate({
+        where: { assetId: asset.assetId },
+        _min: { date: true },
+        _max: { date: true },
       }),
     ]);
 
@@ -501,6 +506,8 @@ export async function GET(request: Request) {
       statusOptions: Array.from(statusSet).sort(),
       currency: asset.currency || "USD",
       lastSyncedAt: asset.latestSync || asset.updatedAt,
+      availableStart: bounds._min.date?.toISOString().slice(0, 10) || null,
+      availableEnd: bounds._max.date?.toISOString().slice(0, 10) || null,
       error: null,
     });
   } catch (error) {

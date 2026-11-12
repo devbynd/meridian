@@ -113,6 +113,11 @@ export async function GET(request: Request) {
     }
 
     const date = parseDateRange(start, end);
+    const bounds = await prisma.googleAdsCampaignMetric.aggregate({
+      where: { googleAdsAccountId: account.id },
+      _min: { date: true },
+      _max: { date: true },
+    });
     const rows = await prisma.googleAdsCampaignMetric.findMany({
       where: {
         googleAdsAccountId: account.id,
@@ -161,6 +166,8 @@ export async function GET(request: Request) {
       currency: account.currencyCode || "USD",
       timeZone: account.timeZone,
       lastSyncedAt: account.lastSyncedAt,
+      availableStart: bounds._min.date?.toISOString().slice(0, 10) || null,
+      availableEnd: bounds._max.date?.toISOString().slice(0, 10) || null,
     });
   } catch (error) {
     const message =

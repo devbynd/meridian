@@ -90,6 +90,7 @@ function AdsPageContent() {
   const [appliedStart, setAppliedStart] = useState(initialRange.start);
   const [appliedEnd, setAppliedEnd] = useState(initialRange.end);
   const [datePreset, setDatePreset] = useState("30");
+  const [availableRange, setAvailableRange] = useState<{ start: string; end: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [loading, setLoading] = useState(true);
@@ -128,7 +129,9 @@ function AdsPageContent() {
       setSummary(data.summary || EMPTY_SUMMARY);
       setCurrency(data.currency || "USD");
       setLastUpdated(data.lastSyncedAt || null);
+      setAvailableRange(data.availableStart && data.availableEnd ? { start: data.availableStart, end: data.availableEnd } : null);
     } catch (requestError) {
+      setAvailableRange(null);
       setCampaigns([]);
       setSummary(EMPTY_SUMMARY);
       setError(
@@ -207,6 +210,16 @@ function AdsPageContent() {
     setEndDate(range.end);
     setAppliedStart(range.start);
     setAppliedEnd(range.end);
+    setError("");
+  };
+
+  const applyAllTime = () => {
+    if (!availableRange) return;
+    setDatePreset("allTime");
+    setStartDate(availableRange.start);
+    setEndDate(availableRange.end);
+    setAppliedStart(availableRange.start);
+    setAppliedEnd(availableRange.end);
     setError("");
   };
 
@@ -327,6 +340,7 @@ function AdsPageContent() {
                           {days}D
                         </button>
                       ))}
+                      <button type="button" disabled={!availableRange || loading} onClick={applyAllTime} className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${datePreset === "allTime" ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm" : "text-[var(--text-muted)]"} disabled:cursor-not-allowed disabled:opacity-50`}>All time</button>
                     </div>
                     <div className="grid w-full grid-cols-1 items-end gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
                       <label className="text-[10px] font-semibold text-[var(--text-muted)]">Start
@@ -339,6 +353,9 @@ function AdsPageContent() {
                     </div>
                   </div>
                 </div>
+                <p className="mt-3 text-xs text-[var(--text-muted)]">
+                  {availableRange ? `Oldest saved data: ${formatDate(availableRange.start)}. All time shows saved data.` : "No saved campaign data available yet."}
+                </p>
               </section>
 
               <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
