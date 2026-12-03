@@ -4,22 +4,36 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
-  const hashedPassword = await bcrypt.hash("bynd2026", 10);
+  const email = process.env.SEED_ADMIN_EMAIL?.trim();
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  const name = process.env.SEED_ADMIN_NAME?.trim() || "Admin";
 
+  if (!email || !password || password.length < 12) {
+    throw new Error(
+      "Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD (12+ characters) before running the seed.",
+    );
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  // Only creates the admin if it doesn't exist; never resets an existing password.
   await prisma.user.upsert({
-    where: { email: "iris@bynddigital.co" },
+    where: { email },
     update: {},
     create: {
-      name: "Iris Lopez",
-      email: "iris@bynddigital.co",
+      name,
+      email,
       password: hashedPassword,
       role: "admin",
     },
   });
 
-  console.log("User created successfully!");
+  console.log(`Admin user ready: ${email}`);
 }
 
 main()
-  .catch(console.error)
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
   .finally(() => prisma.$disconnect());
