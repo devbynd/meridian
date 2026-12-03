@@ -1,16 +1,15 @@
 import { prisma } from "@/lib/prisma";
+import { isAuthorizedCronRequest } from "@/lib/auth/permissions";
 
 
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const secret = searchParams.get("secret");
-    const configuredSecret = process.env.CRON_SECRET?.trim();
-
-    if (!configuredSecret || secret !== configuredSecret) {
+    // Vercel Cron sends `Authorization: Bearer <CRON_SECRET>` automatically.
+    if (!isAuthorizedCronRequest(request)) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const configuredSecret = process.env.CRON_SECRET!.trim();
     const activeClients = await prisma.client.findMany({
       where: {
         status: "active",

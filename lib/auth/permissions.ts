@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
@@ -45,9 +46,23 @@ export async function canAccessClient(clientId: string) {
   return Boolean(access);
 }
 
+function safeEqual(provided: string, expected: string) {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// Accepts the secret from Vercel Cron's `Authorization: Bearer <CRON_SECRET>`
+// header, or from the internal `x-cron-secret` header. Never from the URL.
 export function isAuthorizedCronRequest(request: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret) return false;
+
+  const internal = request.headers.get("x-cron-secret");
+  if (internal && safeEqual(internal, cronSecret)) return true;
+
+  const authorization = request.headers.get("authorization");
   return Boolean(
-    cronSecret && request.headers.get("x-cron-secret") === cronSecret,
+    authorization && safeEqual(authorization, `Bearer ${cronSecret}`),
   );
 }
