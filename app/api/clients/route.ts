@@ -3,8 +3,20 @@ import { getCurrentUser } from "@/lib/auth/permissions";
 
 
 
-function hydrateClientsWithTokens(clients: any[], tokens: any[]) {
-  const tokenMap = new Map(tokens.map((token) => [token.assetId, token]));
+type TokenStatus = {
+  assetId: string;
+  expiresAt: Date | null;
+  lastRefreshed: Date;
+};
+
+// Only token health is sent to the browser. Never include pageToken/userToken.
+function hydrateClientsWithTokens(clients: any[], tokens: TokenStatus[]) {
+  const tokenMap = new Map(
+    tokens.map((token) => [
+      token.assetId,
+      { expiresAt: token.expiresAt, lastRefreshed: token.lastRefreshed },
+    ])
+  );
 
   return clients.map((client) => ({
     ...client,
@@ -60,6 +72,11 @@ export async function GET() {
       ? await prisma.metaToken.findMany({
           where: {
             assetId: { in: assetIds },
+          },
+          select: {
+            assetId: true,
+            expiresAt: true,
+            lastRefreshed: true,
           },
         })
       : [];

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 
 
@@ -8,6 +9,14 @@ export async function DELETE(
 ) {
   try {
     const { id, assetId } = await context.params;
+
+    if (!(await getCurrentUser())) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!(await canAccessClient(id))) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const asset = await prisma.clientAsset.findFirst({
       where: {
