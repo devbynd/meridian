@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/jobs/daily-sync?secret=bynd_daily_sync_2026_secure",
+      "path": "/api/jobs/daily-sync",
       "schedule": "0 1 * * *"
     },
     {
