@@ -1,8 +1,17 @@
 "use client";
 
+import { ArrowRight, CircleCheck, Eye, EyeOff, Users, Wallet } from "lucide-react";
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { StudioSparkline } from "@/components/studio-sparkline";
+import { ThemeToggle } from "@/components/theme-provider";
+
+const platforms = ["Meta", "Instagram", "GA4", "Google Ads", "TikTok"];
+const previewReach = [
+  36, 42, 37, 40, 44, 43, 34, 47, 41, 36, 32, 39, 37, 26, 36, 34, 46, 40, 52, 55, 53, 56, 76, 78,
+  61, 66, 73, 57, 59, 59,
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -10,6 +19,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async () => {
     setLoading(true);
@@ -30,97 +40,154 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex" style={{ backgroundColor: "#f5f5f5" }}>
-      {/* Left Panel */}
-      <div
-        className="hidden md:flex w-1/2 flex-col justify-between p-12"
-        style={{ backgroundColor: "#1a0a2e" }}
-      >
-        <div>
-          <h1 className="text-2xl font-black tracking-[0.08em] leading-none">
-            <span className="text-white">MERIDI</span>
-            <span style={{ color: "#EF4444" }}>AN</span>
-          </h1>
-
-          <div className="mt-2 flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
-            <p className="text-xs text-white/50">Analytics Platform</p>
-          </div>
+    <main className="studio-login">
+      <section className="studio-tile studio-login-panel" aria-label="Meridian overview">
+        <div className="studio-login-brand">
+          <span className="studio-mark">M</span>Meridian
         </div>
-
-        <div>
-          <h2 className="text-4xl font-black text-white leading-tight mb-4">
-            Beyond data.
+        <figure className="studio-login-preview" aria-label="Example dashboard">
+          <div className="studio-login-sample studio-login-reach">
+            <p>
+              <Eye size={14} />
+              Total reach · 30 days
+            </p>
+            <div className="studio-login-sample-total">
+              <strong>8.42M</strong>
+              <span className="studio-trend-positive">▲ 12.4%</span>
+            </div>
+            <StudioSparkline values={previewReach} />
+          </div>
+          <div className="studio-login-sample studio-login-sources">
+            <p>
+              <CircleCheck size={14} />
+              Sources
+            </p>
+            <ul>
+              <li>
+                <i className="bg-good" />
+                160 healthy
+              </li>
+              <li>
+                <i className="bg-warning" />2 need attention
+              </li>
+            </ul>
+          </div>
+          <div className="studio-login-sample studio-login-roas">
+            <p>
+              <Wallet size={14} />
+              Blended ROAS
+            </p>
+            <div className="studio-login-sample-total">
+              <strong>4.2×</strong>
+            </div>
+            <div className="studio-login-sample-bars" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
+          </div>
+          <figcaption className="sr-only">
+            Illustrative values for reach, source health, and return on ad spend
+          </figcaption>
+        </figure>
+        <div className="studio-login-copy">
+          <p className="studio-login-tagline">
+            Every client’s numbers,
             <br />
-            <span style={{ color: "#EF4444" }}>Beyond limits.</span>
-          </h2>
-
-          <p className="text-sm opacity-60 text-white">
-            Unified analytics platform for tracking social performance,
-            audience growth, and client insights in one place.
+            <span>in one calm place.</span>
+          </p>
+          <p className="studio-login-description">
+            Organic, paid and web analytics for every client you manage, synced automatically and
+            ready to share.
+          </p>
+          <ul className="studio-login-platforms" aria-label="Supported platforms">
+            {platforms.map((platform) => (
+              <li key={platform}>{platform}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <section className="studio-login-side" aria-labelledby="login-title">
+        <header className="studio-login-controls">
+          <div className="studio-login-brand lg:hidden">
+            <span className="studio-mark">M</span>Meridian
+          </div>
+          <ThemeToggle />
+        </header>
+        <div className="studio-login-form">
+          <h1 id="login-title">Welcome back</h1>
+          <p className="studio-login-subtitle">Sign in to your agency workspace.</p>
+          <form
+            aria-busy={loading}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!loading)
+                void handleLogin().catch(() => {
+                  setError("Unable to sign in. Please try again.");
+                  setLoading(false);
+                });
+            }}
+          >
+            {error && (
+              <p role="alert" className="rounded-xl bg-accent-wash p-3 text-sm text-accent-ink">
+                {error}
+              </p>
+            )}
+            <div>
+              <label htmlFor="login-email">Work email</label>
+              <input
+                id="login-email"
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@agency.com"
+                className="studio-field"
+              />
+            </div>
+            <div>
+              <label htmlFor="login-password">Password</label>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="studio-field studio-password"
+                />
+                <button
+                  type="button"
+                  className="studio-password-toggle"
+                  onClick={() => setShowPassword((previous) => !previous)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
+            <details className="studio-login-recovery">
+              <summary>Forgot password?</summary>
+              <p>Ask your agency admin to reset your password.</p>
+            </details>
+            <button type="submit" disabled={loading} className="studio-primary studio-login-submit">
+              <span>{loading ? "Signing in…" : "Sign in"}</span>
+              <ArrowRight size={16} />
+            </button>
+          </form>
+          <p className="studio-login-invite">
+            <Users size={17} />
+            <span>
+              No account yet? Accounts are created by your agency admin. Ask them for an invite.
+            </span>
           </p>
         </div>
-
-        <p className="text-xs opacity-30 text-white">
-          © 2026 BYND Digital. All rights reserved.
-        </p>
-      </div>
-
-      {/* Right Panel */}
-      <div className="w-full md:w-1/2 flex items-center justify-center p-8">
-        <div className="w-full max-w-sm">
-          <div className="mb-8">
-            <h2 className="text-2xl font-black text-gray-900 mb-1">
-              Welcome back
-            </h2>
-            <p className="text-sm text-gray-400">
-              Sign in to your Meridian account
-            </p>
-          </div>
-
-          {error && (
-            <div className="bg-red-50 border border-red-100 rounded-lg px-4 py-3 mb-4">
-              <p className="text-red-600 text-sm">{error}</p>
-            </div>
-          )}
-
-          <div className="mb-4">
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
-              placeholder="you@company.com"
-            />
-          </div>
-
-          <div className="mb-6">
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
-              Password
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleLogin()}
-              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <button
-            onClick={handleLogin}
-            disabled={loading}
-            className="w-full py-2.5 rounded-lg font-semibold text-sm transition disabled:opacity-50"
-            style={{ backgroundColor: "#1a0a2e", color: "white" }}
-          >
-            {loading ? "Signing in..." : "Sign In"}
-          </button>
-        </div>
-      </div>
-    </div>
+        <footer className="studio-login-footer">© 2026 Meridian</footer>
+      </section>
+    </main>
   );
 }

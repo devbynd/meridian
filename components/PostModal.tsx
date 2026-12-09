@@ -82,10 +82,10 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
   }, [isOpen, post?.id]);
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-veil flex items-center justify-center z-50 p-4">
+      <div className="bg-tile rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="sticky top-0 bg-white px-4 py-3 border-b border-gray-100 flex items-center justify-between z-10">
+        <div className="sticky top-0 bg-tile px-4 py-3 border-b border-edge flex items-center justify-between z-10">
           <div className="flex items-center gap-3">
             <img
               src={pageData?.picture?.data?.url || "https://via.placeholder.com/40"}
@@ -93,13 +93,13 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
               className="w-10 h-10 rounded-full object-cover"
             />
             <div>
-              <p className="text-sm font-semibold text-gray-900">{pageData?.name}</p>
+              <p className="text-sm font-semibold text-ink">{pageData?.name}</p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 p-2"
+            className="text-muted hover:text-ink p-2"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -109,7 +109,7 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
 
         {/* Content */}
         <div className="p-4">
-          <div className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap mb-4">
+          <div className="text-sm text-ink leading-relaxed whitespace-pre-wrap mb-4">
             {post.message}
           </div>
 
@@ -117,7 +117,7 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
           {currentMedia?.url && (
             <div className="mb-4">
               <div
-                className="relative bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center"
+                className="relative bg-sunken rounded-lg overflow-hidden flex items-center justify-center"
                 onTouchStart={handleTouchStart}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
@@ -141,7 +141,7 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
                     <button
                       type="button"
                       onClick={goPrev}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/50 text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/70"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 bg-media text-on-media w-10 h-10 rounded-full flex items-center justify-center hover:bg-media/85"
                     >
                       ‹
                     </button>
@@ -149,12 +149,12 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
                     <button
                       type="button"
                       onClick={goNext}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/50 text-white w-10 h-10 rounded-full flex items-center justify-center hover:bg-black/70"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 bg-media text-on-media w-10 h-10 rounded-full flex items-center justify-center hover:bg-media/85"
                     >
                       ›
                     </button>
 
-                    <div className="absolute top-3 right-3 bg-black/60 text-white text-xs px-2 py-1 rounded-full">
+                    <div className="absolute top-3 right-3 bg-media text-on-media text-xs px-2 py-1 rounded-full">
                       {currentIndex + 1} / {mediaItems.length}
                     </div>
                   </>
@@ -169,7 +169,7 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
                       type="button"
                       onClick={() => setCurrentIndex(index)}
                       className={`w-2.5 h-2.5 rounded-full transition ${
-                        currentIndex === index ? "bg-gray-800" : "bg-gray-300"
+                        currentIndex === index ? "bg-action" : "bg-sunken"
                       }`}
                     />
                   ))}
@@ -179,13 +179,13 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
           )}
 
           {/* Reactions */}
-          <div className="px-3 py-3 border-t border-gray-100 border-b flex items-center justify-between text-xs text-gray-600 mb-4">
+          <div className="px-3 py-3 border-t border-edge border-b flex items-center justify-between text-xs text-muted mb-4">
             <div className="flex items-center gap-1">
               <div className="flex items-center">
                 {["👍", "❤️", "😂"].map((emoji, idx) => (
                   <div
                     key={idx}
-                    className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center -mr-2 border-2 border-white text-sm"
+                    className="w-6 h-6 rounded-full bg-sunken flex items-center justify-center -mr-2 border-2 border-tile text-sm"
                   >
                     {emoji}
                   </div>
@@ -194,7 +194,7 @@ export default function PostModal({ post, pageData, isOpen, onClose }: PostModal
               <span className="ml-2">{totalReactions.toLocaleString()}</span>
             </div>
 
-            <div className="flex gap-3 text-gray-600">
+            <div className="flex gap-3 text-muted">
               <span>{commentsCount.toLocaleString()} comment{commentsCount === 1 ? "" : "s"}</span>
               <span>{sharesCount.toLocaleString()} share{sharesCount === 1 ? "" : "s"}</span>
             </div>

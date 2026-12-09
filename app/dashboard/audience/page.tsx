@@ -1,21 +1,35 @@
 "use client";
 export const dynamic = "force-dynamic";
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import AnalyticsViewTabs from "@/components/analytics-view-tabs";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-  BarChart,
-  Bar,
 } from "recharts";
+import {
+  CalendarDays,
+  ChartNoAxesColumn,
+  MapPin,
+  TrendingUp,
+  UserPlus,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { StudioDailyChart } from "@/components/studio-daily-chart";
+import { ageColors } from "@/components/studio-overview-tiles";
+import { studioCompact } from "@/components/studio-readouts";
 
 type Platform = "facebook" | "instagram";
 type MetricDatum = {
@@ -34,6 +48,127 @@ type MetricCoverage = {
   availableTo: string;
   points: number;
 };
+
+function AudienceMetric({
+  icon: Icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: number;
+  hint: string;
+}) {
+  return (
+    <section className="studio-tile studio-overview-metric studio-analytics-metric">
+      <h2>
+        <Icon size={16} />
+        {label}
+      </h2>
+      <strong>{value.toLocaleString()}</strong>
+      <p className="text-xs text-muted">{hint}</p>
+    </section>
+  );
+}
+
+type BreakdownRow = { name: string; value: number };
+
+function TopCitiesChart({ rows }: { rows: BreakdownRow[] }) {
+  const height = Math.max(116, rows.length * 34 + 32);
+
+  return (
+    <div className="mt-4 min-w-0" style={{ height }}>
+      <ResponsiveContainer
+        width="100%"
+        height="100%"
+        initialDimension={{ width: 540, height }}
+      >
+        <BarChart
+          data={rows}
+          layout="vertical"
+          margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
+        >
+          <CartesianGrid horizontal={false} />
+          <XAxis
+            type="number"
+            domain={[0, rows[0]?.value ? "auto" : 1]}
+            allowDecimals={false}
+            tick={{ fontSize: 11 }}
+            tickFormatter={(value: number) => studioCompact.format(value)}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis
+            type="category"
+            dataKey="name"
+            width="auto"
+            interval={0}
+            tick={{ fontSize: 11 }}
+            tickFormatter={(name: string) =>
+              name.length > 20 ? `${name.slice(0, 19)}…` : name
+            }
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip
+            cursor={{ fill: "var(--studio-sunken)" }}
+            formatter={(value) => Number(value).toLocaleString()}
+          />
+          <Bar
+            dataKey="value"
+            name="Followers"
+            fill="var(--studio-accent)"
+            radius={[0, 6, 6, 0]}
+            maxBarSize={16}
+            isAnimationActive={false}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+const formatShare = new Intl.NumberFormat(undefined, {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+
+function GenderSplit({ rows }: { rows: BreakdownRow[] }) {
+  const total = rows.reduce((sum, { value }) => sum + Math.max(0, value), 0);
+  const segments = rows.map((row, index) => ({
+    ...row,
+    share: total > 0 ? Math.max(0, row.value) / total : 0,
+    color: ageColors[index % ageColors.length],
+  }));
+
+  return (
+    <div className="studio-audience-split">
+      <div className="studio-audience-split-track" aria-hidden="true">
+        {segments.map(({ name, share, color }, index) =>
+          share > 0 ? (
+            <span
+              key={`${name}-${index}`}
+              style={{ flexGrow: share, background: color }}
+            />
+          ) : null,
+        )}
+      </div>
+      <ul className="studio-audience-split-legend" role="list">
+        {segments.map(({ name, value, share, color }, index) => (
+          <li key={`${name}-${index}`}>
+            <span className="studio-audience-split-label">
+              <i style={{ background: color }} aria-hidden="true" />
+              {name}
+            </span>
+            <strong>{total > 0 ? formatShare.format(share) : "—"}</strong>
+            <span className="text-muted">{value.toLocaleString()}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function AudiencePageContent() {
   const { status } = useSession();
@@ -68,7 +203,7 @@ function AudiencePageContent() {
     requestedPlatform === "instagram" ? "instagram" : "facebook",
   );
   const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
 
   const formatDateLocal = (date: Date) => {
     const year = date.getFullYear();
@@ -102,13 +237,6 @@ function AudiencePageContent() {
     "last7" | "last30" | "thisMonth" | "allTime" | "custom"
   >("thisMonth");
 
-  const presetButtonClass = (preset: typeof datePreset) =>
-    `px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-      datePreset === preset
-        ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-        : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-    }`;
-
   const formatDisplayDate = (dateString: string) => {
     const [year, month, day] = dateString.split("-").map(Number);
     return new Date(year, month - 1, day).toLocaleDateString("en-US", {
@@ -118,6 +246,7 @@ function AudiencePageContent() {
     });
   };
   const [pageData, setPageData] = useState<any>(null);
+  const [citiesView, setCitiesView] = useState<"numbers" | "chart">("numbers");
 
   const formatChartDate = (dateString: string) => {
     const [year, month, day] = dateString.split("-").map(Number);
@@ -188,13 +317,13 @@ function AudiencePageContent() {
 
         const [pagePayload, metricsData, breakdownData, periodTotals] =
           await Promise.all([
-          parseResponse(pageRes),
-          parseResponse(metricsRes),
-          parseResponse(breakdownRes),
-          periodTotalsRes
-            ? parseResponse(periodTotalsRes).catch(() => null)
-            : Promise.resolve(null),
-        ]);
+            parseResponse(pageRes),
+            parseResponse(metricsRes),
+            parseResponse(breakdownRes),
+            periodTotalsRes
+              ? parseResponse(periodTotalsRes).catch(() => null)
+              : Promise.resolve(null),
+          ]);
         setPageData(pagePayload?.page || null);
         setInstagramPeriodTotals(periodTotals);
 
@@ -289,7 +418,10 @@ function AudiencePageContent() {
   }, [platform]);
 
   const currentFollowers =
-    pageData?.followers_count ?? pageData?.fan_count ?? pageData?.followers ?? 0;
+    pageData?.followers_count ??
+    pageData?.fan_count ??
+    pageData?.followers ??
+    0;
 
   const latestFollowers =
     currentFollowers !== null && currentFollowers !== undefined
@@ -327,9 +459,7 @@ function AudiencePageContent() {
   );
 
   const avgGrowthFromChart = Number(
-    (
-      totalGrowthFromChart / Math.max(1, availableGrowthRows.length)
-    ).toFixed(1),
+    (totalGrowthFromChart / Math.max(1, availableGrowthRows.length)).toFixed(1),
   );
 
   const growthCoverage = coverageByMetric[audienceConfig.growthKey] || null;
@@ -390,505 +520,530 @@ function AudiencePageContent() {
           ),
         );
 
-  if (status === "loading" || loading) {
-    return <AudienceSkeleton />;
-  }
+  const today = new Date();
+  const isCurrentMonth =
+    displayedStartDate ===
+      formatDateLocal(new Date(today.getFullYear(), today.getMonth(), 1)) &&
+    displayedEndDate === formatDateLocal(today);
+  const activePreset =
+    datePreset === "thisMonth" && !isCurrentMonth ? "custom" : datePreset;
+  const viewTabs = (
+    <AnalyticsViewTabs
+      active="audience"
+      platform={platform}
+      start={displayedStartDate}
+      end={displayedEndDate}
+    />
+  );
+
+  if (status === "loading" || loading) return <AudienceSkeleton />;
 
   if (!clientId) {
     return (
-      <div className="flex min-h-screen bg-[var(--app-bg)]">
+      <div className="flex min-h-screen bg-canvas">
         <Sidebar
           collapsed={sidebarCollapsed}
           onToggle={() => setSidebarCollapsed((prev) => !prev)}
+          headerTabs={viewTabs}
         />
-        <main
-          className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-            sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-          }`}
-        >
-          <div className="p-4 sm:p-6">
-            <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
-              No client selected
-            </h2>
-            <p className="text-sm text-[var(--text-muted)]">
-              Select a client from the sidebar to view audience data.
-            </p>
+        <main className="min-w-0 flex-1">
+          <div className="studio-page">
+            <div className="studio-compact-toolbar">{viewTabs}</div>
+            <section className="studio-tile max-w-xl p-6 sm:p-8">
+              <h1 className="studio-heading">Audience</h1>
+              <p className="mt-3 text-sm text-muted">
+                Select a workspace from the top bar to view audience data.
+              </p>
+            </section>
           </div>
         </main>
       </div>
     );
   }
 
+  const dateToolbar = (
+    <details className="studio-range-control studio-analytics-range">
+      <summary
+        className="studio-secondary"
+        aria-label={`Date range, ${formatDisplayDate(displayedStartDate)} to ${formatDisplayDate(displayedEndDate)}`}
+      >
+        <CalendarDays size={16} />
+        {formatChartDate(displayedStartDate)} ?{" "}
+        {formatChartDate(displayedEndDate)}
+      </summary>
+      <div className="studio-tile studio-range-panel">
+        <p className="text-sm font-semibold">Date range</p>
+        <div className="grid min-w-0 grid-cols-2 gap-2">
+          <label className="grid gap-1 text-xs text-muted">
+            From
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setDatePreset("custom");
+              }}
+              className="studio-field min-h-9 px-2 text-xs"
+            />
+          </label>
+          <label className="grid gap-1 text-xs text-muted">
+            To
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setDatePreset("custom");
+              }}
+              className="studio-field min-h-9 px-2 text-xs"
+            />
+          </label>
+        </div>
+        <div className="studio-analytics-presets flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const end = new Date();
+              const start = new Date();
+              start.setDate(start.getDate() - 6);
+              const startValue = formatDateLocal(start);
+              const endValue = formatDateLocal(end);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+
+              setDatePreset("last7");
+              setDateError("");
+            }}
+            aria-pressed={activePreset === "last7"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            Last 7 days
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const end = new Date();
+              const start = new Date();
+              start.setDate(start.getDate() - 29);
+              const startValue = formatDateLocal(start);
+              const endValue = formatDateLocal(end);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+
+              setDatePreset("last30");
+              setDateError("");
+            }}
+            aria-pressed={activePreset === "last30"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            Last 30 days
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const end = new Date();
+              const start = new Date(end.getFullYear(), end.getMonth(), 1);
+              const startValue = formatDateLocal(start);
+              const endValue = formatDateLocal(end);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+
+              setDatePreset("thisMonth");
+              setDateError("");
+            }}
+            aria-pressed={activePreset === "thisMonth"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            This month
+          </button>
+          <button
+            type="button"
+            disabled={!allTimeGrowthCoverage}
+            onClick={() => {
+              if (!allTimeGrowthCoverage) return;
+              const { availableFrom: startValue, availableTo: endValue } =
+                allTimeGrowthCoverage;
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+              setDatePreset("allTime");
+              setDateError("");
+            }}
+            aria-pressed={activePreset === "allTime"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            All time
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!startDate || !endDate) {
+                setDateError("Choose both a start and end date.");
+                return;
+              }
+              if (new Date(startDate) > new Date(endDate)) {
+                setDateError("Start date cannot be later than end date.");
+                return;
+              }
+              setDateError("");
+              setAppliedStartDate(startDate);
+              setAppliedEndDate(endDate);
+              setDatePreset("custom");
+            }}
+            className="studio-primary ml-auto min-h-8 px-3 py-1 text-xs"
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+    </details>
+  );
+
+  const ages = ageDistributionData.map(({ ageGroup, value }) => ({
+    name: (ageGroup || "Unknown").replace("-", "?"),
+    value: Number(value) || 0,
+  }));
+  const ageTotal = ages.reduce((sum, { value }) => sum + value, 0);
+  const genders = genderDistributionData.map(({ gender, value }) => ({
+    name:
+      gender === "M" ? "Male" : gender === "F" ? "Female" : gender || "Unknown",
+    value: Number(value) || 0,
+  }));
+  const cities = topCitiesData
+    .map(({ city, label, value }) => ({
+      name: city || label || "Unknown",
+      value: Number(value) || 0,
+    }))
+    .sort((a, b) => b.value - a.value);
+
   return (
-    <div className="flex min-h-screen bg-[var(--app-bg)]">
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
+        headerTabs={viewTabs}
+        headerActions={dateToolbar}
       />
-
-      <main
-        className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-        }`}
-      >
-        <div className="p-4 sm:p-6">
-          <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <div className="studio-compact-toolbar">
+            {viewTabs}
+            {dateToolbar}
+          </div>
+          <header className="studio-analytics-heading">
             <div>
-              <h1 className="text-lg font-black text-[var(--text-main)]">
-                Dashboard /{" "}
-                <span className="text-[var(--text-muted)] font-normal">
-                  Audience
-                </span>
-              </h1>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Audience growth and follower trends
+              <h1 className="studio-heading">Audience</h1>
+              <p className="mt-1.5 text-sm text-muted">
+                {platformLabel}
+                {isAllTime && allTimeGrowthCoverage
+                  ? " ? All available data"
+                  : ""}{" "}
+                ?{" "}
+                <time dateTime={displayedStartDate}>
+                  {formatDisplayDate(displayedStartDate)}
+                </time>
+                {" ? "}
+                <time dateTime={displayedEndDate}>
+                  {formatDisplayDate(displayedEndDate)}
+                </time>
               </p>
             </div>
-
-            <div className="flex items-center gap-2">
+            <div className="studio-segments" aria-label="Social platform">
               {(availablePlatforms.length === 0 ||
                 availablePlatforms.includes("facebook")) && (
                 <button
+                  type="button"
+                  aria-pressed={platform === "facebook"}
                   onClick={() => setPlatform("facebook")}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                    platform === "facebook"
-                      ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-                      : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-                  }`}
                 >
                   Facebook
                 </button>
               )}
-
               {(availablePlatforms.length === 0 ||
                 availablePlatforms.includes("instagram")) && (
                 <button
+                  type="button"
+                  aria-pressed={platform === "instagram"}
                   onClick={() => setPlatform("instagram")}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                    platform === "instagram"
-                      ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-                      : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-                  }`}
                 >
                   Instagram
                 </button>
               )}
             </div>
-          </div>
-          <AnalyticsViewTabs
-            active="audience"
-            platform={platform}
-            start={displayedStartDate}
-            end={displayedEndDate}
-          />
-          <p className="text-sm text-[var(--text-muted)] mb-4">
-            {isAllTime && allTimeGrowthCoverage ? (
-              <>
-                Showing all available {platformLabel} follower-growth data from{" "}
-                <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(displayedStartDate)}
-                </span>{" "}
-                to{" "}
-                <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(displayedEndDate)}
-                </span>
-              </>
-            ) : (
-              <>
-                Showing audience data from{" "}
-                <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(displayedStartDate)}
-                </span>{" "}
-                to{" "}
-                <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(displayedEndDate)}
-                </span>
-              </>
-            )}
-          </p>
+          </header>
+
           {loadError && (
-            <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-2.5">
-              <p className="text-xs text-red-700">{loadError}</p>
-            </div>
+            <p
+              role="alert"
+              className="studio-analytics-notice bg-accent-wash text-accent-ink"
+            >
+              {loadError}
+            </p>
           )}
           {(platform === "facebook" || instagramDailyMetrics.length === 0) &&
             growthCoverage &&
             (growthCoverage.availableFrom > appliedStartDate ||
               growthCoverage.availableTo < appliedEndDate) && (
-              <div className="mb-4 rounded-lg border border-amber-100 bg-amber-50 px-4 py-2.5">
-                <p className="text-xs text-amber-800">
-                  Stored follower-growth data currently covers{" "}
-                  {formatDisplayDate(growthCoverage.availableFrom)} to{" "}
-                  {formatDisplayDate(growthCoverage.availableTo)}. Missing days
-                  remain blank and are excluded from the daily average.
-                </p>
-              </div>
+              <p className="studio-analytics-notice bg-warning-wash text-warning">
+                Stored follower-growth data currently covers{" "}
+                {formatDisplayDate(growthCoverage.availableFrom)} to{" "}
+                {formatDisplayDate(growthCoverage.availableTo)}. Missing days
+                remain blank and are excluded from the daily average.
+              </p>
             )}
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
-            <p className="text-xs font-semibold text-[var(--text-main)]">
-              Date Range:
-            </p>
-
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  setDatePreset("custom");
-                }}
-                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-              />
-              <span className="text-xs text-[var(--text-muted)]">to</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
-                  setDatePreset("custom");
-                }}
-                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-2 ml-0 lg:ml-auto">
-              <button
-                onClick={() => {
-                  const end = new Date();
-                  const start = new Date();
-                  start.setDate(start.getDate() - 6);
-                  const startValue = formatDateLocal(start);
-                  const endValue = formatDateLocal(end);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-
-                  setDatePreset("last7");
-                  setDateError("");
-                }}
-                className={presetButtonClass("last7")}
-              >
-                Last 7 days
-              </button>
-
-              <button
-                onClick={() => {
-                  const end = new Date();
-                  const start = new Date();
-                  start.setDate(start.getDate() - 29);
-                  const startValue = formatDateLocal(start);
-                  const endValue = formatDateLocal(end);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-
-                  setDatePreset("last30");
-                  setDateError("");
-                }}
-                className={presetButtonClass("last30")}
-              >
-                Last 30 days
-              </button>
-
-              <button
-                onClick={() => {
-                  const end = new Date();
-                  const start = new Date(end.getFullYear(), end.getMonth(), 1);
-                  const startValue = formatDateLocal(start);
-                  const endValue = formatDateLocal(end);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-
-                  setDatePreset("thisMonth");
-                  setDateError("");
-                }}
-                className={presetButtonClass("thisMonth")}
-              >
-                This month
-              </button>
-              <button
-                disabled={!allTimeGrowthCoverage}
-                onClick={() => {
-                  if (!allTimeGrowthCoverage) return;
-                  const { availableFrom: startValue, availableTo: endValue } =
-                    allTimeGrowthCoverage;
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("allTime");
-                  setDateError("");
-                }}
-                className={`${presetButtonClass("allTime")} disabled:cursor-not-allowed disabled:opacity-50`}
-              >
-                All time
-              </button>
-              <button
-                onClick={() => {
-                  if (!startDate || !endDate) {
-                    setDateError("Choose both a start and end date.");
-                    return;
-                  }
-                  if (new Date(startDate) > new Date(endDate)) {
-                    setDateError("Start date cannot be later than end date.");
-                    return;
-                  }
-                  setDateError("");
-                  setAppliedStartDate(startDate);
-                  setAppliedEndDate(endDate);
-                  setDatePreset("custom");
-                }}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
           {dateError && (
-            <p className="-mt-4 mb-6 text-xs text-red-600">{dateError}</p>
+            <p
+              role="alert"
+              className="studio-analytics-notice bg-accent-wash text-accent-ink"
+            >
+              {dateError}
+            </p>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                Total {audienceConfig.totalFollowersLabel}
-              </p>
-              <p className="text-2xl font-black text-[var(--text-main)]">
-                {latestFollowers.toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                Current count
-              </p>
-            </div>
-
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                New Followers
-              </p>
-              <p className="text-2xl font-black text-[var(--text-main)]">
-                {totalGrowthFromChart.toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                This period
-              </p>
-            </div>
-
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                Avg Daily Growth
-              </p>
-              <p className="text-2xl font-black text-[var(--text-main)]">
-                {avgGrowthFromChart.toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">Per day</p>
-            </div>
+          <div className="studio-audience-kpis" aria-label="Audience metrics">
+            <AudienceMetric
+              icon={Users}
+              label={`Total ${audienceConfig.totalFollowersLabel}`}
+              value={latestFollowers}
+              hint="Current count"
+            />
+            <AudienceMetric
+              icon={UserPlus}
+              label="New followers"
+              value={totalGrowthFromChart}
+              hint="This period"
+            />
+            <AudienceMetric
+              icon={TrendingUp}
+              label="Average daily growth"
+              value={avgGrowthFromChart}
+              hint="Per day"
+            />
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-              {audienceConfig.growthLabel}
-            </h3>
-            <p className="text-xs text-[var(--text-muted)] mb-4">
-              Daily growth over the selected period
-            </p>
-
+          <section
+            className="studio-tile studio-analytics-chart-card studio-audience-growth"
+            aria-labelledby="audience-growth-title"
+          >
+            <header className="studio-overview-card-header">
+              <h2 id="audience-growth-title">
+                <TrendingUp size={17} />
+                {audienceConfig.growthLabel}
+              </h2>
+            </header>
             {availableGrowthRows.length > 0 ? (
-              <div className="h-[220px] min-w-0 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={followerGrowthData}
-                    margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis
-                      dataKey="date"
-                      tick={{ fontSize: 10 }}
-                      tickFormatter={formatChartDate}
-                      minTickGap={28}
-                    />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip />
-                    <Legend
-                      wrapperStyle={{
-                        width: "100%",
-                        fontSize: "11px",
-                      }}
-                    />
-                    <Bar
-                      dataKey="daily_growth"
-                      fill="#FF5851"
-                      name="New Followers"
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <StudioDailyChart
+                data={followerGrowthData}
+                dataKey="daily_growth"
+                label="New Followers"
+                formatTick={formatChartDate}
+                formatDate={formatDisplayDate}
+              />
             ) : (
-              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                <p className="text-xs text-[var(--text-muted)]">No data yet</p>
-              </div>
+              <p className="studio-analytics-chart-empty">
+                No follower growth data in this range.
+              </p>
             )}
-          </div>
+          </section>
 
           {platform === "instagram" && (
-            <div className="space-y-4">
-              <p className="text-xs text-[var(--text-muted)]">
-                Current audience demographics
-                {latestAudienceDate
-                  ? ` as of ${formatDisplayDate(latestAudienceDate.split("T")[0])}`
-                  : ""}
-              </p>
-
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
-                  <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                    Age Distribution
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] mb-4">
-                    Current followers by age group
+            <section
+              className="studio-audience-demographics"
+              aria-labelledby="audience-demographics-heading"
+            >
+              <header>
+                <h2
+                  id="audience-demographics-heading"
+                  className="text-sm font-semibold"
+                >
+                  Current audience demographics
+                </h2>
+                {latestAudienceDate && (
+                  <p className="mt-1 text-xs text-muted">
+                    As of {formatDisplayDate(latestAudienceDate.split("T")[0])}
                   </p>
-                  {ageDistributionData.length > 0 ? (
-                    <div className="h-[220px] min-w-0 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                          data={ageDistributionData}
-                          margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="#f0f0f0"
-                          />
-                          <XAxis dataKey="ageGroup" tick={{ fontSize: 10 }} />
-                          <YAxis tick={{ fontSize: 10 }} />
-                          <Tooltip />
-                          <Bar dataKey="value" fill="#A882DD" name="Audience" />
-                        </BarChart>
-                      </ResponsiveContainer>
+                )}
+              </header>
+              <div className="studio-audience-breakdowns">
+                <section
+                  className="studio-tile studio-audience-breakdown"
+                  aria-labelledby="audience-age-heading"
+                >
+                  <header className="studio-overview-card-header">
+                    <h3 id="audience-age-heading">
+                      <ChartNoAxesColumn size={17} />
+                      Age distribution
+                    </h3>
+                  </header>
+                  {ages.length > 0 ? (
+                    <div className="studio-demographics">
+                      {ageTotal > 0 && (
+                        <div className="studio-donut">
+                          <ResponsiveContainer
+                            width="100%"
+                            height="100%"
+                            initialDimension={{ width: 140, height: 140 }}
+                          >
+                            <PieChart>
+                              <Tooltip />
+                              <Pie
+                                data={ages}
+                                dataKey="value"
+                                innerRadius="68%"
+                                outerRadius="99%"
+                                stroke="var(--studio-tile)"
+                                strokeWidth={2}
+                                isAnimationActive={false}
+                              >
+                                {ages.map(({ name }, index) => (
+                                  <Cell
+                                    key={`${name}-${index}`}
+                                    fill={ageColors[index % ageColors.length]}
+                                  />
+                                ))}
+                              </Pie>
+                            </PieChart>
+                          </ResponsiveContainer>
+                        </div>
+                      )}
+                      <ul>
+                        {ages.map(({ name, value }, index) => (
+                          <li key={`${name}-${index}`}>
+                            <i
+                              style={{
+                                background: ageColors[index % ageColors.length],
+                              }}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {name} ? {value.toLocaleString()}
+                              {ageTotal > 0 &&
+                                ` (${Math.round((value / ageTotal) * 100)}%)`}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ) : (
-                    <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {breakdownMessage || "No age data available yet"}
-                      </p>
-                    </div>
+                    <p className="studio-audience-breakdown-empty">
+                      {breakdownMessage || "No age data available yet."}
+                    </p>
                   )}
-                </div>
+                </section>
 
-                <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
-                  <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                    Gender Distribution
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)] mb-4">
-                    Current followers by gender
-                  </p>
-                  {genderDistributionData.length > 0 ? (
-                    <div className="h-[220px] min-w-0 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                          data={genderDistributionData}
-                          margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="#f0f0f0"
-                          />
-                          <XAxis
-                            dataKey="gender"
-                            tick={{ fontSize: 10 }}
-                            tickFormatter={(value: string) =>
-                              value === "M"
-                                ? "Male"
-                                : value === "F"
-                                  ? "Female"
-                                  : value
-                            }
-                          />
-                          <YAxis tick={{ fontSize: 10 }} />
-                          <Tooltip
-                            labelFormatter={(value) =>
-                              value === "M"
-                                ? "Male"
-                                : value === "F"
-                                  ? "Female"
-                                  : String(value)
-                            }
-                          />
-                          <Bar dataKey="value" fill="#FF5851" name="Audience" />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
+                <section
+                  className="studio-tile studio-audience-breakdown"
+                  aria-labelledby="audience-gender-heading"
+                >
+                  <header className="studio-overview-card-header">
+                    <h3 id="audience-gender-heading">
+                      <Users size={17} />
+                      Gender distribution
+                    </h3>
+                  </header>
+                  {genders.length > 0 ? (
+                    <GenderSplit rows={genders} />
                   ) : (
-                    <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {breakdownMessage || "No gender data available yet"}
-                      </p>
-                    </div>
+                    <p className="studio-audience-breakdown-empty">
+                      {breakdownMessage || "No gender data available yet."}
+                    </p>
                   )}
-                </div>
+                </section>
               </div>
 
-              <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5">
-                <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-                  Top Cities
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] mb-4">
-                  Where your current audience is located
-                  {latestCityDate
-                    ? ` as of ${formatDisplayDate(latestCityDate.split("T")[0])}`
-                    : ""}
-                </p>
-
-                {topCitiesData.length > 0 ? (
-                  <div className="h-[260px] min-w-0 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={topCitiesData}
-                        layout="vertical"
-                        margin={{ top: 4, right: 8, bottom: 4, left: 4 }}
+              <section
+                className="studio-tile studio-audience-breakdown"
+                aria-labelledby="audience-cities-heading"
+              >
+                <header className="studio-overview-card-header">
+                  <h3 id="audience-cities-heading">
+                    <MapPin size={17} />
+                    Top cities
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    {latestCityDate && (
+                      <p className="text-xs text-muted">
+                        As of {formatDisplayDate(latestCityDate.split("T")[0])}
+                      </p>
+                    )}
+                    {cities.length > 0 && (
+                      <div
+                        className="studio-segments"
+                        role="group"
+                        aria-label="Top cities view"
                       >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke="#f0f0f0"
-                        />
-                        <XAxis type="number" tick={{ fontSize: 10 }} />
-                        <YAxis
-                          dataKey="city"
-                          type="category"
-                          tick={{ fontSize: 10 }}
-                          width={88}
-                        />
-                        <Tooltip />
-                        <Bar dataKey="value" fill="#A882DD" name="Audience" />
-                      </BarChart>
-                    </ResponsiveContainer>
+                        <button
+                          type="button"
+                          aria-pressed={citiesView === "numbers"}
+                          aria-controls="audience-cities-view"
+                          onClick={() => setCitiesView("numbers")}
+                        >
+                          Numbers
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={citiesView === "chart"}
+                          aria-controls="audience-cities-view"
+                          onClick={() => setCitiesView("chart")}
+                        >
+                          Chart
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </header>
+                {cities.length > 0 ? (
+                  <div id="audience-cities-view">
+                    {citiesView === "chart" ? (
+                      <TopCitiesChart rows={cities} />
+                    ) : (
+                      <ol className="studio-audience-city-list" role="list">
+                        {cities.map(({ name, value }, index) => (
+                          <li key={`${name}-${index}`}>
+                            <span
+                              className="studio-audience-city-rank"
+                              aria-hidden="true"
+                            >
+                              {index + 1}
+                            </span>
+                            <span>{name}</span>
+                            <strong>{value.toLocaleString()}</strong>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
                   </div>
                 ) : (
-                  <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                    <p className="text-xs text-[var(--text-muted)] text-center max-w-sm">
-                      {breakdownMessage ||
-                        "No city breakdown data available yet"}
-                    </p>
-                  </div>
+                  <p className="studio-audience-breakdown-empty">
+                    {breakdownMessage ||
+                      "No city breakdown data available yet."}
+                  </p>
                 )}
-              </div>
-            </div>
+              </section>
+            </section>
           )}
         </div>
       </main>
     </div>
   );
 }
+
 export default function AudiencePage() {
   return (
     <Suspense fallback={<AudienceSkeleton />}>

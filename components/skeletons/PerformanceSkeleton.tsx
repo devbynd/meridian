@@ -4,40 +4,50 @@ import Skeleton from "react-loading-skeleton";
 
 export default function PerformanceSkeleton() {
   return (
-    <div className="min-h-screen bg-gray-50 flex">
-      <div className="w-56 h-screen bg-white border-r border-gray-100 p-4">
-        <Skeleton height={40} width={140} />
-        <div className="mt-10 space-y-4">
-          {[...Array(5)].map((_, i) => (
-            <Skeleton key={i} height={18} width={160} />
-          ))}
+    <div
+      className="studio-loading"
+      role="status"
+      aria-label="Loading performance"
+    >
+      <div className="studio-loading-rail" aria-hidden="true" />
+      <div aria-hidden="true">
+        <div className="studio-loading-topbar">
+          <Skeleton width={132} height={32} />
         </div>
-      </div>
-
-      <div className="flex-1 p-6">
-        <Skeleton height={32} width={260} />
-
-        <div className="grid grid-cols-4 gap-4 mt-6">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="bg-white rounded-xl border border-gray-100 p-5">
-              <Skeleton height={14} width={90} />
-              <Skeleton height={30} width={120} className="mt-3" />
-              <Skeleton height={12} width={100} className="mt-2" />
+        <div className="studio-page studio-performance-page">
+          <div className="studio-compact-toolbar">
+            <Skeleton width={216} height={34} />
+          </div>
+          <div className="studio-performance-heading">
+            <div>
+              <Skeleton width={155} height={29} />
+              <Skeleton width={180} height={14} />
             </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-2 gap-4 mt-6">
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
-            <Skeleton height={280} />
+            <Skeleton width={150} height={34} />
           </div>
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
-            <Skeleton height={280} />
+          <div className="studio-performance-kpis">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div
+                key={index}
+                className="studio-tile studio-overview-metric studio-performance-metric"
+              >
+                <Skeleton width={82} height={14} />
+                <Skeleton width={68} height={28} />
+              </div>
+            ))}
           </div>
-        </div>
-
-        <div className="bg-white rounded-xl border border-gray-100 p-5 mt-6">
-          <Skeleton height={260} />
+          <div className="studio-performance-trends" data-dense="false">
+            {Array.from({ length: 2 }, (_, index) => (
+              <div key={index} className="studio-tile studio-performance-trend">
+                <header>
+                  <Skeleton width={130} height={17} />
+                </header>
+                <div className="studio-performance-chart px-4">
+                  <Skeleton height="100%" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

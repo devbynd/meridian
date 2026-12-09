@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import {
@@ -210,14 +210,14 @@ function formatChartDate(dateString: string) {
 function statusClass(status?: string) {
   switch (status?.toUpperCase()) {
     case "ACTIVE":
-      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+      return "bg-good-wash text-good border-edge";
     case "PAUSED":
-      return "bg-amber-50 text-amber-700 border-amber-200";
+      return "bg-warning-wash text-warning border-edge";
     case "ARCHIVED":
     case "DELETED":
-      return "bg-slate-100 text-slate-600 border-slate-200";
+      return "bg-sunken text-muted border-edge";
     default:
-      return "bg-[var(--app-bg)] text-[var(--text-muted)] border-[var(--border-soft)]";
+      return "bg-canvas text-muted border-edge";
   }
 }
 
@@ -337,7 +337,7 @@ function CampaignDetailContent() {
   const initialStart = searchParams.get("start") || defaultRange.start;
   const initialEnd = searchParams.get("end") || defaultRange.end;
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [summary, setSummary] = useState<Summary>({
     spend: 0,
@@ -851,14 +851,14 @@ function CampaignDetailContent() {
   const presetButtonClass = (preset: DatePreset) =>
     `rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
       datePreset === preset
-        ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-        : "border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+        ? "border-coral bg-action text-on-action"
+        : "border-edge text-muted hover:bg-canvas hover:text-ink"
     }`;
 
   if (status === "loading") return <AudienceSkeleton />;
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[var(--app-bg)]">
+    <div className="flex min-h-screen overflow-x-hidden bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((previous) => !previous)}
@@ -874,7 +874,7 @@ function CampaignDetailContent() {
             <button
               type="button"
               onClick={returnToCampaigns}
-              className="mb-3 text-xs font-semibold text-[var(--primary)] hover:underline"
+              className="mb-3 text-xs font-semibold text-accent-ink hover:underline"
             >
               ← Back to all campaigns
             </button>
@@ -882,7 +882,7 @@ function CampaignDetailContent() {
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-black text-[var(--text-main)]">
+                  <h1 className="studio-heading break-words">
                     {campaign?.campaignName || "Campaign Details"}
                   </h1>
                   {campaign?.status && (
@@ -895,14 +895,14 @@ function CampaignDetailContent() {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <p className="mt-1 text-xs text-muted">
                   {campaign?.objective || "Campaign performance"} · ID{" "}
                   {campaignId}
                 </p>
               </div>
 
               <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-muted">
                   {formatDisplayDate(appliedStartDate)} to{" "}
                   {formatDisplayDate(appliedEndDate)}
                 </p>
@@ -911,7 +911,7 @@ function CampaignDetailContent() {
                     type="button"
                     onClick={openMetricSettings}
                     disabled={loading || !campaign}
-                    className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                    className="rounded-full border border-edge bg-tile px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-coral hover:text-accent-ink disabled:opacity-50"
                   >
                     Customize Metrics
                   </button>
@@ -919,7 +919,7 @@ function CampaignDetailContent() {
                     type="button"
                     onClick={() => setShowExportModal(true)}
                     disabled={loading || !campaign}
-                    className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                    className="rounded-full border border-edge bg-tile px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-coral hover:text-accent-ink disabled:opacity-50"
                   >
                     Export Report
                   </button>
@@ -929,20 +929,20 @@ function CampaignDetailContent() {
           </header>
 
           {!clientId ? (
-            <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-8 text-center shadow-sm">
-              <h2 className="mb-2 text-lg font-black text-[var(--text-main)]">
+            <div className="studio-tile p-8 text-center shadow-sm">
+              <h2 className="mb-2 text-lg font-black text-ink">
                 No client selected
               </h2>
-              <p className="text-sm text-[var(--text-muted)]">
+              <p className="text-sm text-muted">
                 Select a client before opening a campaign.
               </p>
             </div>
           ) : (
             <>
-              <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
+              <section className="mb-4 studio-tile px-5 py-4 shadow-sm">
                 <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <p className="text-xs font-semibold text-[var(--text-main)]">
+                    <p className="text-xs font-semibold text-ink">
                       Date Range:
                     </p>
                     <div className="flex items-center gap-2">
@@ -954,9 +954,9 @@ function CampaignDetailContent() {
                           setStartDate(event.target.value);
                           setDatePreset("custom");
                         }}
-                        className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                        className="rounded-lg border border-edge bg-canvas px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
                       />
-                      <span className="text-xs text-[var(--text-muted)]">
+                      <span className="text-xs text-muted">
                         to
                       </span>
                       <input
@@ -967,7 +967,7 @@ function CampaignDetailContent() {
                           setEndDate(event.target.value);
                           setDatePreset("custom");
                         }}
-                        className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                        className="rounded-lg border border-edge bg-canvas px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
                       />
                     </div>
                   </div>
@@ -997,7 +997,7 @@ function CampaignDetailContent() {
                     <button
                       type="button"
                       onClick={applyCustomRange}
-                      className="rounded-full bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+                      className="rounded-full bg-action px-4 py-1.5 text-xs font-semibold text-on-action transition hover:bg-action-hover"
                     >
                       Apply
                     </button>
@@ -1006,7 +1006,7 @@ function CampaignDetailContent() {
               </section>
 
               {error && (
-                <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
+                <div className="mb-4 rounded-lg border border-edge bg-accent-wash px-4 py-3 text-xs text-accent-ink">
                   {error}
                 </div>
               )}
@@ -1019,25 +1019,25 @@ function CampaignDetailContent() {
                     {summaryCards.map((item) => (
                       <article
                         key={item.key}
-                        className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3.5 shadow-sm sm:p-4"
+                        className="min-w-0 overflow-hidden rounded-xl border border-edge bg-tile p-3.5 shadow-sm sm:p-4"
                       >
-                        <p className="break-words text-[11px] font-semibold leading-4 text-[var(--text-muted)] sm:text-xs">
+                        <p className="break-words text-[11px] font-semibold leading-4 text-muted sm:text-xs">
                           {item.label}
                         </p>
-                        <p className="mt-1.5 break-words text-xl font-black leading-tight text-[var(--text-main)] sm:text-2xl">
+                        <p className="mt-1.5 break-words text-xl font-black leading-tight text-ink sm:text-2xl">
                           {item.value}
                         </p>
                       </article>
                     ))}
                   </section>
 
-                  <section className="mb-4 min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
+                  <section className="mb-4 min-w-0 studio-tile p-5 shadow-sm">
                     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
-                        <h2 className="text-sm font-black text-[var(--text-main)]">
+                        <h2 className="text-sm font-black text-ink">
                           Performance Over Time
                         </h2>
-                        <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        <p className="mt-1 text-xs text-muted">
                           CTR {summary.ctr.toFixed(2)}% · CPC{" "}
                           {formatCurrency(summary.cpc)}
                           {hasFrequency
@@ -1049,7 +1049,7 @@ function CampaignDetailContent() {
                         </p>
                       </div>
 
-                      <div className="inline-flex w-fit rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] p-1">
+                      <div className="inline-flex w-fit rounded-lg border border-edge bg-canvas p-1">
                         {(["chart", "table"] as ViewMode[]).map((mode) => (
                           <button
                             key={mode}
@@ -1057,8 +1057,8 @@ function CampaignDetailContent() {
                             onClick={() => setViewMode(mode)}
                             className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${
                               viewMode === mode
-                                ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm"
-                                : "text-[var(--text-muted)]"
+                                ? "bg-tile text-ink shadow-sm"
+                                : "text-muted"
                             }`}
                           >
                             {mode}
@@ -1080,8 +1080,8 @@ function CampaignDetailContent() {
                                 onClick={() => toggleTrendMetric(metric)}
                                 className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                                   selected
-                                    ? "border-transparent bg-[var(--text-main)] text-[var(--card-bg)]"
-                                    : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                                    ? "border-transparent bg-ink text-tile"
+                                    : "border-edge text-muted hover:text-ink"
                                 }`}
                               >
                                 <span
@@ -1096,13 +1096,13 @@ function CampaignDetailContent() {
                           })}
                         </div>
                         <div className="mb-4 flex min-h-5 items-center justify-between gap-3">
-                          <p className="text-[10px] text-[var(--text-muted)]">
+                          <p className="text-[10px] text-muted">
                             Select up to 3 metrics to compare.
                           </p>
                           {chartSelectionMessage && (
                             <p
                               role="status"
-                              className="text-[10px] font-semibold text-amber-600"
+                              className="text-[10px] font-semibold text-warning"
                             >
                               {chartSelectionMessage}
                             </p>
@@ -1123,14 +1123,14 @@ function CampaignDetailContent() {
                               >
                                 <CartesianGrid
                                   strokeDasharray="3 3"
-                                  stroke="var(--border-soft)"
+                                  stroke="var(--studio-edge)"
                                 />
                                 <XAxis
                                   dataKey="date"
                                   tickFormatter={formatChartDate}
                                   tick={{
                                     fontSize: 11,
-                                    fill: "var(--text-muted)",
+                                    fill: "var(--studio-muted)",
                                   }}
                                   axisLine={false}
                                   tickLine={false}
@@ -1148,7 +1148,7 @@ function CampaignDetailContent() {
                                   }
                                   tick={{
                                     fontSize: 11,
-                                    fill: "var(--text-muted)",
+                                    fill: "var(--studio-muted)",
                                   }}
                                   axisLine={false}
                                   tickLine={false}
@@ -1167,7 +1167,7 @@ function CampaignDetailContent() {
                                   }
                                   tick={{
                                     fontSize: 11,
-                                    fill: "var(--text-muted)",
+                                    fill: "var(--studio-muted)",
                                   }}
                                   axisLine={false}
                                   tickLine={false}
@@ -1186,7 +1186,7 @@ function CampaignDetailContent() {
                                   }}
                                   contentStyle={{
                                     borderRadius: "10px",
-                                    borderColor: "var(--border-soft)",
+                                    borderColor: "var(--studio-edge)",
                                     fontSize: "12px",
                                   }}
                                 />
@@ -1210,7 +1210,7 @@ function CampaignDetailContent() {
                             </ResponsiveContainer>
                           </div>
                         ) : (
-                          <div className="py-16 text-center text-xs text-[var(--text-muted)]">
+                          <div className="py-16 text-center text-xs text-muted">
                             No daily performance data for this date range.
                           </div>
                         )}
@@ -1227,7 +1227,7 @@ function CampaignDetailContent() {
                           }}
                         >
                           <thead>
-                            <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+                            <tr className="border-b border-edge text-xs text-muted">
                               <th className="py-2 text-left font-semibold">
                                 Date
                               </th>
@@ -1246,15 +1246,15 @@ function CampaignDetailContent() {
                               metrics.map((dailyMetric) => (
                                 <tr
                                   key={dailyMetric.date}
-                                  className="border-b border-[var(--border-soft)] last:border-0"
+                                  className="border-b border-edge last:border-0"
                                 >
-                                  <td className="py-3 text-[var(--text-main)]">
+                                  <td className="py-3 text-ink">
                                     {formatDisplayDate(dailyMetric.date)}
                                   </td>
                                   {performanceTableColumns.map((column) => (
                                     <td
                                       key={column.key}
-                                      className="whitespace-nowrap px-3 py-3 text-right text-[var(--text-main)]"
+                                      className="whitespace-nowrap px-3 py-3 text-right text-ink"
                                     >
                                       {formatDashboardMetric(
                                         column.key,
@@ -1268,7 +1268,7 @@ function CampaignDetailContent() {
                               <tr>
                                 <td
                                   colSpan={1 + performanceTableColumns.length}
-                                  className="py-12 text-center text-xs text-[var(--text-muted)]"
+                                  className="py-12 text-center text-xs text-muted"
                                 >
                                   No daily performance data for this date range.
                                 </td>
@@ -1343,7 +1343,7 @@ function CampaignDetailContent() {
 
       {showMetricSettingsModal && (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-veil p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.currentTarget === event.target) {
@@ -1355,17 +1355,17 @@ function CampaignDetailContent() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="campaign-metric-settings-title"
-            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl"
           >
-            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-5 py-4 sm:px-6 sm:py-5">
+            <div className="flex items-start justify-between border-b border-edge px-5 py-4 sm:px-6 sm:py-5">
               <div>
                 <h2
                   id="campaign-metric-settings-title"
-                  className="text-lg font-black text-[var(--text-main)]"
+                  className="text-lg font-black text-ink"
                 >
                   Customize Metrics
                 </h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <p className="mt-1 text-xs text-muted">
                   Choose which metrics appear in each campaign section, then
                   save all changes at once.
                 </p>
@@ -1374,7 +1374,7 @@ function CampaignDetailContent() {
                 type="button"
                 onClick={() => setShowMetricSettingsModal(false)}
                 aria-label="Close metric settings"
-                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+                className="rounded-lg px-2 py-1 text-xl text-muted hover:bg-canvas hover:text-ink"
               >
                 ×
               </button>
@@ -1384,14 +1384,14 @@ function CampaignDetailContent() {
               {metricSettingSections.map((section) => (
                 <section
                   key={section.key}
-                  className="rounded-xl border border-[var(--border-soft)] p-4"
+                  className="rounded-xl border border-edge p-4"
                 >
                   <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-black text-[var(--text-main)]">
+                      <h3 className="text-sm font-black text-ink">
                         {section.title}
                       </h3>
-                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      <p className="mt-1 text-[11px] text-muted">
                         {section.description}
                       </p>
                     </div>
@@ -1403,18 +1403,18 @@ function CampaignDetailContent() {
                             ...section.metrics,
                           ])
                         }
-                        className="text-[11px] font-semibold text-[var(--primary)]"
+                        className="text-[11px] font-semibold text-accent-ink"
                       >
                         Select All
                       </button>
                       <button
                         type="button"
                         onClick={() => setAllSectionMetrics(section.key, [])}
-                        className="text-[11px] font-semibold text-[var(--text-muted)]"
+                        className="text-[11px] font-semibold text-muted"
                       >
                         Clear All
                       </button>
-                      <span className="rounded-full bg-[var(--app-bg)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                      <span className="rounded-full bg-canvas px-2.5 py-1 text-[10px] font-semibold text-muted">
                         {draftMetricSettings[section.key].length} selected
                       </span>
                     </div>
@@ -1430,8 +1430,8 @@ function CampaignDetailContent() {
                           key={metric}
                           className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${
                             selected
-                              ? "border-[var(--primary)] bg-[var(--app-bg)] text-[var(--text-main)]"
-                              : "border-[var(--border-soft)] text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                              ? "border-coral bg-canvas text-ink"
+                              : "border-edge text-ink hover:bg-canvas"
                           }`}
                         >
                           <input
@@ -1440,7 +1440,7 @@ function CampaignDetailContent() {
                             onChange={() =>
                               toggleDashboardMetric(section.key, metric)
                             }
-                            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+                            className="h-4 w-4 shrink-0 accent-coral"
                           />
                           <span>{BREAKDOWN_METRIC_LABELS[metric]}</span>
                         </label>
@@ -1452,18 +1452,18 @@ function CampaignDetailContent() {
 
               <div className="min-h-5" aria-live="polite">
                 {metricSettingsMessage && (
-                  <p className="text-xs font-semibold text-amber-600">
+                  <p className="text-xs font-semibold text-warning">
                     {metricSettingsMessage}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex flex-col-reverse gap-2 border-t border-edge px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button
                 type="button"
                 onClick={resetDashboardMetricSettings}
-                className="rounded-full px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+                className="rounded-full px-4 py-2 text-xs font-semibold text-muted hover:bg-canvas hover:text-ink"
               >
                 Reset to default
               </button>
@@ -1472,14 +1472,14 @@ function CampaignDetailContent() {
                 <button
                   type="button"
                   onClick={() => setShowMetricSettingsModal(false)}
-                  className="flex-1 rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:flex-none"
+                  className="flex-1 rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink sm:flex-none"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={saveDashboardMetricSettings}
-                  className="flex-1 rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] sm:flex-none"
+                  className="flex-1 rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover sm:flex-none"
                 >
                   Save Changes
                 </button>
@@ -1491,7 +1491,7 @@ function CampaignDetailContent() {
 
       {showExportModal && (
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-veil p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.currentTarget === event.target) setShowExportModal(false);
@@ -1501,17 +1501,17 @@ function CampaignDetailContent() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="campaign-export-title"
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-edge bg-tile shadow-2xl"
           >
-            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-6 py-5">
+            <div className="flex items-start justify-between border-b border-edge px-6 py-5">
               <div>
                 <h2
                   id="campaign-export-title"
-                  className="text-lg font-black text-[var(--text-main)]"
+                  className="text-lg font-black text-ink"
                 >
                   Customize Campaign Report
                 </h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <p className="mt-1 text-xs text-muted">
                   Choose the KPIs, performance data, and breakdown tables to
                   include in the PDF.
                 </p>
@@ -1520,7 +1520,7 @@ function CampaignDetailContent() {
                 type="button"
                 onClick={() => setShowExportModal(false)}
                 aria-label="Close export options"
-                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                className="rounded-lg px-2 py-1 text-xl text-muted hover:bg-canvas"
               >
                 ×
               </button>
@@ -1528,7 +1528,7 @@ function CampaignDetailContent() {
 
             <div className="space-y-5 px-6 py-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-muted">
                   {totalReportSelectionCount} report item
                   {totalReportSelectionCount === 1 ? "" : "s"} selected
                 </p>
@@ -1536,14 +1536,14 @@ function CampaignDetailContent() {
                   <button
                     type="button"
                     onClick={applyRecommendedReportSelection}
-                    className="text-xs font-semibold text-[var(--primary)]"
+                    className="text-xs font-semibold text-accent-ink"
                   >
                     Recommended
                   </button>
                   <button
                     type="button"
                     onClick={clearReportSelection}
-                    className="text-xs font-semibold text-[var(--text-muted)]"
+                    className="text-xs font-semibold text-muted"
                   >
                     Clear
                   </button>
@@ -1551,17 +1551,17 @@ function CampaignDetailContent() {
               </div>
 
               <section>
-                <h3 className="text-sm font-black text-[var(--text-main)]">
+                <h3 className="text-sm font-black text-ink">
                   Metric Format
                 </h3>
-                <p className="mb-3 mt-1 text-[11px] text-[var(--text-muted)]">
+                <p className="mb-3 mt-1 text-[11px] text-muted">
                   Choose one or more formats for each metric. Charts are placed
                   one per row in the PDF.
                 </p>
 
-                <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
+                <div className="overflow-x-auto rounded-xl border border-edge">
                   <div className="min-w-[520px]">
-                    <div className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center bg-[var(--app-bg)] px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                    <div className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center bg-canvas px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-muted">
                       <span>Metric</span>
                       <span className="text-center">KPI</span>
                       <span className="text-center">Chart</span>
@@ -1590,9 +1590,9 @@ function CampaignDetailContent() {
                       return (
                         <div
                           key={metric}
-                          className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center border-t border-[var(--border-soft)] px-3 py-2"
+                          className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center border-t border-edge px-3 py-2"
                         >
-                          <span className="pr-3 text-xs font-semibold text-[var(--text-main)]">
+                          <span className="pr-3 text-xs font-semibold text-ink">
                             {metricLabel[metric]}
                           </span>
                           {formats.map((format) => (
@@ -1609,8 +1609,8 @@ function CampaignDetailContent() {
                                 }
                                 className={`flex h-7 w-9 items-center justify-center rounded-md border text-xs font-bold transition ${
                                   format.selected
-                                    ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                                    : "border-[var(--border-soft)] bg-[var(--card-bg)] text-transparent hover:border-[var(--primary)]"
+                                    ? "border-coral bg-action text-on-action"
+                                    : "border-edge bg-tile text-transparent hover:border-coral"
                                 }`}
                               >
                                 ✓
@@ -1625,33 +1625,33 @@ function CampaignDetailContent() {
               </section>
 
               <section>
-                <h3 className="text-sm font-black text-[var(--text-main)]">
+                <h3 className="text-sm font-black text-ink">
                   Breakdown Tables
                 </h3>
-                <p className="mb-3 mt-1 text-[11px] text-[var(--text-muted)]">
+                <p className="mb-3 mt-1 text-[11px] text-muted">
                   These use the columns currently selected in each table on the
                   campaign page.
                 </p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)] hover:bg-[var(--app-bg)]">
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-edge px-4 py-3 text-sm text-ink hover:bg-canvas">
                     <input
                       type="checkbox"
                       checked={includeAdSetsTable}
                       onChange={(event) =>
                         setIncludeAdSetsTable(event.target.checked)
                       }
-                      className="h-4 w-4 accent-[var(--primary)]"
+                      className="h-4 w-4 accent-coral"
                     />
                     Ad Sets Table
                   </label>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)] hover:bg-[var(--app-bg)]">
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-edge px-4 py-3 text-sm text-ink hover:bg-canvas">
                     <input
                       type="checkbox"
                       checked={includeAdsTable}
                       onChange={(event) =>
                         setIncludeAdsTable(event.target.checked)
                       }
-                      className="h-4 w-4 accent-[var(--primary)]"
+                      className="h-4 w-4 accent-coral"
                     />
                     Ads Table
                   </label>
@@ -1659,11 +1659,11 @@ function CampaignDetailContent() {
               </section>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-4">
+            <div className="flex justify-end gap-2 border-t border-edge px-6 py-4">
               <button
                 type="button"
                 onClick={() => setShowExportModal(false)}
-                className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
+                className="rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink"
               >
                 Cancel
               </button>
@@ -1671,7 +1671,7 @@ function CampaignDetailContent() {
                 type="button"
                 onClick={openReportPreview}
                 disabled={totalReportSelectionCount === 0}
-                className="rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+                className="rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-50"
               >
                 Preview Report
               </button>
@@ -1776,10 +1776,10 @@ function BreakdownTable({
   );
 
   return (
-    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
+    <section className="min-w-0 studio-tile p-5 shadow-sm">
       <div className="mb-4">
-        <h2 className="text-sm font-black text-[var(--text-main)]">{title}</h2>
-        <p className="mt-1 text-xs text-[var(--text-muted)]">{description}</p>
+        <h2 className="text-sm font-black text-ink">{title}</h2>
+        <p className="mt-1 text-xs text-muted">{description}</p>
       </div>
 
       <div className="space-y-3 sm:hidden">
@@ -1787,14 +1787,14 @@ function BreakdownTable({
           rows.map((row) => (
             <article
               key={row.id}
-              className="rounded-lg border border-[var(--border-soft)] p-4"
+              className="rounded-lg border border-edge p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                  <p className="break-words text-sm font-semibold text-ink">
                     {row.name}
                   </p>
-                  <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                  <p className="mt-1 break-all text-[10px] text-muted">
                     {row.parentName ? `${row.parentName} - ` : ""}ID {row.id}
                   </p>
                 </div>
@@ -1810,10 +1810,10 @@ function BreakdownTable({
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
                 {visibleColumns.map((column) => (
                   <div key={column.key}>
-                    <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    <p className="text-[10px] uppercase tracking-wide text-muted">
                       {column.label}
                     </p>
-                    <p className="mt-1 text-[var(--text-main)]">
+                    <p className="mt-1 text-ink">
                       {column.render(row)}
                     </p>
                   </div>
@@ -1822,7 +1822,7 @@ function BreakdownTable({
             </article>
           ))
         ) : (
-          <p className="py-12 text-center text-xs text-[var(--text-muted)]">
+          <p className="py-12 text-center text-xs text-muted">
             No {title.toLowerCase()} found for this date range.
           </p>
         )}
@@ -1836,7 +1836,7 @@ function BreakdownTable({
           }}
         >
           <thead>
-            <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+            <tr className="border-b border-edge text-xs text-muted">
               <th className="py-2 pr-4 text-left font-semibold">Name</th>
               <th className="px-3 py-2 text-left font-semibold">Status</th>
               {visibleColumns.map((column) => (
@@ -1854,13 +1854,13 @@ function BreakdownTable({
               rows.map((row) => (
                 <tr
                   key={row.id}
-                  className="border-b border-[var(--border-soft)] last:border-0"
+                  className="border-b border-edge last:border-0"
                 >
-                  <td className="max-w-[320px] py-3 pr-4 text-[var(--text-main)]">
+                  <td className="max-w-[320px] py-3 pr-4 text-ink">
                     <span className="block truncate font-semibold">
                       {row.name}
                     </span>
-                    <span className="mt-0.5 block truncate text-[10px] text-[var(--text-muted)]">
+                    <span className="mt-0.5 block truncate text-[10px] text-muted">
                       {row.parentName ? `${row.parentName} · ` : ""}ID {row.id}
                     </span>
                   </td>
@@ -1876,7 +1876,7 @@ function BreakdownTable({
                   {visibleColumns.map((column) => (
                     <td
                       key={column.key}
-                      className="whitespace-nowrap px-3 py-3 text-right text-[var(--text-main)]"
+                      className="whitespace-nowrap px-3 py-3 text-right text-ink"
                     >
                       {column.render(row)}
                     </td>
@@ -1887,7 +1887,7 @@ function BreakdownTable({
               <tr>
                 <td
                   colSpan={2 + visibleColumns.length}
-                  className="py-12 text-center text-xs text-[var(--text-muted)]"
+                  className="py-12 text-center text-xs text-muted"
                 >
                   No {title.toLowerCase()} found for this date range.
                 </td>

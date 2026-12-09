@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -133,9 +133,9 @@ function label(value?: string | null) {
 }
 function statusStyle(value?: string | null) {
   if (value === "ENABLED")
-    return "border-emerald-200 bg-emerald-50 text-emerald-700";
-  if (value === "PAUSED") return "border-amber-200 bg-amber-50 text-amber-700";
-  return "border-slate-200 bg-slate-100 text-slate-600";
+    return "border-edge bg-good-wash text-good";
+  if (value === "PAUSED") return "border-edge bg-warning-wash text-warning";
+  return "border-edge bg-sunken text-muted";
 }
 
 function PageContent() {
@@ -145,7 +145,7 @@ function PageContent() {
   const query = useSearchParams();
   const clientId = query.get("clientId") || "";
   const defaults = useMemo(initialDates, []);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [summary, setSummary] = useState<Values>(EMPTY);
   const [daily, setDaily] = useState<Daily[]>([]);
@@ -399,8 +399,8 @@ function PageContent() {
   const presetClass = (preset: DatePreset) =>
     `rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
       datePreset === preset
-        ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-        : "border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+        ? "border-coral bg-action text-on-action"
+        : "border-edge text-muted hover:bg-canvas hover:text-ink"
     }`;
 
   const Breakdown = ({
@@ -412,13 +412,13 @@ function PageContent() {
     extra,
     onRowClick,
   }: any) => (
-    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
+    <section className="min-w-0 studio-tile p-5 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-black text-[var(--text-main)]">
+          <h2 className="text-sm font-black text-ink">
             {title}
           </h2>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
+          <p className="mt-1 text-xs text-muted">
             {rows.length} {title.toLowerCase().replace(" breakdown", "")}
             {rows.length === 1 ? "" : "s"} in this campaign
           </p>
@@ -431,19 +431,19 @@ function PageContent() {
               key={row[idKey]}
               type="button"
               onClick={() => onRowClick?.(row)}
-              className="w-full rounded-lg border border-[var(--border-soft)] p-4 text-left transition hover:bg-[var(--app-bg)]"
+              className="w-full rounded-lg border border-edge p-4 text-left transition hover:bg-canvas"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="flex items-center gap-2 break-words text-sm font-semibold text-[var(--text-main)]">
+                  <p className="flex items-center gap-2 break-words text-sm font-semibold text-ink">
                     {row[nameKey]}
                     {onRowClick && (
-                      <span aria-hidden="true" className="text-[var(--primary)]">
+                      <span aria-hidden="true" className="text-accent-ink">
                         -&gt;
                       </span>
                     )}
                   </p>
-                  <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                  <p className="mt-1 break-all text-[10px] text-muted">
                     ID {row[idKey]}
                   </p>
                 </div>
@@ -456,10 +456,10 @@ function PageContent() {
 
               {extra && (
                 <div className="mt-3">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                  <p className="text-[10px] uppercase tracking-wide text-muted">
                     {extra.label}
                   </p>
-                  <p className="mt-1 text-xs text-[var(--text-main)]">
+                  <p className="mt-1 text-xs text-ink">
                     {row[extra.key]}
                   </p>
                 </div>
@@ -468,10 +468,10 @@ function PageContent() {
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
                 {selected.map((column: Column) => (
                   <div key={column}>
-                    <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    <p className="text-[10px] uppercase tracking-wide text-muted">
                       {COLUMNS.find((item) => item.id === column)?.label}
                     </p>
-                    <p className="mt-1 text-[var(--text-main)]">
+                    <p className="mt-1 text-ink">
                       {value(column, row[column])}
                     </p>
                   </div>
@@ -480,7 +480,7 @@ function PageContent() {
             </button>
           ))
         ) : (
-          <p className="py-10 text-center text-xs text-[var(--text-muted)]">
+          <p className="py-10 text-center text-xs text-muted">
             No data found for this date range.
           </p>
         )}
@@ -489,7 +489,7 @@ function PageContent() {
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead>
-            <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+            <tr className="border-b border-edge text-xs text-muted">
               <th className="py-2 pr-4 font-semibold">Name</th>
               <th className="px-3 py-2 font-semibold">Status</th>
               {extra && (
@@ -521,21 +521,21 @@ function PageContent() {
                 }}
                 tabIndex={onRowClick ? 0 : undefined}
                 role={onRowClick ? "link" : undefined}
-                className={`border-b border-[var(--border-soft)] last:border-0 ${onRowClick ? "cursor-pointer transition hover:bg-[var(--app-bg)] focus:bg-[var(--app-bg)] focus:outline-none" : ""}`}
+                className={`border-b border-edge last:border-0 ${onRowClick ? "cursor-pointer transition hover:bg-canvas focus:bg-canvas focus:outline-none" : ""}`}
               >
-                <td className="max-w-[320px] py-3 pr-4 font-semibold text-[var(--text-main)]">
+                <td className="max-w-[320px] py-3 pr-4 font-semibold text-ink">
                   <span className="flex items-center gap-2">
                     <span className="block truncate">{row[nameKey]}</span>
                     {onRowClick && (
                       <span
                         aria-hidden="true"
-                        className="text-[var(--primary)]"
+                        className="text-accent-ink"
                       >
                         →
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 block truncate text-[10px] font-normal text-[var(--text-muted)]">
+                  <span className="mt-0.5 block truncate text-[10px] font-normal text-muted">
                     ID {row[idKey]}
                   </span>
                 </td>
@@ -550,7 +550,7 @@ function PageContent() {
                 {selected.map((column: Column) => (
                   <td
                     key={column}
-                    className="px-3 py-3 text-right tabular-nums"
+                    className="px-3 py-3 text-right font-mono tabular-nums"
                   >
                     {value(column, row[column])}
                   </td>
@@ -561,7 +561,7 @@ function PageContent() {
               <tr>
                 <td
                   colSpan={selected.length + 3}
-                  className="py-10 text-center text-[var(--text-muted)]"
+                  className="py-10 text-center text-muted"
                 >
                   No data found for this date range.
                 </td>
@@ -576,7 +576,7 @@ function PageContent() {
   if (loading) return <AudienceSkeleton />;
 
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-[var(--app-bg)]">
+    <div className="flex min-h-screen overflow-x-hidden bg-canvas">
       <Sidebar
   collapsed={sidebarCollapsed}
   onToggle={() => setSidebarCollapsed((current) => !current)}
@@ -592,14 +592,14 @@ function PageContent() {
                   `/dashboard/ads/google?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
                 )
               }
-              className="mb-3 text-xs font-semibold text-[var(--primary)] hover:underline"
+              className="mb-3 text-xs font-semibold text-accent-ink hover:underline"
             >
               ← Back to all campaigns
             </button>
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-black text-[var(--text-main)]">
+                  <h1 className="studio-heading break-words">
                     {campaign?.campaignName || "Campaign Details"}
                   </h1>
                   {campaign?.status && (
@@ -610,13 +610,13 @@ function PageContent() {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <p className="mt-1 text-xs text-muted">
                   {label(campaign?.channelType)} · ID{" "}
                   {campaign?.campaignId || route.campaignId}
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-muted">
                   {displayDate(appliedStart)} to {displayDate(appliedEnd)}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -624,7 +624,7 @@ function PageContent() {
                     type="button"
                     onClick={openMetricSettings}
                     disabled={loading || !campaign}
-                    className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                    className="rounded-full border border-edge bg-tile px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-coral hover:text-accent-ink disabled:opacity-50"
                   >
                     Customize Metrics
                   </button>
@@ -632,7 +632,7 @@ function PageContent() {
                     type="button"
                     onClick={() => setShowExportModal(true)}
                     disabled={loading || !campaign}
-                    className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-50"
+                    className="rounded-full border border-edge bg-tile px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-coral hover:text-accent-ink disabled:opacity-50"
                   >
                     Export Report
                   </button>
@@ -641,10 +641,10 @@ function PageContent() {
             </div>
           </header>
 
-          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-5 py-4 shadow-sm">
+          <section className="mb-4 studio-tile px-5 py-4 shadow-sm">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <p className="text-xs font-semibold text-[var(--text-main)]">
+                <p className="text-xs font-semibold text-ink">
                   Date Range:
                 </p>
                 <div className="flex items-center gap-2">
@@ -656,9 +656,9 @@ function PageContent() {
                       setStart(event.target.value);
                       setDatePreset("custom");
                     }}
-                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    className="rounded-lg border border-edge bg-canvas px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
                   />
-                  <span className="text-xs text-[var(--text-muted)]">to</span>
+                  <span className="text-xs text-muted">to</span>
                   <input
                     type="date"
                     value={end}
@@ -667,7 +667,7 @@ function PageContent() {
                       setEnd(event.target.value);
                       setDatePreset("custom");
                     }}
-                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-1.5 text-xs text-[var(--text-main)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    className="rounded-lg border border-edge bg-canvas px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
                   />
                 </div>
               </div>
@@ -692,7 +692,7 @@ function PageContent() {
                 </button>
                 <button
                   onClick={applyCustomRange}
-                  className="rounded-full bg-[var(--primary)] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+                  className="rounded-full bg-action px-4 py-1.5 text-xs font-semibold text-on-action transition hover:bg-action-hover"
                 >
                   Apply
                 </button>
@@ -701,7 +701,7 @@ function PageContent() {
           </section>
 
           {error && (
-            <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
+            <div className="mb-4 rounded-lg border border-edge bg-accent-wash px-4 py-3 text-xs text-accent-ink">
               {error}
             </div>
           )}
@@ -709,37 +709,37 @@ function PageContent() {
             {metricSettings.summary.map((column) => (
               <article
                 key={column}
-                className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3.5 shadow-sm sm:p-4"
+                className="min-w-0 overflow-hidden rounded-xl border border-edge bg-tile p-3.5 shadow-sm sm:p-4"
               >
-                <p className="break-words text-[11px] font-semibold leading-4 text-[var(--text-muted)] sm:text-xs">
+                <p className="break-words text-[11px] font-semibold leading-4 text-muted sm:text-xs">
                   {column === "spend"
                     ? "Total Spend"
                     : COLUMNS.find((item) => item.id === column)?.label}
                 </p>
-                <p className="mt-1.5 break-words text-xl font-black leading-tight text-[var(--text-main)] sm:text-2xl">
+                <p className="mt-1.5 break-words text-xl font-black leading-tight text-ink sm:text-2xl">
                   {value(column, summary[column])}
                 </p>
               </article>
             ))}
           </section>
 
-          <section className="mb-4 min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-5 shadow-sm">
+          <section className="mb-4 min-w-0 studio-tile p-5 shadow-sm">
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-sm font-black text-[var(--text-main)]">
+                <h2 className="text-sm font-black text-ink">
                   Performance Over Time
                 </h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <p className="mt-1 text-xs text-muted">
                   CTR {summary.ctr.toFixed(2)}% · CPC {money(summary.cpc)} ·
                   Cost / Conversion {money(summary.costPerConversion)}
                 </p>
               </div>
-              <div className="inline-flex w-fit rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] p-1">
+              <div className="inline-flex w-fit rounded-lg border border-edge bg-canvas p-1">
                 {(["chart", "table"] as const).map((mode) => (
                   <button
                     key={mode}
                     onClick={() => setView(mode)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${view === mode ? "bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm" : "text-[var(--text-muted)]"}`}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${view === mode ? "bg-tile text-ink shadow-sm" : "text-muted"}`}
                   >
                     {mode}
                   </button>
@@ -759,8 +759,8 @@ function PageContent() {
                         onClick={() => toggleChartMetric(column)}
                         className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                           selected
-                            ? "border-transparent bg-[var(--text-main)] text-[var(--card-bg)]"
-                            : "border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                            ? "border-transparent bg-ink text-tile"
+                            : "border-edge text-muted hover:text-ink"
                         }`}
                       >
                         <span
@@ -773,13 +773,13 @@ function PageContent() {
                   })}
                 </div>
                 <div className="mb-4 flex min-h-5 items-center justify-between gap-3">
-                  <p className="text-[10px] text-[var(--text-muted)]">
+                  <p className="text-[10px] text-muted">
                     Select up to 3 metrics to compare.
                   </p>
                   {chartSelectionMessage && (
                     <p
                       role="status"
-                      className="text-[10px] font-semibold text-amber-600"
+                      className="text-[10px] font-semibold text-warning"
                     >
                       {chartSelectionMessage}
                     </p>
@@ -794,13 +794,13 @@ function PageContent() {
                       >
                         <CartesianGrid
                           strokeDasharray="3 3"
-                          stroke="var(--border-soft)"
+                          stroke="var(--studio-edge)"
                         />
                         <XAxis
                           dataKey="date"
                           tickFormatter={chartDate}
                           interval="preserveStartEnd"
-                          tick={{ fontSize: 10, fill: "var(--text-muted)" }}
+                          tick={{ fontSize: 10, fill: "var(--studio-muted)" }}
                           axisLine={false}
                           tickLine={false}
                         />
@@ -813,7 +813,7 @@ function PageContent() {
                             )
                           }
                           tickFormatter={(amount) => money(Number(amount))}
-                          tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                          tick={{ fontSize: 11, fill: "var(--studio-muted)" }}
                           axisLine={false}
                           tickLine={false}
                           width={72}
@@ -826,7 +826,7 @@ function PageContent() {
                               (item) => !CURRENCY_METRICS.includes(item),
                             )
                           }
-                          tick={{ fontSize: 11, fill: "var(--text-muted)" }}
+                          tick={{ fontSize: 11, fill: "var(--studio-muted)" }}
                           axisLine={false}
                           tickLine={false}
                           width={48}
@@ -843,7 +843,7 @@ function PageContent() {
                           }}
                           contentStyle={{
                             borderRadius: "10px",
-                            borderColor: "var(--border-soft)",
+                            borderColor: "var(--studio-edge)",
                             fontSize: "12px",
                           }}
                         />
@@ -867,7 +867,7 @@ function PageContent() {
                     </ResponsiveContainer>
                   </div>
                 ) : (
-                  <div className="py-16 text-center text-xs text-[var(--text-muted)]">
+                  <div className="py-16 text-center text-xs text-muted">
                     No daily performance data for this date range.
                   </div>
                 )}
@@ -876,7 +876,7 @@ function PageContent() {
               <div className="max-w-full overflow-x-auto">
                 <table className="w-full min-w-[980px] text-sm">
                   <thead>
-                    <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+                    <tr className="border-b border-edge text-xs text-muted">
                       <th className="py-2 text-left font-semibold">Date</th>
                       {metricSettings.performanceTable.map((column) => (
                         <th
@@ -893,15 +893,15 @@ function PageContent() {
                       daily.map((row) => (
                         <tr
                           key={row.date}
-                          className="border-b border-[var(--border-soft)] last:border-0"
+                          className="border-b border-edge last:border-0"
                         >
-                          <td className="py-3 text-[var(--text-main)]">
+                          <td className="py-3 text-ink">
                             {displayDate(row.date)}
                           </td>
                           {metricSettings.performanceTable.map((column) => (
                             <td
                               key={column}
-                              className="whitespace-nowrap px-3 py-3 text-right text-[var(--text-main)]"
+                              className="whitespace-nowrap px-3 py-3 text-right text-ink"
                             >
                               {value(column, row[column])}
                             </td>
@@ -912,7 +912,7 @@ function PageContent() {
                       <tr>
                         <td
                           colSpan={metricSettings.performanceTable.length + 1}
-                          className="py-12 text-center text-xs text-[var(--text-muted)]"
+                          className="py-12 text-center text-xs text-muted"
                         >
                           No daily performance data for this date range.
                         </td>
@@ -944,23 +944,23 @@ function PageContent() {
             if (event.target === event.currentTarget)
               setShowMetricSettings(false);
           }}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-veil p-4"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="google-metric-settings-title"
-            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl"
           >
-            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-5 py-4 sm:px-6 sm:py-5">
+            <div className="flex items-start justify-between border-b border-edge px-5 py-4 sm:px-6 sm:py-5">
               <div>
                 <h2
                   id="google-metric-settings-title"
-                  className="text-lg font-black text-[var(--text-main)]"
+                  className="text-lg font-black text-ink"
                 >
                   Customize Metrics
                 </h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <p className="mt-1 text-xs text-muted">
                   Choose which metrics appear in each campaign section, then
                   save all changes at once.
                 </p>
@@ -969,7 +969,7 @@ function PageContent() {
                 type="button"
                 aria-label="Close metric settings"
                 onClick={() => setShowMetricSettings(false)}
-                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                className="rounded-lg px-2 py-1 text-xl text-muted hover:bg-canvas"
               >
                 ×
               </button>
@@ -1009,14 +1009,14 @@ function PageContent() {
               ).map((section) => (
                 <section
                   key={section.key}
-                  className="rounded-xl border border-[var(--border-soft)] p-4"
+                  className="rounded-xl border border-edge p-4"
                 >
                   <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-black text-[var(--text-main)]">
+                      <h3 className="text-sm font-black text-ink">
                         {section.title}
                       </h3>
-                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      <p className="mt-1 text-[11px] text-muted">
                         {section.description}
                       </p>
                     </div>
@@ -1029,18 +1029,18 @@ function PageContent() {
                             COLUMNS.map((column) => column.id),
                           )
                         }
-                        className="text-[11px] font-semibold text-[var(--primary)]"
+                        className="text-[11px] font-semibold text-accent-ink"
                       >
                         Select All
                       </button>
                       <button
                         type="button"
                         onClick={() => setAllSectionMetrics(section.key, [])}
-                        className="text-[11px] font-semibold text-[var(--text-muted)]"
+                        className="text-[11px] font-semibold text-muted"
                       >
                         Clear All
                       </button>
-                      <span className="rounded-full bg-[var(--app-bg)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                      <span className="rounded-full bg-canvas px-2.5 py-1 text-[10px] font-semibold text-muted">
                         {draftMetricSettings[section.key].length} selected
                       </span>
                     </div>
@@ -1053,7 +1053,7 @@ function PageContent() {
                       return (
                         <label
                           key={column.id}
-                          className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${selected ? "border-[var(--primary)] bg-[var(--app-bg)] text-[var(--text-main)]" : "border-[var(--border-soft)] text-[var(--text-main)] hover:bg-[var(--app-bg)]"}`}
+                          className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${selected ? "border-coral bg-canvas text-ink" : "border-edge text-ink hover:bg-canvas"}`}
                         >
                           <input
                             type="checkbox"
@@ -1061,7 +1061,7 @@ function PageContent() {
                             onChange={() =>
                               toggleDashboardMetric(section.key, column.id)
                             }
-                            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+                            className="h-4 w-4 shrink-0 accent-coral"
                           />
                           <span>{column.label}</span>
                         </label>
@@ -1072,18 +1072,18 @@ function PageContent() {
               ))}
               <div className="min-h-5" aria-live="polite">
                 {metricSettingsMessage && (
-                  <p className="text-xs font-semibold text-amber-600">
+                  <p className="text-xs font-semibold text-warning">
                     {metricSettingsMessage}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex flex-col-reverse gap-2 border-t border-edge px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button
                 type="button"
                 onClick={resetDashboardMetrics}
-                className="rounded-full px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                className="rounded-full px-4 py-2 text-xs font-semibold text-muted hover:bg-canvas"
               >
                 Reset to default
               </button>
@@ -1091,14 +1091,14 @@ function PageContent() {
                 <button
                   type="button"
                   onClick={() => setShowMetricSettings(false)}
-                  className="flex-1 rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:flex-none"
+                  className="flex-1 rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink sm:flex-none"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={saveDashboardMetrics}
-                  className="flex-1 rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] sm:flex-none"
+                  className="flex-1 rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action hover:bg-action-hover sm:flex-none"
                 >
                   Save Changes
                 </button>
@@ -1161,7 +1161,7 @@ function ExportReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-veil p-4"
       onMouseDown={(event) => {
         if (event.currentTarget === event.target) onClose();
       }}
@@ -1170,17 +1170,17 @@ function ExportReportModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="google-export-title"
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-edge bg-tile shadow-2xl"
       >
-        <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-6 py-5">
+        <div className="flex items-start justify-between border-b border-edge px-6 py-5">
           <div>
             <h2
               id="google-export-title"
-              className="text-lg font-black text-[var(--text-main)]"
+              className="text-lg font-black text-ink"
             >
               Customize Campaign Report
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-1 text-xs text-muted">
               Choose the KPIs, performance data, and breakdown table to include
               in the PDF.
             </p>
@@ -1189,14 +1189,14 @@ function ExportReportModal({
             type="button"
             onClick={onClose}
             aria-label="Close export options"
-            className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+            className="rounded-lg px-2 py-1 text-xl text-muted hover:bg-canvas"
           >
             ×
           </button>
         </div>
         <div className="space-y-5 px-6 py-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-xs text-muted">
               {selectedReportItems} report item
               {selectedReportItems === 1 ? "" : "s"} selected
             </p>
@@ -1204,30 +1204,30 @@ function ExportReportModal({
               <button
                 type="button"
                 onClick={onRecommended}
-                className="text-xs font-semibold text-[var(--primary)]"
+                className="text-xs font-semibold text-accent-ink"
               >
                 Recommended
               </button>
               <button
                 type="button"
                 onClick={onClear}
-                className="text-xs font-semibold text-[var(--text-muted)]"
+                className="text-xs font-semibold text-muted"
               >
                 Clear
               </button>
             </div>
           </div>
           <section>
-            <h3 className="text-sm font-black text-[var(--text-main)]">
+            <h3 className="text-sm font-black text-ink">
               Metric Format
             </h3>
-            <p className="mb-3 mt-1 text-[11px] text-[var(--text-muted)]">
+            <p className="mb-3 mt-1 text-[11px] text-muted">
               Choose one or more formats for each metric. Charts are placed one
               per row in the PDF.
             </p>
-            <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)]">
+            <div className="overflow-x-auto rounded-xl border border-edge">
               <div className="min-w-[520px]">
-                <div className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center bg-[var(--app-bg)] px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-[var(--text-muted)]">
+                <div className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center bg-canvas px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-muted">
                   <span>Metric</span>
                   <span className="text-center">KPI</span>
                   <span className="text-center">Chart</span>
@@ -1236,9 +1236,9 @@ function ExportReportModal({
                 {COLUMNS.map((item) => (
                   <div
                     key={item.id}
-                    className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center border-t border-[var(--border-soft)] px-3 py-2"
+                    className="grid grid-cols-[minmax(0,1fr)_68px_68px_68px] items-center border-t border-edge px-3 py-2"
                   >
-                    <span className="pr-3 text-xs font-semibold text-[var(--text-main)]">
+                    <span className="pr-3 text-xs font-semibold text-ink">
                       {item.label}
                     </span>
                     {(["kpi", "chart", "table"] as MetricReportFormat[]).map(
@@ -1261,7 +1261,7 @@ function ExportReportModal({
                               onClick={() =>
                                 onToggleMetricFormat(item.id, reportFormat)
                               }
-                              className={`flex h-7 w-9 items-center justify-center rounded-md border text-xs font-bold transition ${selected ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] bg-[var(--card-bg)] text-transparent hover:border-[var(--primary)]"}`}
+                              className={`flex h-7 w-9 items-center justify-center rounded-md border text-xs font-bold transition ${selected ? "border-coral bg-action text-on-action" : "border-edge bg-tile text-transparent hover:border-coral"}`}
                             >
                               ✓
                             </button>
@@ -1275,30 +1275,30 @@ function ExportReportModal({
             </div>
           </section>
           <section>
-            <h3 className="text-sm font-black text-[var(--text-main)]">
+            <h3 className="text-sm font-black text-ink">
               Breakdown Table
             </h3>
-            <p className="mb-3 mt-1 text-[11px] text-[var(--text-muted)]">
+            <p className="mb-3 mt-1 text-[11px] text-muted">
               This uses the columns currently selected in the campaign table.
             </p>
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)] hover:bg-[var(--app-bg)]">
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-edge px-4 py-3 text-sm text-ink hover:bg-canvas">
               <input
                 type="checkbox"
                 checked={includeAdGroupsTable}
                 onChange={(event) =>
                   onIncludeAdGroupsTable(event.target.checked)
                 }
-                className="h-4 w-4 accent-[var(--primary)]"
+                className="h-4 w-4 accent-coral"
               />
               Ad Groups Table
             </label>
           </section>
         </div>
-        <div className="flex justify-end gap-2 border-t border-[var(--border-soft)] px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-edge px-6 py-4">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)]"
+            className="rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink"
           >
             Cancel
           </button>
@@ -1306,7 +1306,7 @@ function ExportReportModal({
             type="button"
             onClick={onPreview}
             disabled={selectedReportItems === 0}
-            className="rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:opacity-50"
+            className="rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-50"
           >
             Preview Report
           </button>

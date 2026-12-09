@@ -1,6 +1,6 @@
 "use client";
 
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import UsersSkeleton from "@/components/skeletons/UsersSkeleton";
@@ -15,7 +15,7 @@ export default function UsersPage() {
 
   const [users, setUsers] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
-      const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+      const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
 
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -251,7 +251,7 @@ if (status === "loading" || (isAdmin && loading)) {
 
   if (!isAdmin) {
     return (
-      <div className="flex min-h-screen bg-[var(--app-bg)]">
+      <div className="flex min-h-screen bg-canvas">
         <Sidebar
                           collapsed={sidebarCollapsed}
                           onToggle={() => setSidebarCollapsed((prev) => !prev)}
@@ -263,9 +263,9 @@ if (status === "loading" || (isAdmin && loading)) {
                           }`}
                         >
                             <div className="p-4 sm:p-6">
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
-            <h2 className="text-lg font-black text-[var(--text-main)] mb-2">Unauthorized</h2>
-            <p className="text-sm text-[var(--text-muted)]">Only admins can manage users.</p>
+          <div className="studio-tile shadow-sm p-8 text-center">
+            <h2 className="text-lg font-black text-ink mb-2">Unauthorized</h2>
+            <p className="text-sm text-muted">Only admins can manage users.</p>
           </div>
           </div>
         </main>
@@ -274,7 +274,7 @@ if (status === "loading" || (isAdmin && loading)) {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--app-bg)]">
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar
                         collapsed={sidebarCollapsed}
                         onToggle={() => setSidebarCollapsed((prev) => !prev)}
@@ -288,23 +288,23 @@ if (status === "loading" || (isAdmin && loading)) {
                                                     <div className="p-4 sm:p-6">
 
         <div className="mb-6">
-          <h1 className="text-lg font-black text-[var(--text-main)]">
-            Dashboard / <span className="text-[var(--text-muted)] font-normal">Users</span>
+          <h1 className="studio-heading break-words">
+            Dashboard / <span className="text-muted font-normal">Users</span>
           </h1>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             Manage user access and assigned clients
           </p>
         </div>
 
         {message && (
-          <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg px-4 py-2.5 mb-6">
-            <p className="text-xs text-blue-400">{message}</p>
+          <div className="bg-info/10 border border-info/20 rounded-lg px-4 py-2.5 mb-6">
+            <p className="text-xs text-info">{message}</p>
           </div>
         )}
 
-        <section className="mb-6 overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-sm">
-          <div className="flex items-start gap-3 border-b border-[var(--border-soft)] px-5 py-5 sm:px-6">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]">
+        <section className="mb-6 overflow-hidden rounded-2xl border border-edge bg-tile shadow-sm">
+          <div className="flex items-start gap-3 border-b border-edge px-5 py-5 sm:px-6">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-action/10 text-accent-ink">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
@@ -318,8 +318,8 @@ if (status === "loading" || (isAdmin && loading)) {
             </div>
 
             <div>
-              <h3 className="text-sm font-black text-[var(--text-main)]">Add a new user</h3>
-              <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+              <h3 className="text-sm font-black text-ink">Add a new user</h3>
+              <p className="mt-1 text-xs leading-5 text-muted">
                 Create their login and choose which client workspaces they can access.
               </p>
             </div>
@@ -328,7 +328,7 @@ if (status === "loading" || (isAdmin && loading)) {
           <div className="space-y-6 px-5 py-6 sm:px-6">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-[var(--text-main)]">
+                <span className="mb-2 block text-xs font-semibold text-ink">
                   Full name
                 </span>
                 <input
@@ -336,12 +336,12 @@ if (status === "loading" || (isAdmin && loading)) {
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Enter full name"
                   autoComplete="name"
-                  className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] px-4 py-3 text-sm text-[var(--text-main)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:bg-[var(--card-bg)] focus:ring-4 focus:ring-[var(--primary)]/10"
+                  className="w-full rounded-xl border border-edge bg-canvas px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-coral focus:bg-tile focus:ring-4 focus:ring-coral/10"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-[var(--text-main)]">
+                <span className="mb-2 block text-xs font-semibold text-ink">
                   Email address
                 </span>
                 <input
@@ -350,12 +350,12 @@ if (status === "loading" || (isAdmin && loading)) {
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   placeholder="name@company.com"
                   autoComplete="email"
-                  className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] px-4 py-3 text-sm text-[var(--text-main)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:bg-[var(--card-bg)] focus:ring-4 focus:ring-[var(--primary)]/10"
+                  className="w-full rounded-xl border border-edge bg-canvas px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-coral focus:bg-tile focus:ring-4 focus:ring-coral/10"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-[var(--text-main)]">
+                <span className="mb-2 block text-xs font-semibold text-ink">
                   Temporary password
                 </span>
                 <div className="relative">
@@ -365,12 +365,12 @@ if (status === "loading" || (isAdmin && loading)) {
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
                     placeholder="Create a secure password"
                     autoComplete="new-password"
-                    className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] py-3 pl-4 pr-20 text-sm text-[var(--text-main)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:bg-[var(--card-bg)] focus:ring-4 focus:ring-[var(--primary)]/10"
+                    className="w-full rounded-xl border border-edge bg-canvas py-3 pl-4 pr-20 text-sm text-ink outline-none transition placeholder:text-muted focus:border-coral focus:bg-tile focus:ring-4 focus:ring-coral/10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((current) => !current)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[11px] font-semibold text-[var(--text-muted)] transition hover:bg-[var(--card-bg)] hover:text-[var(--text-main)]"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[11px] font-semibold text-muted transition hover:bg-tile hover:text-ink"
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
@@ -378,13 +378,13 @@ if (status === "loading" || (isAdmin && loading)) {
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-[var(--text-main)]">
+                <span className="mb-2 block text-xs font-semibold text-ink">
                   Account role
                 </span>
                 <select
                   value={form.role}
                   onChange={(e) => changeRole(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] px-4 py-3 text-sm text-[var(--text-main)] outline-none transition focus:border-[var(--primary)] focus:bg-[var(--card-bg)] focus:ring-4 focus:ring-[var(--primary)]/10"
+                  className="w-full rounded-xl border border-edge bg-canvas px-4 py-3 text-sm text-ink outline-none transition focus:border-coral focus:bg-tile focus:ring-4 focus:ring-coral/10"
                 >
                   <option value="user">User — assigned clients only</option>
                   <option value="admin">Admin — full management access</option>
@@ -393,8 +393,8 @@ if (status === "loading" || (isAdmin && loading)) {
             </div>
 
             {form.role === "admin" ? (
-              <div className="flex items-start gap-3 rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary)]/5 p-4 sm:p-5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]">
+              <div className="flex items-start gap-3 rounded-2xl border border-coral/25 bg-action/5 p-4 sm:p-5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-action/10 text-accent-ink">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 24 24"
@@ -407,25 +407,25 @@ if (status === "loading" || (isAdmin && loading)) {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-xs font-black text-[var(--text-main)]">
+                  <h4 className="text-xs font-black text-ink">
                     Full client access
                   </h4>
-                  <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+                  <p className="mt-1 text-xs leading-5 text-muted">
                     Administrators automatically have access to all client workspaces. No client selection is required.
                   </p>
                 </div>
               </div>
             ) : (
-            <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--app-bg)] p-4 sm:p-5">
+            <div className="rounded-2xl border border-edge bg-canvas p-4 sm:p-5">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h4 className="text-xs font-black text-[var(--text-main)]">Client access</h4>
-                    <span className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                    <h4 className="text-xs font-black text-ink">Client access</h4>
+                    <span className="rounded-full border border-edge bg-tile px-2 py-0.5 text-[10px] font-semibold text-muted">
                       {form.clientIds.length} selected
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  <p className="mt-1 text-xs text-muted">
                     Select the client dashboards this user is allowed to view.
                   </p>
                 </div>
@@ -435,15 +435,15 @@ if (status === "loading" || (isAdmin && loading)) {
                     <button
                       type="button"
                       onClick={selectAllClients}
-                      className="text-[var(--primary)] transition hover:opacity-75"
+                      className="text-accent-ink transition hover:opacity-75"
                     >
                       Select all
                     </button>
-                    <span className="h-3 w-px bg-[var(--border-soft)]" />
+                    <span className="h-3 w-px bg-edge" />
                     <button
                       type="button"
                       onClick={clearSelectedClients}
-                      className="text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
+                      className="text-muted transition hover:text-ink"
                     >
                       Clear
                     </button>
@@ -454,19 +454,19 @@ if (status === "loading" || (isAdmin && loading)) {
               {clients.length > 0 ? (
                 <>
                   <div className="relative mb-3">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
                     <input
                       type="search"
                       value={clientSearchQuery}
                       onChange={(event) => setClientSearchQuery(event.target.value)}
                       placeholder="Search clients..."
-                      className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] py-2 pl-9 pr-3 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+                      className="w-full rounded-lg border border-edge bg-tile py-2 pl-9 pr-3 text-xs text-ink outline-none focus:border-coral focus:ring-2 focus:ring-coral/10"
                     />
                   </div>
-                  <div className="overflow-x-auto rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)]">
+                  <div className="overflow-x-auto rounded-xl border border-edge bg-tile">
                     <table className="w-full min-w-[420px] text-xs">
                       <thead>
-                        <tr className="border-b border-[var(--border-soft)] text-left text-[10px] uppercase text-[var(--text-muted)]">
+                        <tr className="border-b border-edge text-left text-[10px] uppercase text-muted">
                           <th className="w-12 px-3 py-2">Select</th>
                           <th className="px-3 py-2">Client</th>
                         </tr>
@@ -475,24 +475,24 @@ if (status === "loading" || (isAdmin && loading)) {
                         {filteredClientOptions.length ? filteredClientOptions.map((client) => {
                           const selected = form.clientIds.includes(client.id);
                           return (
-                            <tr key={client.id} className="border-b border-[var(--border-soft)] last:border-0 hover:bg-[var(--app-bg)]">
+                            <tr key={client.id} className="border-b border-edge last:border-0 hover:bg-canvas">
                               <td className="px-3 py-2.5">
-                                <input type="checkbox" checked={selected} onChange={() => toggleClient(client.id)} className="h-4 w-4 accent-[var(--primary)]" />
+                                <input type="checkbox" checked={selected} onChange={() => toggleClient(client.id)} className="h-4 w-4 accent-coral" />
                               </td>
-                              <td className="px-3 py-2.5 font-medium text-[var(--text-main)]">{client.name}</td>
+                              <td className="px-3 py-2.5 font-medium text-ink">{client.name}</td>
                             </tr>
                           );
                         }) : (
-                          <tr><td colSpan={2} className="px-3 py-6 text-center text-[var(--text-muted)]">No clients match your search.</td></tr>
+                          <tr><td colSpan={2} className="px-3 py-6 text-center text-muted">No clients match your search.</td></tr>
                         )}
                       </tbody>
                     </table>
                   </div>
                 </>
               ) : (
-                <div className="rounded-xl border border-dashed border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-8 text-center">
-                  <p className="text-xs font-semibold text-[var(--text-main)]">No clients available</p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <div className="rounded-xl border border-dashed border-edge bg-tile px-4 py-8 text-center">
+                  <p className="text-xs font-semibold text-ink">No clients available</p>
+                  <p className="mt-1 text-xs text-muted">
                     Add a client first, then return here to assign access.
                   </p>
                 </div>
@@ -501,14 +501,14 @@ if (status === "loading" || (isAdmin && loading)) {
             )}
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-[var(--border-soft)] bg-[var(--app-bg)]/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p className="text-xs text-[var(--text-muted)]">
+          <div className="flex flex-col gap-3 border-t border-edge bg-canvas/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p className="text-xs text-muted">
               The user can be edited or reassigned at any time.
             </p>
             <button
               type="button"
               onClick={createUser}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--primary)] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[var(--primary-hover)] focus:outline-none focus:ring-4 focus:ring-[var(--primary)]/20"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-action px-5 py-2.5 text-xs font-bold text-on-action shadow-sm transition hover:bg-action-hover focus:outline-none focus:ring-4 focus:ring-coral/20"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -526,11 +526,11 @@ if (status === "loading" || (isAdmin && loading)) {
         </section>
 
           {/* Search Bar */}
-<div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4 mb-4">
+<div className="studio-tile shadow-sm p-4 mb-4">
   <div className="relative w-full">
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-muted"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
@@ -548,41 +548,41 @@ if (status === "loading" || (isAdmin && loading)) {
       value={searchQuery}
       onChange={(e) => setSearchQuery(e.target.value)}
       placeholder="Search users..."
-className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.5 text-sm bg-[var(--app-bg)] text-[var(--text-main)] focus:bg-[var(--card-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] transition"    />
+className="w-full border border-edge rounded-xl pl-11 pr-4 py-2.5 text-sm bg-canvas text-ink focus:bg-tile focus:outline-none focus:ring-2 focus:ring-coral transition"    />
   </div>
 </div>
 
-        <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
-          <div className="px-5 py-4 border-b border-[var(--border-soft)]">
-            <h3 className="text-sm font-black text-[var(--text-main)]">Existing Users</h3>
+        <div className="studio-tile shadow-sm">
+          <div className="px-5 py-4 border-b border-edge">
+            <h3 className="text-sm font-black text-ink">Existing Users</h3>
           </div>
 
 <div className="overflow-x-auto">
   <table className="min-w-[900px] w-full">            <thead>
-              <tr className="border-b border-[var(--border-soft)]">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Name</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Email</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Role</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Clients</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">Actions</th>
+              <tr className="border-b border-edge">
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Name</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Email</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Role</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Clients</th>
+                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Actions</th>
               </tr>
             </thead>
 
             <tbody>
               {currentUsers.map((user) => (
-                <tr key={user.id} className="border-b border-gray-50 last:border-0">
-                  <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">
+                <tr key={user.id} className="border-b border-edge last:border-0">
+                  <td className="px-5 py-3 text-sm font-medium text-ink">
                     {user.name}
                   </td>
-                  <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
+                  <td className="px-5 py-3 text-sm text-muted">
                     {user.email}
                   </td>
                   <td className="px-5 py-3">
                     <span
   className={`px-2 py-1 rounded-full text-xs font-semibold ${
     user.role === "admin"
-      ? "bg-purple-500/15 text-purple-600"
-      : "bg-green-500/15 text-green-600"
+      ? "bg-info/15 text-info"
+      : "bg-good/15 text-good"
   }`}
 >
   {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
@@ -590,7 +590,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
                   </td>
 
                   
-                  <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
+                  <td className="px-5 py-3 text-sm text-muted">
                     {user.role === "admin"
                       ? "All clients"
                       : user.assignedClients?.length
@@ -601,7 +601,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
                     <div className="flex items-center gap-3">
                       <button
                         onClick={() => openEditUser(user)}
-                        className="text-xs font-semibold text-[var(--text-muted)]
+                        className="text-xs font-semibold text-muted
  hover:underline"
                       >
                         Edit
@@ -609,7 +609,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
 
                       <button
                         onClick={() => deleteUser(user.id)}
-                        className="text-xs font-semibold text-red-500 hover:underline"
+                        className="text-xs font-semibold text-accent-ink hover:underline"
                       >
                         Delete
                       </button>
@@ -621,21 +621,21 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
           </table>
           </div>
           {!loading && filteredUsers.length > pageSize && (
-            <div className="flex flex-col gap-3 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+            <div className="flex flex-col gap-3 border-t border-edge px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs font-semibold font-mono tabular-nums text-muted">
                 Showing {(pageStartIndex + 1).toLocaleString()}-{pageEndIndex.toLocaleString()} of {filteredUsers.length.toLocaleString()}
               </p>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
+                <label className="flex items-center gap-2 text-xs font-semibold text-muted">
                   Rows
-                  <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-8 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-2 text-xs text-[var(--text-main)]">
+                  <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-8 rounded-lg border border-edge bg-canvas px-2 text-xs text-ink">
                     {USER_PAGE_SIZE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
                   </select>
                 </label>
                 <div className="flex items-center gap-1">
-                  <button type="button" aria-label="Previous page" onClick={() => setPage(activePage - 1)} disabled={activePage === 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
-                  {paginationItems.map((item, index) => item === "ellipsis" ? <span key={`ellipsis-${index}`} className="flex h-8 min-w-8 items-center justify-center px-1 text-xs text-[var(--text-muted)]">...</span> : <button key={item} type="button" aria-label={`Go to page ${item}`} aria-current={activePage === item ? "page" : undefined} onClick={() => setPage(item)} className={`h-8 min-w-8 rounded-lg border px-2 text-xs font-semibold ${activePage === item ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--border-soft)] text-[var(--text-main)]"}`}>{item}</button>)}
-                  <button type="button" aria-label="Next page" onClick={() => setPage(activePage + 1)} disabled={activePage === totalPages} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+                  <button type="button" aria-label="Previous page" onClick={() => setPage(activePage - 1)} disabled={activePage === 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-ink disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+                  {paginationItems.map((item, index) => item === "ellipsis" ? <span key={`ellipsis-${index}`} className="flex h-8 min-w-8 items-center justify-center px-1 text-xs text-muted">...</span> : <button key={item} type="button" aria-label={`Go to page ${item}`} aria-current={activePage === item ? "page" : undefined} onClick={() => setPage(item)} className={`h-8 min-w-8 rounded-lg border px-2 text-xs font-semibold ${activePage === item ? "border-coral bg-action text-on-action" : "border-edge text-ink"}`}>{item}</button>)}
+                  <button type="button" aria-label="Next page" onClick={() => setPage(activePage + 1)} disabled={activePage === totalPages} className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-ink disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
                 </div>
               </div>
             </div>
@@ -643,19 +643,19 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
         </div>
 
         {editingUser && (
-          <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center px-4">
-            <div className="bg-white rounded-xl shadow-lg border border-[var(--border-soft)] w-full max-w-2xl p-6">
+          <div className="fixed inset-0 bg-veil z-50 flex items-center justify-center px-4">
+            <div className="bg-tile rounded-xl shadow-lg border border-edge w-full max-w-2xl p-6">
               <div className="flex items-center justify-between mb-5">
                 <div>
-                  <h3 className="text-sm font-black text-[var(--text-main)]">Edit User</h3>
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
+                  <h3 className="text-sm font-black text-ink">Edit User</h3>
+                  <p className="text-xs text-muted mt-1">
                     Update user details and assigned clients
                   </p>
                 </div>
 
                 <button
                   onClick={() => setEditingUser(null)}
-                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                  className="text-xs text-muted hover:text-ink"
                 >
                   Close
                 </button>
@@ -668,7 +668,7 @@ className="w-full border border-[var(--border-soft)] rounded-xl pl-11 pr-4 py-2.
                     setEditForm({ ...editForm, name: e.target.value })
                   }
                   placeholder="Name"
-className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                />
+className="border border-edge bg-tile text-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral"                />
 
                 <input
                   value={editForm.email}
@@ -676,7 +676,7 @@ className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--te
                     setEditForm({ ...editForm, email: e.target.value })
                   }
                   placeholder="Email"
-className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                />
+className="border border-edge bg-tile text-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral"                />
 
                 <input
                   type="password"
@@ -685,60 +685,60 @@ className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--te
                     setEditForm({ ...editForm, password: e.target.value })
                   }
                   placeholder="New password, leave blank to keep current"
-className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                />
+className="border border-edge bg-tile text-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral"                />
 
                 <select
                   value={editForm.role}
                   onChange={(e) => changeEditRole(e.target.value)}
-className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"                >
+className="border border-edge bg-tile text-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral"                >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
                 </select>
               </div>
 
               {editForm.role === "admin" ? (
-                <div className="mb-5 rounded-xl border border-[var(--primary)]/25 bg-[var(--primary)]/5 px-4 py-3">
-                  <p className="text-xs font-semibold text-[var(--text-main)]">
+                <div className="mb-5 rounded-xl border border-coral/25 bg-action/5 px-4 py-3">
+                  <p className="text-xs font-semibold text-ink">
                     Full client access
                   </p>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">
+                  <p className="mt-1 text-xs text-muted">
                     Administrators automatically have access to all client workspaces.
                   </p>
                 </div>
               ) : (
               <div className="mb-5">
-                <p className="text-xs font-semibold text-[var(--text-muted)] mb-2">
+                <p className="text-xs font-semibold text-muted mb-2">
                   Visible Clients
                 </p>
 
                 <div className="relative mb-3">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
                   <input
                     type="search"
                     value={editClientSearchQuery}
                     onChange={(event) => setEditClientSearchQuery(event.target.value)}
                     placeholder="Search clients..."
-                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] py-2 pl-9 pr-3 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+                    className="w-full rounded-lg border border-edge bg-tile py-2 pl-9 pr-3 text-xs text-ink outline-none focus:border-coral focus:ring-2 focus:ring-coral/10"
                   />
                 </div>
-                <div className="max-h-56 overflow-auto rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)]">
+                <div className="max-h-56 overflow-auto rounded-xl border border-edge bg-tile">
                   <table className="w-full min-w-[420px] text-xs">
                     <thead>
-                      <tr className="border-b border-[var(--border-soft)] text-left text-[10px] uppercase text-[var(--text-muted)]">
+                      <tr className="border-b border-edge text-left text-[10px] uppercase text-muted">
                         <th className="w-12 px-3 py-2">Select</th>
                         <th className="px-3 py-2">Client</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredEditClientOptions.length ? filteredEditClientOptions.map((client) => (
-                        <tr key={client.id} className="border-b border-[var(--border-soft)] last:border-0 hover:bg-[var(--app-bg)]">
+                        <tr key={client.id} className="border-b border-edge last:border-0 hover:bg-canvas">
                           <td className="px-3 py-2.5">
-                            <input type="checkbox" checked={editForm.clientIds.includes(client.id)} onChange={() => toggleEditClient(client.id)} className="h-4 w-4 accent-[var(--primary)]" />
+                            <input type="checkbox" checked={editForm.clientIds.includes(client.id)} onChange={() => toggleEditClient(client.id)} className="h-4 w-4 accent-coral" />
                           </td>
-                          <td className="px-3 py-2.5 font-medium text-[var(--text-main)]">{client.name}</td>
+                          <td className="px-3 py-2.5 font-medium text-ink">{client.name}</td>
                         </tr>
                       )) : (
-                        <tr><td colSpan={2} className="px-3 py-6 text-center text-[var(--text-muted)]">No clients match your search.</td></tr>
+                        <tr><td colSpan={2} className="px-3 py-6 text-center text-muted">No clients match your search.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -749,14 +749,14 @@ className="border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--te
               <div className="flex justify-end gap-2">
                 <button
                   onClick={() => setEditingUser(null)}
-            className="px-4 py-2 rounded-full border border-[var(--border-soft)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+            className="px-4 py-2 rounded-full border border-edge text-xs font-semibold text-muted hover:text-ink hover:bg-canvas"
                 >
                   Cancel
                 </button>
 
                 <button
                   onClick={updateUser}
-className="px-4 py-2 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition"                >
+className="px-4 py-2 rounded-full bg-action hover:bg-action-hover text-on-action text-xs font-semibold transition"                >
                   Save Changes
                 </button>
               </div>

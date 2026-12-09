@@ -1,6 +1,6 @@
 "use client";
 
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import SyncLogsSkeleton from "@/components/skeletons/SyncLogsSkeleton";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -44,7 +44,7 @@ export default function SyncLogsPage() {
   const clientId = searchParams.get("clientId");
 
   const [logs, setLogs] = useState<SyncLogRow[]>([]);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function SyncLogsPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--app-bg)]">
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
@@ -118,30 +118,25 @@ export default function SyncLogsPage() {
       >
         <div className="p-4 sm:p-6">
           <div className="mb-6">
-            <h1 className="text-lg font-black text-[var(--text-main)]">
-              Dashboard /{" "}
-              <span className="text-[var(--text-muted)] font-normal">
-                Sync Logs
-              </span>
-            </h1>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            <h1 className="studio-heading break-words">Sync Logs</h1>
+            <p className="text-xs text-muted mt-0.5">
               Monitor recent sync activity for the selected client
             </p>
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
-            <div className="px-5 py-4 border-b border-[var(--border-soft)] flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="text-sm font-black text-[var(--text-main)]">
+          <div className="studio-tile shadow-sm">
+            <div className="px-5 py-4 border-b border-edge flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="text-sm font-black text-ink">
                 Recent Sync Activity
               </h3>
-              <span className="text-xs text-[var(--text-muted)]">
+              <span className="text-xs text-muted">
                 {logs.length} logs
               </span>
             </div>
 
             {logs.length === 0 ? (
               <div className="px-5 py-12 text-center">
-                <p className="text-sm text-[var(--text-muted)]">
+                <p className="text-sm text-muted">
                   No sync logs yet.
                 </p>
               </div>
@@ -151,30 +146,30 @@ export default function SyncLogsPage() {
                   {logs.map((log) => (
                     <article
                       key={log.id}
-                      className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] p-4"
+                      className="rounded-lg border border-edge bg-canvas p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                          <p className="break-words text-sm font-semibold text-ink">
                             {log.assetName}
                           </p>
-                          <p className="mt-1 text-xs text-[var(--text-muted)]">
+                          <p className="mt-1 text-xs text-muted">
                             {log.clientName} · {platformLabel(log.platform)}
                           </p>
                         </div>
                         <span
                           className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${
                             log.status === "success"
-                              ? "bg-green-500/10 text-green-400"
+                              ? "bg-good/10 text-good"
                               : log.status === "reconnected"
-                                ? "bg-green-500/10 text-green-600"
+                                ? "bg-good/10 text-good"
                                 : log.status === "failed"
-                                  ? "bg-red-500/10 text-red-400"
+                                  ? "bg-action/10 text-accent-ink"
                                   : log.status === "revoked"
-                                    ? "bg-red-500/10 text-red-500"
+                                    ? "bg-action/10 text-accent-ink"
                                     : log.status === "disconnected"
-                                      ? "bg-slate-500/10 text-slate-500"
-                                      : "bg-yellow-500/10 text-yellow-400"
+                                      ? "bg-outline/10 text-muted"
+                                      : "bg-warning/10 text-warning"
                           }`}
                         >
                           {log.status}
@@ -183,28 +178,28 @@ export default function SyncLogsPage() {
 
                       <div className="mt-4 space-y-3 text-xs">
                         <div>
-                          <p className="font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                          <p className="font-semibold uppercase tracking-wide text-muted">
                             Message
                           </p>
-                          <p className="mt-1 break-words leading-5 text-[var(--text-main)]">
+                          <p className="mt-1 break-words leading-5 text-ink">
                             {log.message || "No message"}
                           </p>
                         </div>
 
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div>
-                            <p className="font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                            <p className="font-semibold uppercase tracking-wide text-muted">
                               Started
                             </p>
-                            <p className="mt-1 text-[var(--text-main)]">
+                            <p className="mt-1 text-ink">
                               {new Date(log.startedAt).toLocaleString()}
                             </p>
                           </div>
                           <div>
-                            <p className="font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                            <p className="font-semibold uppercase tracking-wide text-muted">
                               Finished
                             </p>
-                            <p className="mt-1 text-[var(--text-main)]">
+                            <p className="mt-1 text-ink">
                               {log.finishedAt
                                 ? new Date(log.finishedAt).toLocaleString()
                                 : "Running"}
@@ -219,26 +214,26 @@ export default function SyncLogsPage() {
                 <div className="hidden overflow-x-auto lg:block">
                 <table className="min-w-[1100px] w-full">
                   <thead>
-                    <tr className="border-b border-[var(--border-soft)]">
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                    <tr className="border-b border-edge">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Client
                       </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Platform
                       </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Asset
                       </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Status
                       </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Message
                       </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Started
                       </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Finished
                       </th>
                     </tr>
@@ -248,17 +243,17 @@ export default function SyncLogsPage() {
                     {logs.map((log) => (
                       <tr
                         key={log.id}
-                        className="border-b border-[var(--border-soft)] last:border-0"
+                        className="border-b border-edge last:border-0"
                       >
-                        <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">
+                        <td className="px-5 py-3 text-sm font-medium text-ink">
                           {log.clientName}
                         </td>
 
-                        <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
+                        <td className="px-5 py-3 text-sm text-muted">
                           {platformLabel(log.platform)}
                         </td>
 
-                        <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
+                        <td className="px-5 py-3 text-sm text-muted">
                           {log.assetName}
                         </td>
 
@@ -266,31 +261,31 @@ export default function SyncLogsPage() {
                           <span
                             className={`px-2 py-1 rounded-full text-xs font-semibold ${
                               log.status === "success"
-                                ? "bg-green-500/10 text-green-400"
+                                ? "bg-good/10 text-good"
                                 : log.status === "reconnected"
-                                  ? "bg-green-500/10 text-green-600"
+                                  ? "bg-good/10 text-good"
                                 : log.status === "failed"
-                                  ? "bg-red-500/10 text-red-400"
+                                  ? "bg-action/10 text-accent-ink"
                                   : log.status === "revoked"
-                                    ? "bg-red-500/10 text-red-500"
+                                    ? "bg-action/10 text-accent-ink"
                                     : log.status === "disconnected"
-                                      ? "bg-slate-500/10 text-slate-500"
-                                  : "bg-yellow-500/10 text-yellow-400"
+                                      ? "bg-outline/10 text-muted"
+                                  : "bg-warning/10 text-warning"
                             }`}
                           >
                             {log.status}
                           </span>
                         </td>
 
-                        <td className="px-5 py-3 text-xs text-[var(--text-muted)] max-w-xs">
+                        <td className="px-5 py-3 text-xs text-muted max-w-xs">
                           {log.message || "No message"}
                         </td>
 
-                        <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
+                        <td className="px-5 py-3 text-xs text-muted">
                           {new Date(log.startedAt).toLocaleString()}
                         </td>
 
-                        <td className="px-5 py-3 text-xs text-[var(--text-muted)]">
+                        <td className="px-5 py-3 text-xs text-muted">
                           {log.finishedAt
                             ? new Date(log.finishedAt).toLocaleString()
                             : "Running"}

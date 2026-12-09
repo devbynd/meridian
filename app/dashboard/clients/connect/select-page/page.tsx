@@ -1,6 +1,6 @@
 "use client";
 
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,7 +13,7 @@ function SelectPageContent() {
 
   const pendingId = searchParams.get("pending");
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [loading, setLoading] = useState(true);
 const [assets, setAssets] = useState<any[]>([]);
 const [selectedAssets, setSelectedAssets] = useState<string[]>([]);  
@@ -89,14 +89,14 @@ const handleConnect = async () => {
 };
   if (status === "loading" || loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-gray-400 text-sm">Loading pages...</div>
+      <div className="min-h-screen flex items-center justify-center bg-tile">
+        <div className="text-muted text-sm">Loading pages...</div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
@@ -108,27 +108,27 @@ const handleConnect = async () => {
         }`}
       >
         <div className="mb-6">
-          <h1 className="text-lg font-black text-gray-900">
+          <h1 className="studio-heading break-words">
             Select Assets
           </h1>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
 Choose which Facebook and Instagram assets to connect to this client          </p>
         </div>
 
         {error && (
-          <div className="bg-red-50 border border-red-100 rounded-lg px-4 py-2 mb-4">
-            <p className="text-red-600 text-xs">{error}</p>
+          <div className="bg-accent-wash border border-edge rounded-lg px-4 py-2 mb-4">
+            <p className="text-accent-ink text-xs">{error}</p>
           </div>
         )}
 
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm">
+        <div className="studio-tile shadow-sm">
           {assets.length === 0 ? (
   <div className="px-5 py-12 text-center">
-    <p className="text-gray-400 text-sm">No assets available.</p>
+    <p className="text-muted text-sm">No assets available.</p>
   </div>
 ) : (
   <div>
-    <div className="divide-y divide-gray-100">
+    <div className="divide-y divide-edge">
       {assets.map((asset) => {
         const isSelected = selectedAssets.includes(asset.id);
 
@@ -138,15 +138,15 @@ Choose which Facebook and Instagram assets to connect to this client          </
             type="button"
             onClick={() => toggleAsset(asset.id)}
             className={`w-full px-5 py-4 flex items-center justify-between text-left transition ${
-              isSelected ? "bg-red-50" : "hover:bg-gray-50"
+              isSelected ? "bg-accent-wash" : "hover:bg-canvas"
             }`}
           >
             <div>
-              <p className="text-sm font-semibold text-gray-900">
+              <p className="text-sm font-semibold text-ink">
                 {asset.assetName}
               </p>
 
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-muted">
                 {asset.platform === "facebook"
                   ? "Facebook Page"
                   : "Instagram Account"}{" "}
@@ -157,12 +157,12 @@ Choose which Facebook and Instagram assets to connect to this client          </
             <div
               className={`w-5 h-5 rounded border flex items-center justify-center ${
                 isSelected
-                  ? "bg-red-500 border-red-500"
-                  : "border-gray-300"
+                  ? "bg-action border-accent-ink"
+                  : "border-outline"
               }`}
             >
               {isSelected && (
-                <span className="text-white text-xs font-bold">✓</span>
+                <span className="text-on-action text-xs font-bold">✓</span>
               )}
             </div>
           </button>
@@ -170,11 +170,11 @@ Choose which Facebook and Instagram assets to connect to this client          </
       })}
     </div>
 
-    <div className="px-5 py-4 border-t border-gray-100 flex justify-end">
+    <div className="px-5 py-4 border-t border-edge flex justify-end">
       <button
         onClick={handleConnect}
         disabled={submitting === "selected"}
-        className="px-4 py-2 rounded-lg bg-red-500 text-white text-xs font-semibold hover:bg-red-600 transition disabled:opacity-50"
+        className="px-4 py-2 rounded-lg bg-action text-on-action text-xs font-semibold hover:bg-action-hover transition disabled:opacity-50"
       >
         {submitting === "selected"
           ? "Connecting..."
@@ -195,8 +195,8 @@ export default function SelectPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-white">
-          <div className="text-sm text-gray-400">Loading...</div>
+        <div className="min-h-screen flex items-center justify-center bg-tile">
+          <div className="text-sm text-muted">Loading...</div>
         </div>
       }
     >

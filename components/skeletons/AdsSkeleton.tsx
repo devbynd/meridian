@@ -11,12 +11,12 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
   const isGoogle = platform === "Google Ads";
 
   return (
-    <div className="min-h-screen bg-[var(--app-bg)] lg:flex">
-      <div className="hidden w-56 shrink-0 border-r border-[var(--border-soft)] bg-[var(--card-bg)] p-4 min-[1201px]:block">
-        <Skeleton height={42} width={150} />
+    <div className="min-h-screen bg-canvas lg:flex">
+      <div className="hidden w-[70px] shrink-0 border-r border-edge bg-tile p-4 min-[1201px]:block">
+        <Skeleton height={42} width={34} />
         <div className="mt-10 space-y-5">
           {[...Array(7)].map((_, index) => (
-            <Skeleton key={index} height={18} width={150} />
+            <Skeleton key={index} height={18} width={34} />
           ))}
         </div>
       </div>
@@ -36,14 +36,14 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
           </div>
         </header>
 
-        <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+        <section className="mb-4 rounded-xl border border-edge bg-tile p-4 shadow-sm sm:p-5">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div>
               <Skeleton height={16} width={170} />
               <Skeleton className="mt-2" height={12} width={130} />
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="flex gap-1 rounded-lg bg-[var(--app-bg)] p-1">
+              <div className="flex gap-1 rounded-lg bg-canvas p-1">
                 {[...Array(3)].map((_, index) => (
                   <Skeleton key={index} height={26} width={46} borderRadius={6} />
                 ))}
@@ -58,7 +58,7 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
         </section>
 
         {isTikTok ? (
-          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm">
+          <section className="mb-4 rounded-xl border border-edge bg-tile p-4 shadow-sm">
             <Skeleton height={16} width={120} />
             <Skeleton className="mt-3" height={40} borderRadius={8} />
           </section>
@@ -66,7 +66,7 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
 
         <section className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
           {[...Array(isGoogle ? 6 : 4)].map((_, index) => (
-            <div key={index} className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm">
+            <div key={index} className="rounded-xl border border-edge bg-tile p-4 shadow-sm">
               <Skeleton height={12} width={90} />
               <Skeleton className="mt-2" height={24} width={110} />
               <Skeleton className="mt-2" height={11} width={120} />
@@ -74,7 +74,7 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
           ))}
         </section>
 
-        <section className="rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+        <section className="rounded-xl border border-edge bg-tile p-4 shadow-sm sm:p-5">
           <div className="mb-5 flex items-end justify-between gap-4">
             <div>
               <Skeleton height={18} width={145} />
@@ -84,7 +84,7 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
           </div>
           <div className="space-y-3 sm:hidden">
             {[...Array(4)].map((_, index) => (
-              <div key={index} className="rounded-lg border border-[var(--border-soft)] p-4">
+              <div key={index} className="rounded-lg border border-edge p-4">
                 <Skeleton height={16} width={220} />
                 <Skeleton className="mt-2" height={11} width={130} />
                 <div className="mt-4 grid grid-cols-2 gap-3">
@@ -95,11 +95,11 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
             ))}
           </div>
           <div className="hidden space-y-4 sm:block">
-            <div className="grid grid-cols-5 gap-4 border-b border-[var(--border-soft)] pb-3">
+            <div className="grid grid-cols-5 gap-4 border-b border-edge pb-3">
               {[...Array(5)].map((_, index) => <Skeleton key={index} height={12} />)}
             </div>
             {[...Array(6)].map((_, index) => (
-              <div key={index} className="grid grid-cols-5 gap-4 border-b border-[var(--border-soft)] pb-4">
+              <div key={index} className="grid grid-cols-5 gap-4 border-b border-edge pb-4">
                 {[...Array(5)].map((__, cell) => <Skeleton key={cell} height={16} width={cell === 0 ? 180 : 90} />)}
               </div>
             ))}
