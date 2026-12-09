@@ -14,17 +14,24 @@ const VIEWS = [
 export default function GoogleAdsViewTabs({
   active,
   clientId,
+  compact = false,
 }: {
   active: (typeof VIEWS)[number]["id"];
   clientId: string | null;
+  compact?: boolean;
 }) {
   const query = clientId
     ? `?${new URLSearchParams({ clientId }).toString()}`
     : "";
 
   return (
-    <nav aria-label="Google Ads views" className="mb-6 overflow-x-auto">
-      <div className="inline-flex min-w-full rounded-xl border border-edge bg-tile p-1 shadow-sm sm:min-w-0">
+    <nav
+      aria-label="Google Ads views"
+      className={compact ? "max-w-full" : "mb-6 overflow-x-auto"}
+    >
+      <div
+        className={compact ? "studio-segments" : "inline-flex min-w-full rounded-xl border border-edge bg-tile p-1 shadow-sm sm:min-w-0"}
+      >
         {VIEWS.map((view) => {
           const selected = view.id === active;
 
@@ -33,7 +40,7 @@ export default function GoogleAdsViewTabs({
               key={view.id}
               href={`${view.href}${query}`}
               aria-current={selected ? "page" : undefined}
-              className={`flex-1 whitespace-nowrap rounded-lg px-5 py-2 text-center text-xs font-semibold transition sm:flex-none ${
+              className={compact ? "studio-google-ads-tab" : `flex-1 whitespace-nowrap rounded-lg px-5 py-2 text-center text-xs font-semibold transition sm:flex-none ${
                 selected
                   ? "bg-action text-on-action shadow-sm"
                   : "text-muted hover:bg-canvas hover:text-ink"

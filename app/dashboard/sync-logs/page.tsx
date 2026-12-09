@@ -1,5 +1,6 @@
 "use client";
 
+import { Activity, Menu } from "lucide-react";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import SyncLogsSkeleton from "@/components/skeletons/SyncLogsSkeleton";
 import { useSession } from "next-auth/react";
@@ -46,6 +47,8 @@ export default function SyncLogsPage() {
   const [logs, setLogs] = useState<SyncLogRow[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [loading, setLoading] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
@@ -100,204 +103,82 @@ export default function SyncLogsPage() {
     return () => controller.abort();
   }, [status, clientId]);
 
-  if (status === "loading" || loading) {
-    return <SyncLogsSkeleton />;
-  }
-
   return (
-    <div className="flex min-h-screen bg-canvas">
+    <div className="flex min-h-screen min-w-0 bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed((prev) => !prev)}
+        onToggle={() => setSidebarCollapsed((previous) => !previous)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
       />
-
-      <main
-        className={`flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-        }`}
-      >
-        <div className="p-4 sm:p-6">
-          <div className="mb-6">
-            <h1 className="studio-heading break-words">Sync Logs</h1>
-            <p className="text-xs text-muted mt-0.5">
-              Monitor recent sync activity for the selected client
-            </p>
-          </div>
-
-          <div className="studio-tile shadow-sm">
-            <div className="px-5 py-4 border-b border-edge flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="text-sm font-black text-ink">
-                Recent Sync Activity
-              </h3>
-              <span className="text-xs text-muted">
-                {logs.length} logs
-              </span>
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation"
+            className="studio-menu-trigger min-[1201px]:hidden"
+          >
+            <Menu size={18} />
+          </button>
+          <header className="studio-analytics-heading">
+            <div>
+              <h1 className="studio-heading">Sync Logs</h1>
+              <p className="mt-1.5 text-sm text-muted">
+                Monitor sync activity for the selected workspace.
+              </p>
             </div>
-
-            {logs.length === 0 ? (
-              <div className="px-5 py-12 text-center">
-                <p className="text-sm text-muted">
-                  No sync logs yet.
+          </header>
+          {status === "loading" || loading ? (
+            <div role="status" className="studio-tile studio-analytics-panel p-8 text-center text-sm text-muted">
+              Loading sync activity...
+            </div>
+          ) : (
+            <section aria-labelledby="sync-activity-title" className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5">
+              <header className="studio-overview-card-header mb-4">
+                <h2 id="sync-activity-title"><Activity size={17} /> Recent sync activity</h2>
+                <span className="text-xs text-muted">{logs.length} {logs.length === 1 ? "log" : "logs"}</span>
+              </header>
+              {error ? (
+                <p role="alert" className="studio-analytics-notice bg-accent-wash text-accent-ink">{error}</p>
+              ) : logs.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-edge px-4 py-8 text-center text-sm text-muted">
+                  {clientId ? "No sync logs yet." : "Select a workspace to view sync activity."}
                 </p>
-              </div>
-            ) : (
-              <>
-                <div className="space-y-3 p-4 lg:hidden">
-                  {logs.map((log) => (
-                    <article
-                      key={log.id}
-                      className="rounded-lg border border-edge bg-canvas p-4"
-                    >
-                      <div className="flex items-start justify-between gap-3">
+              ) : (
+                <ul role="list" className="divide-y divide-edge border-t border-edge">
+                  {logs.map((log) => {
+                    const tone = ["success", "reconnected"].includes(log.status)
+                      ? "bg-good-wash text-good"
+                      : ["failed", "revoked"].includes(log.status)
+                        ? "bg-accent-wash text-accent-ink"
+                        : log.status === "disconnected"
+                          ? "bg-sunken text-muted"
+                          : "bg-warning-wash text-warning";
+                    return (
+                      <li key={log.id} className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
                         <div className="min-w-0">
-                          <p className="break-words text-sm font-semibold text-ink">
-                            {log.assetName}
-                          </p>
-                          <p className="mt-1 text-xs text-muted">
-                            {log.clientName} · {platformLabel(log.platform)}
-                          </p>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${
-                            log.status === "success"
-                              ? "bg-good/10 text-good"
-                              : log.status === "reconnected"
-                                ? "bg-good/10 text-good"
-                                : log.status === "failed"
-                                  ? "bg-action/10 text-accent-ink"
-                                  : log.status === "revoked"
-                                    ? "bg-action/10 text-accent-ink"
-                                    : log.status === "disconnected"
-                                      ? "bg-outline/10 text-muted"
-                                      : "bg-warning/10 text-warning"
-                          }`}
-                        >
-                          {log.status}
-                        </span>
-                      </div>
-
-                      <div className="mt-4 space-y-3 text-xs">
-                        <div>
-                          <p className="font-semibold uppercase tracking-wide text-muted">
-                            Message
-                          </p>
-                          <p className="mt-1 break-words leading-5 text-ink">
-                            {log.message || "No message"}
-                          </p>
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <div>
-                            <p className="font-semibold uppercase tracking-wide text-muted">
-                              Started
-                            </p>
-                            <p className="mt-1 text-ink">
-                              {new Date(log.startedAt).toLocaleString()}
-                            </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="break-words text-sm font-semibold text-ink">{log.assetName}</h3>
+                            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${tone}`}>
+                              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                              {log.status.replaceAll("_", " ")}
+                            </span>
                           </div>
-                          <div>
-                            <p className="font-semibold uppercase tracking-wide text-muted">
-                              Finished
-                            </p>
-                            <p className="mt-1 text-ink">
-                              {log.finishedAt
-                                ? new Date(log.finishedAt).toLocaleString()
-                                : "Running"}
-                            </p>
-                          </div>
+                          <p className="mt-1 text-xs text-muted">{platformLabel(log.platform)} {"\u00b7"} {log.clientName}</p>
+                          {log.message && <p className="mt-2 break-words text-sm leading-5 text-muted">{log.message}</p>}
                         </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-
-                <div className="hidden overflow-x-auto lg:block">
-                <table className="min-w-[1100px] w-full">
-                  <thead>
-                    <tr className="border-b border-edge">
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Client
-                      </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Platform
-                      </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Asset
-                      </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Status
-                      </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Message
-                      </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Started
-                      </th>
-                      <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Finished
-                      </th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {logs.map((log) => (
-                      <tr
-                        key={log.id}
-                        className="border-b border-edge last:border-0"
-                      >
-                        <td className="px-5 py-3 text-sm font-medium text-ink">
-                          {log.clientName}
-                        </td>
-
-                        <td className="px-5 py-3 text-sm text-muted">
-                          {platformLabel(log.platform)}
-                        </td>
-
-                        <td className="px-5 py-3 text-sm text-muted">
-                          {log.assetName}
-                        </td>
-
-                        <td className="px-5 py-3">
-                          <span
-                            className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                              log.status === "success"
-                                ? "bg-good/10 text-good"
-                                : log.status === "reconnected"
-                                  ? "bg-good/10 text-good"
-                                : log.status === "failed"
-                                  ? "bg-action/10 text-accent-ink"
-                                  : log.status === "revoked"
-                                    ? "bg-action/10 text-accent-ink"
-                                    : log.status === "disconnected"
-                                      ? "bg-outline/10 text-muted"
-                                  : "bg-warning/10 text-warning"
-                            }`}
-                          >
-                            {log.status}
-                          </span>
-                        </td>
-
-                        <td className="px-5 py-3 text-xs text-muted max-w-xs">
-                          {log.message || "No message"}
-                        </td>
-
-                        <td className="px-5 py-3 text-xs text-muted">
-                          {new Date(log.startedAt).toLocaleString()}
-                        </td>
-
-                        <td className="px-5 py-3 text-xs text-muted">
-                          {log.finishedAt
-                            ? new Date(log.finishedAt).toLocaleString()
-                            : "Running"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              </>
-            )}
-          </div>
+                        <dl className="grid grid-cols-2 gap-x-5 gap-y-1 text-xs sm:min-w-[250px]">
+                          <div><dt className="text-muted">Started</dt><dd className="mt-1 text-ink"><time dateTime={log.startedAt}>{new Date(log.startedAt).toLocaleString()}</time></dd></div>
+                          <div><dt className="text-muted">Finished</dt><dd className="mt-1 text-ink">{log.finishedAt ? <time dateTime={log.finishedAt}>{new Date(log.finishedAt).toLocaleString()}</time> : "Running"}</dd></div>
+                        </dl>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
         </div>
       </main>
     </div>

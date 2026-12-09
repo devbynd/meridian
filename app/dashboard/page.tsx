@@ -1292,10 +1292,14 @@ function DashboardPageContent() {
             </div>
           )}
 
-          {dateError && <p className="-mt-4 mb-6 text-xs text-accent-ink">{dateError}</p>}
+          {dateError && (
+            <p role="alert" className="mb-4 text-xs leading-relaxed text-accent-ink">
+              {dateError}
+            </p>
+          )}
 
           {allTimeAvailableStart && allTimeAvailableEnd && (
-            <p className="-mt-4 mb-6 text-xs text-muted">
+            <p className="mb-4 text-xs leading-relaxed text-muted">
               Oldest available {platformLabel} data starts on{" "}
               {formatDisplayDate(allTimeAvailableStart)}. All time uses stored data through{" "}
               {formatDisplayDate(allTimeAvailableEnd)}.

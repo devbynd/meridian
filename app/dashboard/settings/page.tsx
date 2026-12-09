@@ -2,7 +2,7 @@
 
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import { useTheme } from "@/components/theme-provider";
-import { Moon, Sun } from "lucide-react";
+import { CircleUserRound, Info, LockKeyhole, Menu, Moon, Palette, Sun } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -21,6 +21,7 @@ export default function SettingsPage() {
   const [savingName, setSavingName] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
       const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const { theme, setTheme } = useTheme();
 
 
@@ -97,190 +98,55 @@ window.location.reload();
     setSavingPassword(false);
   };
 
-  if (status === "loading") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-tile">
-        <div className="text-center">
-          <div className="text-3xl font-black text-ink mb-2">BYND</div>
-          <div className="text-muted text-sm">Loading...</div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-<div className="flex min-h-screen bg-canvas">
-  <Sidebar
-                    collapsed={sidebarCollapsed}
-                    onToggle={() => setSidebarCollapsed((prev) => !prev)}
-                  />
-          
-                <main
-  className={`flex-1 transition-all duration-300 ml-0 ${
-    sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-  }`}
->
-  <div className="p-4 sm:p-6 max-w-5xl">
-        <div className="mb-6">
-          <h1 className="studio-heading break-words">
-            Dashboard / <span className="text-muted font-normal">Settings</span>
-          </h1>
-          <p className="text-xs text-muted mt-0.5">Manage your account settings</p>
-        </div>
-
-        {/* Profile Settings */}
-        <div className="studio-tile shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-ink mb-4">Profile</h3>
-          {nameSuccess && (
-            <div className="bg-good-wash border border-edge rounded-lg px-4 py-2 mb-3">
-              <p className="text-good text-xs">{nameSuccess}</p>
+    <div className="flex min-h-screen min-w-0 bg-canvas">
+      <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((previous) => !previous)} mobileOpen={mobileSidebarOpen} onMobileClose={() => setMobileSidebarOpen(false)} />
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <button type="button" aria-label="Open navigation" onClick={() => setMobileSidebarOpen(true)} className="studio-menu-trigger min-[1201px]:hidden"><Menu size={18} /></button>
+          <header className="studio-analytics-heading"><div><h1 className="studio-heading">Settings</h1><p className="mt-1.5 text-sm text-muted">Manage your account and appearance.</p></div></header>
+          {status === "loading" ? <p role="status" className="studio-tile studio-analytics-panel p-8 text-center text-sm text-muted">Loading settings...</p> : (
+            <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+              <section className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5">
+                <header className="studio-overview-card-header mb-5"><h2><CircleUserRound size={17} /> Profile</h2></header>
+                {nameSuccess && <p role="status" className="studio-analytics-notice mb-4 bg-good-wash text-good">{nameSuccess}</p>}
+                {nameError && <p role="alert" className="studio-analytics-notice mb-4 bg-accent-wash text-accent-ink">{nameError}</p>}
+                <div className="space-y-4">
+                  <label className="grid gap-1.5 text-xs font-semibold text-ink">Full name<input type="text" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} className="studio-field border-edge" /></label>
+                  <label className="grid gap-1.5 text-xs font-semibold text-ink">Email<input type="email" value={session?.user?.email || ""} disabled className="studio-field border-edge text-muted disabled:cursor-not-allowed" /><span className="font-normal text-muted">Email cannot be changed.</span></label>
+                  <button type="button" onClick={handleSaveName} disabled={savingName} className="studio-primary">{savingName ? "Saving..." : "Save changes"}</button>
+                </div>
+              </section>
+              <section className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5">
+                <header className="studio-overview-card-header mb-5"><h2><LockKeyhole size={17} /> Change password</h2></header>
+                {passwordSuccess && <p role="status" className="studio-analytics-notice mb-4 bg-good-wash text-good">{passwordSuccess}</p>}
+                {passwordError && <p role="alert" className="studio-analytics-notice mb-4 bg-accent-wash text-accent-ink">{passwordError}</p>}
+                <div className="space-y-4">
+                  <label className="grid gap-1.5 text-xs font-semibold text-ink">Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="studio-field border-edge" /></label>
+                  <label className="grid gap-1.5 text-xs font-semibold text-ink">New password<input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="studio-field border-edge" /></label>
+                  <label className="grid gap-1.5 text-xs font-semibold text-ink">Confirm new password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="studio-field border-edge" /></label>
+                  <button type="button" onClick={handleSavePassword} disabled={savingPassword} className="studio-primary">{savingPassword ? "Updating..." : "Update password"}</button>
+                </div>
+              </section>
+              <section className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5">
+                <header className="studio-overview-card-header mb-4"><h2><Palette size={17} /> Appearance</h2></header>
+                <p className="mb-4 text-sm text-muted">Choose how Meridian looks across your workspace.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["light", "dark"] as const).map((mode) => { const Icon = mode === "light" ? Sun : Moon; return <button key={mode} type="button" aria-pressed={theme === mode} onClick={() => setTheme(mode)} className={`flex min-h-12 items-center gap-2 rounded-xl border px-4 text-sm font-semibold capitalize transition-colors ${theme === mode ? "border-[var(--studio-coral-edge)] bg-accent-wash text-accent-ink" : "border-edge text-ink hover:bg-sunken"}`}><Icon size={17} />{mode}</button>; })}
+                </div>
+              </section>
+              <section className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5">
+                <header className="studio-overview-card-header mb-4"><h2><Info size={17} /> App information</h2></header>
+                <dl className="divide-y divide-edge text-sm">
+                  <div className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">App name</dt><dd className="font-medium text-ink">BYND Analytics Dashboard</dd></div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">Version</dt><dd className="font-medium text-ink">1.0.0</dd></div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">Meta App ID</dt><dd className="break-all font-medium text-ink">{process.env.NEXT_PUBLIC_META_APP_ID || "Configured"}</dd></div>
+                  <div className="flex flex-wrap justify-between gap-2 py-3"><dt className="text-muted">Database</dt><dd className="font-medium text-good">Connected</dd></div>
+                </dl>
+              </section>
             </div>
           )}
-          {nameError && (
-            <div className="bg-accent-wash border border-edge rounded-lg px-4 py-2 mb-3">
-              <p className="text-accent-ink text-xs">{nameError}</p>
-            </div>
-          )}
-          <div className="mb-4">
-            <label className="block text-xs font-semibold text-muted mb-1.5 uppercase tracking-wide">
-              Full Name
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full max-w-md border border-edge rounded-lg px-4 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent-ink"
-            />
-          </div>
-          <div className="mb-4">
-            <label className="block text-xs font-semibold text-muted mb-1.5 uppercase tracking-wide">
-              Email
-            </label>
-            <input
-              type="email"
-              value={session?.user?.email || ""}
-              disabled
-              className="w-full max-w-md border border-edge rounded-lg px-4 py-2.5 text-sm bg-canvas text-muted cursor-not-allowed"
-            />
-            <p className="text-xs text-muted mt-1">Email cannot be changed</p>
-          </div>
-          <button
-            onClick={handleSaveName}
-            disabled={savingName}
-            className="px-4 py-2 rounded-lg bg-action text-on-action text-sm font-semibold hover:bg-action-hover transition disabled:opacity-50"
-          >
-            {savingName ? "Saving..." : "Save Changes"}
-          </button>
         </div>
-
-        {/* Password Settings */}
-        <div className="studio-tile shadow-sm p-5 mb-6">
-          <h3 className="text-sm font-black text-ink mb-4">Change Password</h3>
-          {passwordSuccess && (
-            <div className="bg-good-wash border border-edge rounded-lg px-4 py-2 mb-3">
-              <p className="text-good text-xs">{passwordSuccess}</p>
-            </div>
-          )}
-          {passwordError && (
-            <div className="bg-accent-wash border border-edge rounded-lg px-4 py-2 mb-3">
-              <p className="text-accent-ink text-xs">{passwordError}</p>
-            </div>
-          )}
-          <div className="mb-4">
-            <label className="block text-xs font-semibold text-muted mb-1.5 uppercase tracking-wide">
-              Current Password
-            </label>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full max-w-md border border-edge rounded-lg px-4 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent-ink"
-              placeholder="••••••••"
-            />
-          </div>
-          <div className="mb-4">
-            <label className="block text-xs font-semibold text-muted mb-1.5 uppercase tracking-wide">
-              New Password
-            </label>
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full max-w-md border border-edge rounded-lg px-4 py-2.5 text-sm text-inkfocus:outline-none focus:ring-2 focus:ring-accent-ink"
-              placeholder="••••••••"
-            />
-          </div>
-          <div className="mb-4">
-            <label className="block text-xs font-semibold text-muted mb-1.5 uppercase tracking-wide">
-              Confirm New Password
-            </label>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full max-w-md border border-edge rounded-lg px-4 py-2.5 text-sm text-inkfocus:outline-none focus:ring-2 focus:ring-accent-ink"
-              placeholder="••••••••"
-            />
-          </div>
-          <button
-            onClick={handleSavePassword}
-            disabled={savingPassword}
-            className="px-4 py-2 rounded-lg bg-action text-on-action text-sm font-semibold hover:bg-action-hover transition disabled:opacity-50"
-          >
-            {savingPassword ? "Updating..." : "Update Password"}
-          </button>
-        </div>
-
-        {/* App Info */}
-        <div className="studio-tile shadow-sm p-5">
-          <h3 className="text-sm font-black text-ink mb-4">App Information</h3>
-          <div className="space-y-2">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between py-2 border-b border-edge">
-              <p className="text-xs text-muted">App Name</p>
-              <p className="text-xs font-semibold text-ink">BYND Analytics Dashboard</p>
-            </div>
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between py-2 border-b border-edge">
-              <p className="text-xs text-muted">Version</p>
-              <p className="text-xs font-semibold text-ink">1.0.0</p>
-            </div>
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between py-2 border-b border-edge">
-              <p className="text-xs text-muted">Meta App ID</p>
-              <p className="text-xs font-semibold text-ink">{process.env.NEXT_PUBLIC_META_APP_ID || "Configured"}</p>
-            </div>
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between py-2">
-              <p className="text-xs text-muted">Database</p>
-              <p className="text-xs font-semibold text-good">Connected</p>
-            </div>
-          </div>
-
-          
-        </div>
-     <div className="studio-tile shadow-sm p-5 mt-6">
-  <h3 className="text-sm font-black text-ink mb-1">Appearance</h3>
-  <p className="text-xs text-muted mb-5">
-    Choose how Meridian looks across your workspace.
-  </p>
-
-  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-    {(["light", "dark"] as const).map((mode) => {
-      const Icon = mode === "light" ? Sun : Moon;
-      return (
-        <button
-          key={mode}
-          type="button"
-          aria-pressed={theme === mode}
-          onClick={() => setTheme(mode)}
-          className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium capitalize ${theme === mode ? "border-coral bg-accent-wash text-accent-ink" : "border-edge hover:bg-sunken"}`}
-        >
-          <Icon size={17} />
-          {mode}
-        </button>
-      );
-    })}
-  </div>
-</div>
-        </div>
-        
       </main>
     </div>
   );

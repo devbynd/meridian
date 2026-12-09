@@ -1,9 +1,19 @@
 "use client";
 
-import { AlertTriangle, RefreshCcw, Trash2, Unplug, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Link2,
+  Menu,
+  RefreshCcw,
+  ShieldCheck,
+  Trash2,
+  Unplug,
+  X,
+} from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import ConnectionsSkeleton from "@/components/skeletons/ConnectionsSkeleton";
 
@@ -61,6 +71,8 @@ function platformLabel(platform?: string) {
       return "Google Ads";
     case "tiktok_ads":
       return "TikTok Ads";
+    case "ga4":
+      return "Google Analytics 4";
     case "facebook":
       return "Facebook";
     case "instagram":
@@ -119,26 +131,141 @@ function statusBadgeClass(
 ) {
   switch (effectiveConnectionStatus(status, credentialStatus)) {
     case "active":
-      return "bg-good/10 text-good";
+      return "bg-good-wash text-good";
     case "expiring_soon":
-      return "bg-warning/10 text-warning";
+      return "bg-warning-wash text-warning";
     case "reconnect_required":
       return "bg-accent-wash text-accent-ink";
     case "revoked":
       return "bg-accent-wash text-accent-ink";
     default:
-      return "bg-outline/10 text-muted";
+      return "bg-sunken text-muted";
   }
 }
 
+function PlatformMark({ platform }: { platform: string }) {
+  const initials: Record<string, string> = {
+    ga4: "GA",
+    ads: "M",
+    google_ads: "G",
+    tiktok_ads: "T",
+    facebook: "f",
+    instagram: "ig",
+  };
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`studio-channel-badge studio-platform-${platform} size-9!`}
+    >
+      {initials[platform] ?? <Link2 size={16} />}
+    </span>
+  );
+}
+
+function ConnectionBadge({
+  children,
+  tone,
+}: {
+  children: ReactNode;
+  tone: string;
+}) {
+  return (
+    <span className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold leading-4 ${tone}`}>
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+      {children}
+    </span>
+  );
+}
+
+function ProviderPanel({
+  platform,
+  description,
+  status,
+  children,
+}: {
+  platform: string;
+  description: string;
+  status?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={`connection-provider-${platform}`}
+      className="studio-tile studio-analytics-panel @container flex min-w-0 flex-col gap-4 p-4 sm:p-5"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-2.5">
+        <div className="flex min-w-0 items-center gap-3">
+          <PlatformMark platform={platform} />
+          <div className="min-w-0">
+            <h2 id={`connection-provider-${platform}`} className="text-[15px] font-semibold text-ink">
+              {platformLabel(platform)}
+            </h2>
+            <p className="mt-0.5 text-sm text-muted">{description}</p>
+          </div>
+        </div>
+        {status}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function ConnectionField({
+  label,
+  hint,
+  className = "",
+  ...inputProps
+}: ComponentProps<"input"> & { label: string; hint?: string }) {
+  return (
+    <label className={`grid min-w-0 content-start gap-1.5 text-xs font-medium text-ink ${className}`}>
+      <span>
+        {label}
+        {hint && <span className="ml-1 font-normal text-muted">{hint}</span>}
+      </span>
+      <input
+        type="text"
+        {...inputProps}
+        className="studio-field min-h-10 border-edge"
+      />
+    </label>
+  );
+}
+
+function ProviderMessage({ message }: { message: string }) {
+  if (!message) return null;
+
+  const tone = message.includes("successfully")
+    ? "bg-good-wash text-good"
+    : "bg-accent-wash text-accent-ink";
+  return (
+    <p role="status" className={`studio-analytics-notice ${tone}`}>
+      {message}
+    </p>
+  );
+}
+
 export default function ConnectionsPage() {
-  const { status } = useSession();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId");
+  return (
+    <ConnectionsContent key={clientId} clientId={clientId} searchParams={searchParams} />
+  );
+}
+
+function ConnectionsContent({
+  clientId,
+  searchParams,
+}: {
+  clientId: string | null;
+  searchParams: ReturnType<typeof useSearchParams>;
+}) {
+  const { status } = useSession();
+  const router = useRouter();
   const [connections, setConnections] = useState<MetaConnection[]>([]);
   const [loading, setLoading] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [gaPropertyId, setGaPropertyId] = useState("");
   const [gaPropertyName, setGaPropertyName] = useState("");
@@ -842,7 +969,7 @@ export default function ConnectionsPage() {
     .sort();
   const tokenLastRefreshed = refreshedDates[refreshedDates.length - 1];
   const tokenHealthLabel = !clientId
-    ? "Select a client"
+    ? "Select a workspace"
     : metaAssets.length === 0
       ? "No Meta assets"
       : reconnectRequired
@@ -850,625 +977,418 @@ export default function ConnectionsPage() {
         : expiringSoon
           ? "Refreshing soon"
           : "Active";
-  const tokenHealthColor = !clientId || metaAssets.length === 0
-    ? "bg-outline"
+  const tokenHealthTone = !clientId || metaAssets.length === 0
+    ? "bg-sunken text-muted"
     : reconnectRequired
-    ? "bg-action"
-    : expiringSoon
-      ? "bg-warning"
-      : "bg-good";
-
-  if (status === "loading" || loading) {
-    return <ConnectionsSkeleton />;
-  }
+      ? "bg-accent-wash text-accent-ink"
+      : expiringSoon
+        ? "bg-warning-wash text-warning"
+        : "bg-good-wash text-good";
+  const isLoading = status === "loading" || loading;
 
   return (
-    <div className="flex min-h-screen bg-canvas">
+    <div className="flex min-h-screen min-w-0 bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed((prev) => !prev)}
+        onToggle={() => setSidebarCollapsed((previous) => !previous)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
       />
-
-      <main
-        className={`flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-        }`}
-      >
-        <div className="p-4 sm:p-6">
-          <div className="mb-6">
-            <div>
-              <h1 className="studio-heading break-words">Connections</h1>
-              <p className="text-xs text-muted mt-0.5">
-                Manage analytics properties, advertising accounts, and Meta
-                token health
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation"
+            className="studio-menu-trigger min-[1201px]:hidden"
+          >
+            <Menu size={18} />
+          </button>
+          <header className="studio-analytics-heading">
+            <div className="min-w-0">
+              <h1 className="studio-heading">Connections</h1>
+              <p className="mt-1.5 text-sm text-muted">
+                Manage analytics properties, ad accounts, and Meta token health.
               </p>
             </div>
-          </div>
-
-          {/* Token Health */}
-          <div className="studio-tile shadow-sm p-5 mb-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
-              <h3 className="text-sm font-black text-ink">
-                Token Health
-              </h3>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex items-center gap-3 p-3 bg-canvas rounded-lg">
-                <div className={`w-2 h-2 rounded-full ${tokenHealthColor}`}></div>
-                <div>
-                  <p className="text-xs font-semibold text-ink">
-                    Status
-                  </p>
-                  <p className="text-xs text-muted">
-                    {tokenHealthLabel}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 p-3 bg-canvas rounded-lg">
-                <div className="w-2 h-2 rounded-full bg-info"></div>
-                <div>
-                  <p className="text-xs font-semibold text-ink">
-                    Expires At
-                  </p>
-                  <p className="text-xs text-muted">
-                    {tokenExpiry
-                      ? new Date(tokenExpiry).toLocaleDateString()
-                      : "No expiry set"}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 p-3 bg-canvas rounded-lg">
-                <div className="w-2 h-2 rounded-full bg-info"></div>
-                <div>
-                  <p className="text-xs font-semibold text-ink">
-                    Last Refreshed
-                  </p>
-                  <p className="text-xs text-muted">
-                    {tokenLastRefreshed
-                      ? new Date(tokenLastRefreshed).toLocaleDateString()
-                      : "Never"}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3">
-              <p className="text-xs text-muted">
-                Token refresh is handled automatically. Reconnect through this
-                page only if Meta requires new authorization.
-              </p>
-            </div>
-          </div>
-
-          <div className="studio-tile shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-ink mb-1">
-              Google Analytics 4
-            </h3>
-
-            <p className="text-xs text-muted mb-4">
-              Connect a GA4 property to track website traffic and AI referral
-              sources.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  GA4 Property ID
-                </label>
-                <input
-                  type="text"
-                  value={gaPropertyId}
-                  onChange={(e) => setGaPropertyId(e.target.value)}
-                  placeholder="Example: 123456789"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  Property Name
-                </label>
-                <input
-                  type="text"
-                  value={gaPropertyName}
-                  onChange={(e) => setGaPropertyName(e.target.value)}
-                  placeholder="Example: BYND Website"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={saveGaProperty}
-              disabled={gaLoading}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-action text-on-action hover:bg-action-hover transition disabled:opacity-50"
-            >
-              {gaLoading ? "Saving..." : "Save GA4 Property"}
-            </button>
-
-            {gaMessage && (
-              <p className="text-xs text-muted mt-3">
-                {gaMessage}
-              </p>
-            )}
-          </div>
-
-          <div className="studio-tile shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-ink mb-1">
-              Meta Ads
-            </h3>
-
-            <p className="text-xs text-muted mb-4">
-              Connect an ad account to track spend, reach, and clicks.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  Ad Account ID
-                </label>
-                <input
-                  type="text"
-                  value={adAccountId}
-                  onChange={(e) => setAdAccountId(e.target.value)}
-                  placeholder="Example: act_1234567890"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  Account Name
-                </label>
-                <input
-                  type="text"
-                  value={adAccountName}
-                  onChange={(e) => setAdAccountName(e.target.value)}
-                  placeholder="Example: BYND Ads Account"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={saveAdAccount}
-              disabled={adsLoading}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-action text-on-action hover:bg-action-hover transition disabled:opacity-50"
-            >
-              {adsLoading ? "Saving..." : "Save Ad Account"}
-            </button>
-
-            {adsMessage && (
-              <p className="text-xs text-muted mt-3">
-                {adsMessage}
-              </p>
-            )}
-          </div>
-
-          <div className="studio-tile shadow-sm p-5 mb-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h3 className="text-sm font-black text-ink mb-1">
-                  Google Ads
-                </h3>
-
-                <p className="text-xs text-muted">
-                  Authorize Google first, then save the client account used to
-                  load campaign spend, clicks, and conversions.
+          </header>
+          {isLoading ? (
+            <ConnectionsSkeleton />
+          ) : (
+            <>
+              {!clientId && (
+                <p className="studio-analytics-notice flex items-center gap-2 bg-info-wash text-info">
+                  <Link2 size={16} className="shrink-0" />
+                  Select a workspace to manage its connected assets and accounts.
                 </p>
-              </div>
-
-              <span
-                className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                  googleAdsOAuth.connected
-                    ? "bg-good/10 text-good"
-                    : "bg-warning/10 text-warning"
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    googleAdsOAuth.connected ? "bg-good" : "bg-warning"
-                  }`}
-                />
-                {googleAdsOAuth.connected
-                  ? "Google authorized"
-                  : "Authorization required"}
-              </span>
-            </div>
-
-            {googleAdsOAuth.googleEmail && (
-              <p className="mt-3 text-xs text-muted">
-                Connected as {googleAdsOAuth.googleEmail}
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={connectGoogleAds}
-              disabled={!clientId || googleOAuthStarting}
-              className="mt-4 px-4 py-2 rounded-full text-xs font-semibold border border-coral text-accent-ink hover:bg-action hover:text-on-action transition disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {googleOAuthStarting
-                ? "Opening Google..."
-                : googleAdsOAuth.connected
-                  ? "Reconnect Google Ads"
-                  : "Connect Google Ads"}
-            </button>
-
-            <div className="my-4 border-t border-edge" />
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  Customer ID
-                </label>
-                <input
-                  type="text"
-                  value={googleCustomerId}
-                  onChange={(e) => setGoogleCustomerId(e.target.value)}
-                  placeholder="Example: 123-456-7890"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  Account Name
-                </label>
-                <input
-                  type="text"
-                  value={googleAccountName}
-                  onChange={(e) => setGoogleAccountName(e.target.value)}
-                  placeholder="Example: Client Google Ads"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  Manager Account ID
-                  <span className="ml-1 font-normal text-muted">
-                    (optional)
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  value={googleManagerCustomerId}
-                  onChange={(e) => setGoogleManagerCustomerId(e.target.value)}
-                  placeholder="Example: 987-654-3210"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={saveGoogleAdsAccount}
-              disabled={googleAdsLoading || !googleAdsOAuth.connected}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-action text-on-action hover:bg-action-hover transition disabled:opacity-50"
-            >
-              {googleAdsLoading ? "Saving..." : "Save Google Ads Account"}
-            </button>
-
-            {googleAdsMessage && (
-              <p
-                className={`text-xs mt-3 ${
-                  googleAdsMessage.includes("successfully")
-                    ? "text-good"
-                    : "text-accent-ink"
-                }`}
-              >
-                {googleAdsMessage}
-              </p>
-            )}
-          </div>
-
-          <div className="studio-tile shadow-sm p-5 mb-6">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h3 className="text-sm font-black text-ink mb-1">
-                  TikTok Ads
-                </h3>
-                <p className="text-xs text-muted mb-4">
-                  Connect the advertiser account used to sync TikTok campaign
-                  delivery, video views, and conversions.
-                </p>
-              </div>
-              {tikTokAdsAccount?.status === "active" && (
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-good/10 px-2.5 py-1 text-[10px] font-semibold text-good">
-                  <span className="h-1.5 w-1.5 rounded-full bg-good" />
-                  Connected
-                </span>
               )}
-            </div>
-
-            <div className="mb-4 flex flex-wrap items-end gap-2">
-              <button type="button" disabled={!clientId} onClick={() => window.location.assign(`/api/tiktok-ads/oauth/start?clientId=${encodeURIComponent(clientId || "")}`)} className="rounded-lg bg-action px-4 py-2 text-xs font-semibold text-on-action disabled:opacity-50">
-                Connect TikTok Ads
-              </button>
-              {tikTokAdvertisers.length > 0 && <>
-                <label className="text-xs font-semibold text-ink">Advertiser account
-                  <select value={tikTokSelection} onChange={(event) => setTikTokSelection(event.target.value)} className="mt-1 block rounded-lg border border-edge bg-canvas px-3 py-2 text-xs">
-                    <option value="">Select an account</option>
-                    {tikTokAdvertisers.map((advertiser) => <option key={advertiser.id} value={advertiser.id}>{advertiser.name ? `${advertiser.name} (${advertiser.id})` : advertiser.id}</option>)}
-                  </select>
-                </label>
-                <button type="button" disabled={!tikTokSelection || tikTokAdsLoading} onClick={() => void connectTikTokAdvertiser()} className="rounded-lg border border-edge px-4 py-2 text-xs font-semibold disabled:opacity-50">Save Account</button>
-              </>}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  Advertiser ID
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={tikTokAdvertiserId}
-                  onChange={(e) => setTikTokAdvertiserId(e.target.value)}
-                  placeholder="Example: 7123456789012345678"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  Account Name
-                  <span className="ml-1 font-normal text-muted">
-                    (optional)
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  value={tikTokAccountName}
-                  onChange={(e) => setTikTokAccountName(e.target.value)}
-                  placeholder="Example: Client TikTok Ads"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-ink mb-1 block">
-                  API Access Token
-                  {tikTokAdsAccount && (
-                    <span className="ml-1 font-normal text-muted">
-                      (leave blank to keep current token)
-                    </span>
-                  )}
-                </label>
-                <input
-                  type="password"
-                  value={tikTokAccessToken}
-                  onChange={(e) => setTikTokAccessToken(e.target.value)}
-                  placeholder={
-                    tikTokAdsAccount
-                      ? "Current token is securely stored"
-                      : "Paste TikTok API access token"
-                  }
-                  autoComplete="new-password"
-                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={saveTikTokAdsAccount}
-              disabled={tikTokAdsLoading}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-action text-on-action hover:bg-action-hover transition disabled:opacity-50"
-            >
-              {tikTokAdsLoading
-                ? "Saving..."
-                : tikTokAdsAccount
-                  ? "Update TikTok Ads Account"
-                  : "Save TikTok Ads Account"}
-            </button>
-
-            {tikTokAdsMessage && (
-              <p
-                className={`text-xs mt-3 ${
-                  tikTokAdsMessage.includes("successfully")
-                    ? "text-good"
-                    : "text-accent-ink"
-                }`}
+              <section
+                aria-labelledby="connection-token-health"
+                className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5"
               >
-                {tikTokAdsMessage}
-              </p>
-            )}
-          </div>
-
-          {connectionMessage && (
-            <div className="mb-6 rounded-lg border border-edge bg-tile px-4 py-3 text-xs text-ink shadow-sm">
-              {connectionMessage}
-            </div>
-          )}
-
-          {/* Connected Assets */}
-          <div className="studio-tile shadow-sm">
-            <div className="px-5 py-4 border-b border-edge flex justify-between items-center">
-              <h3 className="text-sm font-black text-ink">
-                Connected Assets
-              </h3>
-              <span className="text-xs text-muted">
-                {connectedAssets.length} assets
-              </span>
-            </div>
-            {!clientId ? (
-              <div className="px-5 py-12 text-center">
-                <p className="text-muted text-sm">
-                  Select a client to manage its connected assets.
+                <header className="studio-overview-card-header mb-4">
+                  <h2 id="connection-token-health">
+                    <ShieldCheck size={17} />
+                    Meta token health
+                  </h2>
+                </header>
+                <dl className="grid gap-2.5 sm:grid-cols-3">
+                  <div className="rounded-xl bg-sunken/65 p-3 sm:p-4">
+                    <dt className="mb-1.5 text-xs text-muted">Status</dt>
+                    <dd>
+                      <ConnectionBadge tone={tokenHealthTone}>{tokenHealthLabel}</ConnectionBadge>
+                    </dd>
+                  </div>
+                  <div className="rounded-xl bg-sunken/65 p-3 sm:p-4">
+                    <dt className="flex items-center gap-1.5 text-xs text-muted">
+                      <CalendarDays size={14} /> Earliest expiry
+                    </dt>
+                    <dd className="mt-1.5 text-sm font-semibold text-ink">
+                      {tokenExpiry ? (
+                        <time dateTime={tokenExpiry}>{new Date(tokenExpiry).toLocaleDateString()}</time>
+                      ) : "No expiry set"}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl bg-sunken/65 p-3 sm:p-4">
+                    <dt className="flex items-center gap-1.5 text-xs text-muted">
+                      <RefreshCcw size={14} /> Last refreshed
+                    </dt>
+                    <dd className="mt-1.5 text-sm font-semibold text-ink">
+                      {tokenLastRefreshed ? (
+                        <time dateTime={tokenLastRefreshed}>
+                          {new Date(tokenLastRefreshed).toLocaleDateString()}
+                        </time>
+                      ) : "Never"}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-3 text-xs leading-5 text-muted">
+                  Tokens refresh automatically. Reconnect an asset when Meta requires authorization.
                 </p>
-              </div>
-            ) : connectedAssets.length === 0 ? (
-              <div className="px-5 py-12 text-center">
-                <p className="text-muted text-sm">
-                  No connected assets yet.
-                </p>
-              </div>
-            ) : (
-              <>
-              <div className="space-y-3 p-4 lg:hidden">
-                {connectedAssets.map((conn) => {
-                  const effectiveStatus = effectiveConnectionStatus(conn.status, conn.credentialStatus);
-                  const isActive = normalizeConnectionStatus(conn.status) === "active";
-                  const needsReconnect = effectiveStatus === "reconnect_required";
-                  const actionLoading = connectionActionId === conn.id;
-                  return (
-                    <article key={conn.id} className="rounded-xl border border-edge bg-canvas p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h4 className="truncate text-sm font-semibold text-ink">{conn.assetName}</h4>
-                          <p className="mt-1 text-xs text-muted">{platformLabel(conn.platform)}</p>
-                        </div>
-                        <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${statusBadgeClass(conn.status, conn.credentialStatus)}`}>
-                          {statusLabel(conn.status, conn.credentialStatus)}
-                        </span>
-                      </div>
-                      {conn.reconnectReason && <p className="mt-3 text-xs text-muted">{conn.reconnectReason}</p>}
-                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-edge pt-3">
-                        <span className="text-[10px] text-muted">
-                          Connected {new Date(conn.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
-                        </span>
-                        {isActive && !needsReconnect ? (
-                          <button type="button" onClick={() => void openDisconnectModal(conn)} className="inline-flex items-center gap-1.5 rounded-full border border-edge px-3 py-1.5 text-xs font-semibold text-accent-ink">
-                            <Unplug className="h-3.5 w-3.5" /> Disconnect
-                          </button>
-                        ) : (
-                          <button type="button" disabled={actionLoading} onClick={() => void reconnectAsset(conn)} className="inline-flex items-center gap-1.5 rounded-full border border-edge px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50">
-                            <RefreshCcw className={`h-3.5 w-3.5 ${actionLoading ? "animate-spin" : ""}`} />
-                            {actionLoading ? "Reconnecting..." : "Reconnect"}
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-              <div className="hidden overflow-x-auto lg:block">
-                <table className="min-w-[720px] w-full table-fixed">
-                  <thead>
-                    <tr className="border-b border-edge">
-                      <th className="w-[30%] text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Asset
-                      </th>
-                      <th className="w-[18%] text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Platform
-                      </th>
-                      <th className="w-[17%] text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Status
-                      </th>
-                      <th className="w-[20%] text-right px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Connected
-                      </th>
-                      <th className="w-[15%] text-right px-5 py-3 text-xs font-semibold text-muted uppercase">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {connectedAssets.map((conn) => {
-                      const effectiveStatus = effectiveConnectionStatus(
-                        conn.status,
-                        conn.credentialStatus,
-                      );
-                      const isActive =
-                        normalizeConnectionStatus(conn.status) === "active";
+              </section>
+
+              <section
+                aria-labelledby="connection-assets"
+                className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5"
+              >
+                <header className="studio-overview-card-header mb-4">
+                  <h2 id="connection-assets">
+                    <Link2 size={17} />
+                    Connected assets
+                  </h2>
+                  <span className="text-xs text-muted">
+                    {connectedAssets.length} {connectedAssets.length === 1 ? "asset" : "assets"}
+                  </span>
+                </header>
+                {connectionMessage && !disconnectAsset && (
+                  <p role="status" className="studio-analytics-notice mb-4 bg-sunken text-ink">
+                    {connectionMessage}
+                  </p>
+                )}
+                {connectedAssets.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-edge px-4 py-7 text-center text-sm text-muted">
+                    {clientId
+                      ? "No connected assets yet."
+                      : "Connected assets will appear here after you select a workspace."}
+                  </p>
+                ) : (
+                  <ul role="list" className="@container divide-y divide-edge border-t border-edge">
+                    {connectedAssets.map((asset) => {
                       const needsReconnect =
-                        effectiveStatus === "reconnect_required";
-                      const actionLoading = connectionActionId === conn.id;
+                        effectiveConnectionStatus(asset.status, asset.credentialStatus) ===
+                        "reconnect_required";
+                      const actionLoading = connectionActionId === asset.id;
+                      const canDisconnect =
+                        normalizeConnectionStatus(asset.status) === "active" &&
+                        !needsReconnect;
 
                       return (
-                        <tr
-                          key={conn.id}
-                          className="border-b border-edge bg-tile last:border-0"
+                        <li
+                          key={asset.id}
+                          className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 py-3 @min-[580px]:grid-cols-[auto_minmax(0,1fr)_auto] @min-[580px]:items-center"
                         >
-                          <td className="px-5 py-3 text-sm font-medium text-ink">
-                            {conn.assetName}
-                          </td>
-                          <td className="px-5 py-3 text-sm text-muted">
-                            {platformLabel(conn.platform)}
-                          </td>
-                          <td className="px-5 py-3">
-                            <span
-                              className={`px-2 py-1 rounded-full text-xs font-semibold ${statusBadgeClass(
-                                conn.status,
-                                conn.credentialStatus,
-                              )}`}
-                            >
-                              {statusLabel(conn.status, conn.credentialStatus)}
-                            </span>
-                            {conn.reconnectReason && (
-                              <p className="mt-1 max-w-[220px] text-xs text-muted">
-                                {conn.reconnectReason}
+                          <PlatformMark platform={asset.platform} />
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-semibold break-words text-ink">
+                              {asset.assetName}
+                            </h3>
+                            <p className="mt-0.5 text-xs break-words text-muted">
+                              {platformLabel(asset.platform)}
+                              {" \u00b7 Added "}
+                              <time dateTime={asset.createdAt}>
+                                {new Date(asset.createdAt).toLocaleDateString("en-US", {
+                                  year: "numeric",
+                                  month: "short",
+                                  day: "numeric",
+                                })}
+                              </time>
+                            </p>
+                            {asset.reconnectReason && (
+                              <p className="mt-1 text-xs leading-5 break-words text-muted">
+                                {asset.reconnectReason}
                               </p>
                             )}
-                          </td>
-                          <td className="px-5 py-3 text-right text-xs text-muted">
-                            {new Date(conn.createdAt).toLocaleDateString(
-                              "en-US",
-                              {
-                                year: "numeric",
-                                month: "long",
-                                day: "numeric",
-                              },
-                            )}
-                          </td>
-                          <td className="px-5 py-3 text-right">
-                            {isActive && !needsReconnect ? (
+                          </div>
+                          <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-2.5 @min-[580px]:col-start-3 @min-[580px]:grid @min-[580px]:grid-cols-[9rem_8.5rem]">
+                            <span>
+                              <ConnectionBadge tone={statusBadgeClass(asset.status, asset.credentialStatus)}>
+                                {statusLabel(asset.status, asset.credentialStatus)}
+                              </ConnectionBadge>
+                            </span>
+                            {canDisconnect ? (
                               <button
                                 type="button"
-                                onClick={() => void openDisconnectModal(conn)}
-                                className="inline-flex items-center justify-end gap-1.5 rounded-full border border-edge px-3 py-1.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-wash"
+                                onClick={() => void openDisconnectModal(asset)}
+                                aria-label={`Disconnect ${asset.assetName}`}
+                                className="studio-secondary min-h-9 px-2.5 py-1 text-xs @min-[580px]:justify-self-end"
                               >
-                                <Unplug className="h-3.5 w-3.5" />
-                                Disconnect
+                                <Unplug size={14} /> Disconnect
                               </button>
                             ) : (
                               <button
                                 type="button"
                                 disabled={actionLoading}
-                                onClick={() => void reconnectAsset(conn)}
-                                className="inline-flex items-center justify-end gap-1.5 rounded-full border border-edge px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
+                                onClick={() => void reconnectAsset(asset)}
+                                aria-label={`Reconnect ${asset.assetName}`}
+                                className={`studio-secondary min-h-9 px-2.5 py-1 text-xs @min-[580px]:justify-self-end ${needsReconnect ? "border-[var(--studio-coral-edge)] bg-accent-wash text-accent-ink hover:bg-accent-wash/65" : ""}`}
                               >
                                 <RefreshCcw
-                                  className={`h-3.5 w-3.5 ${
-                                    actionLoading ? "animate-spin" : ""
-                                  }`}
+                                  size={14}
+                                  className={actionLoading ? "motion-safe:animate-spin" : undefined}
                                 />
-                                {actionLoading ? "Reconnecting..." : "Reconnect"}
+                                {actionLoading ? "Reconnecting…" : "Reconnect"}
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </li>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </ul>
+                )}
+              </section>
+
+              <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                <ProviderPanel platform="ga4" description="Track website traffic and AI referrals.">
+                  <div className="grid gap-3 @min-[410px]:grid-cols-2">
+                    <ConnectionField
+                      label="GA4 property ID"
+                      value={gaPropertyId}
+                      onChange={(event) => setGaPropertyId(event.target.value)}
+                      placeholder="123456789"
+                    />
+                    <ConnectionField
+                      label="Property name"
+                      value={gaPropertyName}
+                      onChange={(event) => setGaPropertyName(event.target.value)}
+                      placeholder="BYND Website"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={saveGaProperty}
+                    disabled={!clientId || gaLoading}
+                    className="studio-primary mt-auto self-start"
+                  >
+                    {gaLoading ? "Saving..." : "Save GA4 property"}
+                  </button>
+                  <ProviderMessage message={gaMessage} />
+                </ProviderPanel>
+
+                <ProviderPanel platform="ads" description="Track ad spend, reach, and clicks.">
+                  <div className="grid gap-3 @min-[410px]:grid-cols-2">
+                    <ConnectionField
+                      label="Ad account ID"
+                      value={adAccountId}
+                      onChange={(event) => setAdAccountId(event.target.value)}
+                      placeholder="act_1234567890"
+                    />
+                    <ConnectionField
+                      label="Account name"
+                      value={adAccountName}
+                      onChange={(event) => setAdAccountName(event.target.value)}
+                      placeholder="BYND Ads Account"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={saveAdAccount}
+                    disabled={!clientId || adsLoading}
+                    className="studio-primary mt-auto self-start"
+                  >
+                    {adsLoading ? "Saving..." : "Save ad account"}
+                  </button>
+                  <ProviderMessage message={adsMessage} />
+                </ProviderPanel>
+
+                <ProviderPanel
+                  platform="google_ads"
+                  description="Authorize Google, then save the account used for campaign reporting."
+                  status={clientId && (
+                    <ConnectionBadge tone={googleAdsOAuth.connected ? "bg-good-wash text-good" : "bg-warning-wash text-warning"}>
+                      {googleAdsOAuth.connected ? "Google authorized" : "Authorization required"}
+                    </ConnectionBadge>
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={connectGoogleAds}
+                      disabled={!clientId || googleOAuthStarting}
+                      className="studio-secondary"
+                    >
+                      <Link2 size={15} />
+                      {googleOAuthStarting
+                        ? "Opening Google..."
+                        : googleAdsOAuth.connected
+                          ? "Reconnect Google Ads"
+                          : "Connect Google Ads"}
+                    </button>
+                    {googleAdsOAuth.googleEmail && (
+                      <p className="min-w-0 text-xs break-words text-muted">
+                        Connected as {googleAdsOAuth.googleEmail}
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid gap-3 border-t border-edge pt-4 @min-[410px]:grid-cols-2">
+                    <ConnectionField
+                      label="Customer ID"
+                      value={googleCustomerId}
+                      onChange={(event) => setGoogleCustomerId(event.target.value)}
+                      placeholder="123-456-7890"
+                    />
+                    <ConnectionField
+                      label="Account name"
+                      value={googleAccountName}
+                      onChange={(event) => setGoogleAccountName(event.target.value)}
+                      placeholder="Client Google Ads"
+                    />
+                    <ConnectionField
+                      label="Manager account ID"
+                      hint="(optional)"
+                      value={googleManagerCustomerId}
+                      onChange={(event) => setGoogleManagerCustomerId(event.target.value)}
+                      placeholder="987-654-3210"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={saveGoogleAdsAccount}
+                    disabled={!clientId || googleAdsLoading || !googleAdsOAuth.connected}
+                    className="studio-primary mt-auto self-start"
+                  >
+                    {googleAdsLoading ? "Saving..." : "Save Google Ads account"}
+                  </button>
+                  <ProviderMessage message={googleAdsMessage} />
+                </ProviderPanel>
+
+                <ProviderPanel
+                  platform="tiktok_ads"
+                  description="Sync campaign delivery, video views, and conversions."
+                  status={tikTokAdsAccount?.status === "active" && (
+                    <ConnectionBadge tone="bg-good-wash text-good">Connected</ConnectionBadge>
+                  )}
+                >
+                  <div>
+                    <button
+                      type="button"
+                      disabled={!clientId}
+                      onClick={() => window.location.assign(`/api/tiktok-ads/oauth/start?clientId=${encodeURIComponent(clientId || "")}`)}
+                      className="studio-secondary"
+                    >
+                      <Link2 size={15} /> Connect TikTok Ads
+                    </button>
+                  </div>
+                  {tikTokAdvertisers.length > 0 && (
+                    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-edge bg-sunken/50 p-3">
+                      <label className="grid min-w-0 flex-1 basis-44 gap-1.5 text-xs font-medium">
+                        Advertiser account
+                        <select
+                          value={tikTokSelection}
+                          onChange={(event) => setTikTokSelection(event.target.value)}
+                          className="studio-field min-h-10 border-edge"
+                        >
+                          <option value="">Select an account</option>
+                          {tikTokAdvertisers.map((advertiser) => (
+                            <option key={advertiser.id} value={advertiser.id}>
+                              {advertiser.name ? `${advertiser.name} (${advertiser.id})` : advertiser.id}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        disabled={!clientId || !tikTokSelection || tikTokAdsLoading}
+                        onClick={() => void connectTikTokAdvertiser()}
+                        className="studio-primary"
+                      >
+                        Save account
+                      </button>
+                    </div>
+                  )}
+                  <div className="grid gap-3 border-t border-edge pt-4 @min-[410px]:grid-cols-2">
+                    <ConnectionField
+                      label="Advertiser ID"
+                      inputMode="numeric"
+                      value={tikTokAdvertiserId}
+                      onChange={(event) => setTikTokAdvertiserId(event.target.value)}
+                      placeholder="7123456789012345678"
+                    />
+                    <ConnectionField
+                      label="Account name"
+                      hint="(optional)"
+                      value={tikTokAccountName}
+                      onChange={(event) => setTikTokAccountName(event.target.value)}
+                      placeholder="Client TikTok Ads"
+                    />
+                    <ConnectionField
+                      label="API access token"
+                      hint={tikTokAdsAccount ? "(leave blank to keep current token)" : undefined}
+                      type="password"
+                      value={tikTokAccessToken}
+                      onChange={(event) => setTikTokAccessToken(event.target.value)}
+                      placeholder={tikTokAdsAccount ? "Current token is securely stored" : "Paste TikTok API access token"}
+                      autoComplete="new-password"
+                      className="@min-[410px]:col-span-2"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={saveTikTokAdsAccount}
+                    disabled={!clientId || tikTokAdsLoading}
+                    className="studio-primary mt-auto self-start"
+                  >
+                    {tikTokAdsLoading
+                      ? "Saving..."
+                      : tikTokAdsAccount
+                        ? "Update TikTok Ads account"
+                        : "Save TikTok Ads account"}
+                  </button>
+                  <ProviderMessage message={tikTokAdsMessage} />
+                </ProviderPanel>
               </div>
-              </>
-            )}
-          </div>
+            </>
+          )}
 
           {disconnectAsset && (
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="Disconnect asset"
+              aria-labelledby="disconnect-asset-title"
               onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
                   closeDisconnectModal();
                 }
               }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-veil p-4"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-veil p-4 backdrop-blur-[2px]"
             >
-              <div className="w-full max-w-lg overflow-hidden rounded-xl border border-edge bg-tile shadow-xl">
+              <div className="studio-tile max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto shadow-xl">
                 <div className="flex items-start justify-between gap-4 border-b border-edge px-5 py-4">
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-wash text-accent-ink">
                       <AlertTriangle className="h-4 w-4" />
                     </span>
                     <div>
-                      <h2 className="text-sm font-black text-ink">
+                      <h2 id="disconnect-asset-title" className="text-base font-semibold break-words text-ink">
                         Disconnect {disconnectAsset.assetName}
                       </h2>
                       <p className="mt-1 text-xs text-muted">
@@ -1488,6 +1408,11 @@ export default function ConnectionsPage() {
                 </div>
 
                 <div className="space-y-4 px-5 py-4">
+                  {connectionMessage && (
+                    <p role="alert" className="studio-analytics-notice bg-accent-wash text-accent-ink">
+                      {connectionMessage}
+                    </p>
+                  )}
                   <p className="text-sm leading-6 text-ink">
                     This will stop syncing new data for{" "}
                     <span className="font-semibold">
@@ -1531,17 +1456,18 @@ export default function ConnectionsPage() {
 
                   {permanentRevoke && (
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-ink">
+                      <label htmlFor="disconnect-confirmation" className="mb-1 block text-xs font-semibold text-ink">
                         Type DISCONNECT to confirm permanent revoke
                       </label>
                       <input
                         type="text"
+                        id="disconnect-confirmation"
                         value={revokeConfirmation}
                         disabled={disconnecting}
                         onChange={(event) =>
                           setRevokeConfirmation(event.target.value)
                         }
-                        className="w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink outline-none focus:ring-2 focus:ring-edge disabled:opacity-50"
+                        className="studio-field min-h-10 border-edge disabled:opacity-50"
                       />
                     </div>
                   )}
@@ -1552,7 +1478,7 @@ export default function ConnectionsPage() {
                     type="button"
                     disabled={disconnecting}
                     onClick={() => closeDisconnectModal()}
-                    className="rounded-lg border border-edge bg-tile px-4 py-2 text-xs font-semibold text-ink transition hover:bg-canvas disabled:opacity-50"
+                    className="studio-secondary"
                   >
                     Cancel
                   </button>
@@ -1564,7 +1490,7 @@ export default function ConnectionsPage() {
                       (permanentRevoke && revokeConfirmation !== "DISCONNECT")
                     }
                     onClick={() => void confirmDisconnect()}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-action-hover px-4 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    className="studio-primary"
                   >
                     {permanentRevoke ? (
                       <Trash2 className="h-3.5 w-3.5" />

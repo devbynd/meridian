@@ -4,16 +4,24 @@ import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { FileDown, Menu, RefreshCw, Settings2, X } from "lucide-react";
 import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+  Activity,
+  CalendarDays,
+  Clock3,
+  FileDown,
+  Flag,
+  Globe,
+  Link2,
+  Menu,
+  MousePointerClick,
+  PanelsTopLeft,
+  RefreshCw,
+  Settings2,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { StudioComparisonChart } from "@/components/studio-comparison-chart";
 
 type TrafficSummary = {
   sessions: number;
@@ -95,12 +103,21 @@ const TRAFFIC_METRIC_DESCRIPTIONS: Record<TrafficMetricKey, string> = {
 };
 
 const TRAFFIC_CHART_COLORS: Record<TrafficMetricKey, string> = {
-  sessions: "#2563EB",
-  users: "#16A34A",
-  engagedSessions: "#F97316",
-  engagementRate: "#DB2777",
-  avgEngagementTime: "#7C3AED",
-  keyEvents: "#0891B2",
+  sessions: "var(--studio-spark-info)",
+  users: "var(--studio-good)",
+  engagedSessions: "var(--studio-accent)",
+  engagementRate: "var(--studio-traffic-rate)",
+  avgEngagementTime: "var(--studio-traffic-duration)",
+  keyEvents: "var(--studio-traffic-events)",
+};
+
+const TRAFFIC_METRIC_ICONS: Record<TrafficMetricKey, LucideIcon> = {
+  sessions: Globe,
+  users: Users,
+  engagedSessions: MousePointerClick,
+  engagementRate: Activity,
+  avgEngagementTime: Clock3,
+  keyEvents: Flag,
 };
 
 const COUNT_TRAFFIC_METRICS: TrafficMetricKey[] = [
@@ -176,8 +193,7 @@ function getTrafficMetricValues(row: TrafficSummary): TrafficMetricValues {
     users,
     engagedSessions,
     engagementRate: sessions > 0 ? (engagedSessions / sessions) * 100 : 0,
-    avgEngagementTime:
-      sessions > 0 ? userEngagementDuration / sessions : 0,
+    avgEngagementTime: sessions > 0 ? userEngagementDuration / sessions : 0,
     keyEvents,
   };
 }
@@ -221,6 +237,39 @@ const TRAFFIC_REPORT_GROUPS: Array<{
 const ALL_TRAFFIC_REPORT_ITEMS = TRAFFIC_REPORT_GROUPS.flatMap((group) =>
   group.items.map((item) => item.id),
 );
+
+function TrafficTrendChart({
+  data,
+  metrics,
+  formatTick,
+  formatDate,
+  formatCompact,
+  formatMetric,
+}: {
+  data: (TrafficTrendRow & TrafficMetricValues)[];
+  metrics: TrafficMetricKey[];
+  formatTick: (value: string) => string;
+  formatDate: (value: string) => string;
+  formatCompact: (value: number) => string;
+  formatMetric: (metric: TrafficMetricKey, value: number) => string;
+}) {
+  return (
+    <StudioComparisonChart<TrafficMetricKey>
+      data={data}
+      metrics={metrics}
+      colors={TRAFFIC_CHART_COLORS}
+      labels={TRAFFIC_METRIC_LABELS}
+      axes={[
+        { id: "count", orientation: "left", width: 46, tickFormatter: formatCompact },
+        { id: "rateTime", orientation: "right", width: 46, tickFormatter: formatCompact },
+      ]}
+      axisForMetric={(metric) => COUNT_TRAFFIC_METRICS.includes(metric) ? "count" : "rateTime"}
+      formatTick={formatTick}
+      formatDate={formatDate}
+      formatMetric={(metric, value) => formatMetric(metric, value || 0)}
+    />
+  );
+}
 
 function TrafficPageContent() {
   const { status } = useSession();
@@ -337,13 +386,6 @@ function TrafficPageContent() {
     "last7" | "last30" | "thisMonth" | "custom"
   >("thisMonth");
   const [dateError, setDateError] = useState("");
-
-  const presetButtonClass = (preset: typeof datePreset) =>
-    `w-full rounded-full px-3 py-2 text-xs font-semibold transition sm:w-auto ${
-      datePreset === preset
-        ? "bg-action text-on-action border border-coral"
-        : "border border-edge text-muted hover:text-ink hover:bg-tile"
-    }`;
 
   useEffect(() => {
     const desktopQuery = window.matchMedia("(min-width: 1201px)");
@@ -683,6 +725,141 @@ function TrafficPageContent() {
     );
   }
 
+  const dateToolbar = (
+    <details className="studio-range-control studio-analytics-range">
+      <summary
+        className="studio-secondary"
+        aria-label={`Date range, ${formatDisplayDate(appliedStartDate)} to ${formatDisplayDate(appliedEndDate)}`}
+      >
+        <CalendarDays size={16} />
+        <span>
+          {datePreset === "last7" ? (
+            "Last 7 days"
+          ) : datePreset === "last30" ? (
+            "Last 30 days"
+          ) : datePreset === "thisMonth" ? (
+            "This month"
+          ) : (
+            <>
+              {formatChartDate(appliedStartDate)}{" – "}
+              {formatChartDate(appliedEndDate)}
+            </>
+          )}
+        </span>
+      </summary>
+      <div className="studio-tile studio-range-panel">
+        <p className="text-sm font-semibold">Date range</p>
+        <div className="grid min-w-0 grid-cols-2 gap-2">
+          <label className="grid min-w-0 gap-1 text-xs text-muted">
+            From
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setDatePreset("custom");
+              }}
+              className="studio-field min-h-9 px-2 text-xs"
+            />
+          </label>
+          <label className="grid min-w-0 gap-1 text-xs text-muted">
+            To
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setDatePreset("custom");
+              }}
+              className="studio-field min-h-9 px-2 text-xs"
+            />
+          </label>
+        </div>
+        <div className="studio-analytics-presets flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const { start: startValue, end: endValue } = getPresetRange(7);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+              setDatePreset("last7");
+              setDateError("");
+            }}
+            aria-pressed={datePreset === "last7"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            Last 7 days
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const { start: startValue, end: endValue } = getPresetRange(30);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+              setDatePreset("last30");
+              setDateError("");
+            }}
+            aria-pressed={datePreset === "last30"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            Last 30 days
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const end = new Date();
+              const start = new Date(end.getFullYear(), end.getMonth(), 1);
+
+              const startValue = formatDateLocal(start);
+              const endValue = formatDateLocal(end);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+              setDatePreset("thisMonth");
+              setDateError("");
+            }}
+            aria-pressed={datePreset === "thisMonth"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            This month
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!startDate || !endDate || startDate > endDate) {
+                setDateError("Choose a valid date range before applying.");
+                return;
+              }
+              setAppliedStartDate(startDate);
+              setAppliedEndDate(endDate);
+              setDatePreset("custom");
+              setDateError("");
+            }}
+            className="studio-primary min-h-8 px-3 py-1 text-xs"
+          >
+            Apply
+          </button>
+        </div>
+        {dateError && (
+          <p role="alert" className="mt-2 text-xs text-warning">
+            {dateError}
+          </p>
+        )}
+      </div>
+    </details>
+  );
+
   return (
     <div className="flex min-h-screen min-w-0 bg-canvas">
       <Sidebar
@@ -690,220 +867,99 @@ function TrafficPageContent() {
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
+        headerActions={dateToolbar}
       />
 
-      <main
-        className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-        }`}
-      >
-        <div className="p-4 sm:p-6">
-          <div className="mb-6 flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileSidebarOpen(true)}
-                aria-label="Open navigation"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge bg-tile text-ink shadow-sm transition hover:bg-sunken min-[1201px]:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-
-              <div className="min-w-0">
-                <h1 className="studio-heading break-words">Traffic Acquisition</h1>
-
-                <p className="mt-0.5 max-w-3xl text-xs text-muted">
-                  Analyze where website traffic comes from using Google
-                  Analytics 4, including search, social, direct, referral, paid,
-                  and AI sources.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col items-start gap-2 min-[1201px]:w-auto min-[1201px]:items-end">
-              <p className="break-words text-xs text-muted">
-                Last Analytics Sync:{" "}
-                <span className="font-semibold text-ink">
-                  {lastUpdated
-                    ? formatDisplayDateTime(lastUpdated)
-                    : "Not synced this session"}
-                </span>
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <button
+            type="button"
+            aria-label="Open navigation"
+            onClick={() => setMobileSidebarOpen(true)}
+            className="studio-menu-trigger min-[1201px]:hidden"
+          >
+            <Menu size={18} />
+          </button>
+          <div className="studio-compact-toolbar">{dateToolbar}</div>
+          <header className="studio-analytics-heading">
+            <div className="min-w-0">
+              <h1 className="studio-heading">Traffic Acquisition</h1>
+              <p className="mt-1.5 text-sm text-muted">
+                Google Analytics 4 ·{" "}
+                <time dateTime={appliedStartDate}>
+                  {formatDisplayDate(appliedStartDate)}
+                </time>
+                {" – "}
+                <time dateTime={appliedEndDate}>
+                  {formatDisplayDate(appliedEndDate)}
+                </time>
               </p>
-
-              <div className="grid w-full grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:flex sm:w-auto sm:flex-wrap">
+            </div>
+            <div className="grid gap-2">
+              <p className="text-xs text-muted sm:text-right">
+                Last analytics sync{" "}
+                {lastUpdated ? (
+                  <time dateTime={lastUpdated} className="font-medium text-ink">
+                    {formatDisplayDateTime(lastUpdated)}
+                  </time>
+                ) : (
+                  "Not synced this session"
+                )}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={openMetricSettings}
                   disabled={!clientId || loading}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-edge bg-tile px-4 py-2 text-xs font-semibold text-ink transition hover:border-coral hover:text-accent-ink disabled:opacity-50 sm:w-auto"
+                  className="studio-secondary"
                 >
-                  <Settings2 className="h-3.5 w-3.5" />
-                  Customize Metrics
+                  <Settings2 size={15} />
+                  Customize metrics
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowExportModal(true)}
                   disabled={!clientId || loading}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-edge bg-tile px-4 py-2 text-xs font-semibold text-ink transition hover:bg-canvas disabled:opacity-50 sm:w-auto"
+                  className="studio-secondary"
                 >
-                  <FileDown className="h-3.5 w-3.5" />
-                  Export Report
+                  <FileDown size={15} />
+                  Export report
                 </button>
                 <button
                   type="button"
                   onClick={refreshAnalytics}
                   disabled={syncing || !clientId}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-50 sm:w-auto"
+                  className="studio-primary"
                 >
                   <RefreshCw
-                    className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
+                    size={15}
+                    className={syncing ? "motion-safe:animate-spin" : undefined}
                   />
-                  {syncing ? "Refreshing..." : "Refresh Data"}
+                  {syncing ? "Refreshing…" : "Refresh data"}
                 </button>
               </div>
             </div>
-          </div>
+          </header>
 
-          <p className="mb-4 break-words text-sm text-muted">
-            Showing traffic acquisition data from{" "}
-            <span className="font-semibold text-ink">
-              {formatDisplayDate(appliedStartDate)}
-            </span>{" "}
-            to{" "}
-            <span className="font-semibold text-ink">
-              {formatDisplayDate(appliedEndDate)}
-            </span>
-          </p>
           {error && (
-            <div className="mb-4 rounded-xl border border-edge bg-accent-wash px-4 py-3 text-xs text-accent-ink">
+            <p
+              role="alert"
+              className="studio-analytics-notice bg-accent-wash text-accent-ink"
+            >
               {error}
-            </div>
+            </p>
           )}
-          {dateError && (
-            <div className="mb-4 rounded-xl border border-edge bg-warning-wash px-4 py-3 text-xs text-warning">
-              {dateError}
-            </div>
-          )}
-          {/* Date Range Card */}
-          <div className="mb-4 studio-tile px-4 py-4 shadow-sm sm:px-5">
-            <div className="flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-center">
-              <div className="flex w-full flex-col gap-2 min-[1201px]:w-auto min-[1201px]:flex-row min-[1201px]:items-center">
-                <p className="text-xs font-semibold text-ink">
-                  Date Range:
-                </p>
-
-                <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center min-[1201px]:w-auto">
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => {
-                      setStartDate(e.target.value);
-                      setDatePreset("custom");
-                    }}
-                    className="min-w-0 w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
-                  />
-
-                  <span className="text-center text-xs text-muted">
-                    to
-                  </span>
-
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => {
-                      setEndDate(e.target.value);
-                      setDatePreset("custom");
-                    }}
-                    className="min-w-0 w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
-                  />
-                </div>
-              </div>
-
-              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap min-[1201px]:ml-auto min-[1201px]:w-auto">
-                <button
-                  onClick={() => {
-                    const { start: startValue, end: endValue } =
-                      getPresetRange(7);
-
-                    setStartDate(startValue);
-                    setEndDate(endValue);
-                    setAppliedStartDate(startValue);
-                    setAppliedEndDate(endValue);
-                    setDatePreset("last7");
-                    setDateError("");
-                  }}
-                  className={presetButtonClass("last7")}
-                >
-                  Last 7 days
-                </button>
-
-                <button
-                  onClick={() => {
-                    const { start: startValue, end: endValue } =
-                      getPresetRange(30);
-
-                    setStartDate(startValue);
-                    setEndDate(endValue);
-                    setAppliedStartDate(startValue);
-                    setAppliedEndDate(endValue);
-                    setDatePreset("last30");
-                    setDateError("");
-                  }}
-                  className={presetButtonClass("last30")}
-                >
-                  Last 30 days
-                </button>
-
-                <button
-                  onClick={() => {
-                    const end = new Date();
-                    const start = new Date(
-                      end.getFullYear(),
-                      end.getMonth(),
-                      1,
-                    );
-
-                    const startValue = formatDateLocal(start);
-                    const endValue = formatDateLocal(end);
-
-                    setStartDate(startValue);
-                    setEndDate(endValue);
-                    setAppliedStartDate(startValue);
-                    setAppliedEndDate(endValue);
-                    setDatePreset("thisMonth");
-                    setDateError("");
-                  }}
-                  className={presetButtonClass("thisMonth")}
-                >
-                  This month
-                </button>
-
-                <button
-                  onClick={() => {
-                    if (!startDate || !endDate || startDate > endDate) {
-                      setDateError(
-                        "Choose a valid date range before applying.",
-                      );
-                      return;
-                    }
-                    setAppliedStartDate(startDate);
-                    setAppliedEndDate(endDate);
-                    setDatePreset("custom");
-                    setDateError("");
-                  }}
-                  className="w-full rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover sm:w-auto"
-                >
-                  Apply
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Traffic Filters Card */}
-          <div className="mb-6 studio-tile px-4 py-4 shadow-sm sm:px-5">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            className="studio-tile studio-traffic-panel px-4 py-3.5 sm:px-5"
+            role="group"
+            aria-label="Traffic filters"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label htmlFor="traffic-type-filter" className="block text-xs font-semibold text-ink mb-1">
+                <label
+                  htmlFor="traffic-type-filter"
+                  className="mb-1.5 block text-xs font-semibold text-muted"
+                >
                   Traffic Type
                 </label>
 
@@ -922,7 +978,7 @@ function TrafficPageContent() {
                         | "paid",
                     )
                   }
-                  className="w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
+                  className="studio-field min-h-10 border-edge"
                 >
                   <option value="all">All Traffic</option>
                   <option value="ai">AI Traffic</option>
@@ -935,7 +991,10 @@ function TrafficPageContent() {
               </div>
 
               <div>
-                <label htmlFor="traffic-source-filter" className="block text-xs font-semibold text-ink mb-1">
+                <label
+                  htmlFor="traffic-source-filter"
+                  className="mb-1.5 block text-xs font-semibold text-muted"
+                >
                   Source
                 </label>
 
@@ -943,7 +1002,7 @@ function TrafficPageContent() {
                   id="traffic-source-filter"
                   value={selectedSource}
                   onChange={(e) => setSelectedSource(e.target.value)}
-                  className="w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
+                  className="studio-field min-h-10 border-edge"
                 >
                   <option value="all">All Sources</option>
 
@@ -956,7 +1015,10 @@ function TrafficPageContent() {
               </div>
 
               <div>
-                <label htmlFor="traffic-medium-filter" className="block text-xs font-semibold text-ink mb-1">
+                <label
+                  htmlFor="traffic-medium-filter"
+                  className="mb-1.5 block text-xs font-semibold text-muted"
+                >
                   Medium
                 </label>
 
@@ -964,7 +1026,7 @@ function TrafficPageContent() {
                   id="traffic-medium-filter"
                   value={selectedMedium}
                   onChange={(e) => setSelectedMedium(e.target.value)}
-                  className="w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
+                  className="studio-field min-h-10 border-edge"
                 >
                   <option value="all">All Mediums</option>
 
@@ -978,7 +1040,7 @@ function TrafficPageContent() {
             </div>
           </div>
           {!clientId ? (
-            <div className="studio-tile p-6 text-center shadow-sm sm:p-8">
+            <div className="studio-tile studio-traffic-panel p-6 text-center sm:p-8">
               <h2 className="text-lg font-black text-ink mb-2">
                 No client selected
               </h2>
@@ -988,50 +1050,56 @@ function TrafficPageContent() {
               </p>
             </div>
           ) : loading ? (
-            <div className="studio-tile p-6 text-center shadow-sm sm:p-8">
-              <p className="text-sm text-muted">
-                Loading Traffic Acquisition...
+            <div className="studio-tile studio-traffic-panel p-6 text-center sm:p-8">
+              <p className="text-sm text-muted" role="status">
+                Loading traffic acquisition…
               </p>
             </div>
           ) : (
-            <div>
+            <div className="grid min-w-0 gap-4">
               {metricSettings.summary.length > 0 && (
-                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                  {metricSettings.summary.map((metric) => (
-                    <div
-                      key={metric}
-                      className="studio-tile p-4 shadow-sm"
-                    >
-                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
-                        {TRAFFIC_METRIC_LABELS[metric]}
-                      </p>
-                      <p className="text-2xl font-black text-ink">
-                        {formatTrafficMetric(
-                          metric,
-                          summaryMetricValues[metric],
-                        )}
-                      </p>
-                      <p className="mt-1 text-xs text-muted">
-                        {TRAFFIC_METRIC_DESCRIPTIONS[metric]}
-                      </p>
-                    </div>
-                  ))}
+                <div
+                  className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 md:grid-cols-3 md:gap-4"
+                  aria-label="Traffic metrics"
+                >
+                  {metricSettings.summary.map((metric) => {
+                    const Icon = TRAFFIC_METRIC_ICONS[metric];
+                    return (
+                      <section
+                        key={metric}
+                        className="studio-tile studio-overview-metric studio-analytics-metric"
+                      >
+                        <h2>
+                          <Icon size={16} />
+                          {TRAFFIC_METRIC_LABELS[metric]}
+                        </h2>
+                        <strong>
+                          {formatTrafficMetric(
+                            metric,
+                            summaryMetricValues[metric],
+                          )}
+                        </strong>
+                        <p className="text-xs text-muted">
+                          {TRAFFIC_METRIC_DESCRIPTIONS[metric]}
+                        </p>
+                      </section>
+                    );
+                  })}
                 </div>
               )}
 
-              <div className="mb-6 studio-tile p-4 shadow-sm sm:p-5">
-                <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3 className="text-sm font-black text-ink">
-                      Traffic Trend
-                    </h3>
-                    <p className="mt-1 text-xs text-muted">
-                      Compare daily acquisition metrics over the selected period
-                    </p>
-                  </div>
-
+              <section
+                className="studio-tile studio-analytics-chart-card studio-traffic-trend"
+                data-view={viewMode}
+                aria-labelledby="traffic-trend-title"
+              >
+                <header className="studio-overview-card-header">
+                  <h2 id="traffic-trend-title">
+                    <Activity size={17} />
+                    Traffic trend
+                  </h2>
                   <div
-                    className="inline-flex w-fit rounded-lg border border-edge bg-canvas p-1"
+                    className="studio-segments"
                     role="group"
                     aria-label="Traffic trend view"
                   >
@@ -1041,274 +1109,195 @@ function TrafficPageContent() {
                         type="button"
                         onClick={() => setViewMode(mode)}
                         aria-pressed={viewMode === mode}
-                        className={`min-w-16 rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${
-                          viewMode === mode
-                            ? "bg-tile text-ink shadow-sm"
-                            : "text-muted"
-                        }`}
+                        className="capitalize"
                       >
                         {mode}
                       </button>
                     ))}
                   </div>
-                </div>
+                </header>
 
                 {viewMode === "chart" ? (
                   <>
-                    <div className="mb-2 flex flex-wrap gap-2">
-                      {availableTrendMetrics.map((metric) => {
-                        const selected = trendMetrics.includes(metric);
-                        return (
-                          <button
-                            key={metric}
-                            type="button"
-                            aria-pressed={selected}
-                            onClick={() => toggleTrendMetric(metric)}
-                            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                              selected
-                                ? "border-transparent bg-ink text-tile"
-                                : "border-edge text-muted hover:text-ink"
-                            }`}
+                    <div className="studio-traffic-trend-controls">
+                      <div
+                        className="flex flex-wrap gap-2"
+                        role="group"
+                        aria-label="Metrics to compare"
+                      >
+                        {availableTrendMetrics.map((metric) => {
+                          const selected = trendMetrics.includes(metric);
+                          return (
+                            <button
+                              key={metric}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => toggleTrendMetric(metric)}
+                              className="studio-secondary studio-traffic-metric-choice min-h-8 px-2.5 py-1 text-xs"
+                            >
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{
+                                  backgroundColor: TRAFFIC_CHART_COLORS[metric],
+                                }}
+                              />
+                              {TRAFFIC_METRIC_LABELS[metric]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="mt-2 flex min-h-5 flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-muted">
+                          Select up to 3 metrics to compare.
+                        </p>
+                        {chartSelectionMessage && (
+                          <p
+                            role="status"
+                            className="text-xs font-medium text-warning"
                           >
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{
-                                backgroundColor: TRAFFIC_CHART_COLORS[metric],
-                              }}
-                            />
-                            {TRAFFIC_METRIC_LABELS[metric]}
-                          </button>
-                        );
-                      })}
+                            {chartSelectionMessage}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div className="mb-4 flex min-h-5 flex-wrap items-center justify-between gap-2">
-                      <p className="text-[10px] text-muted">
-                        Select up to 3 metrics to compare.
+
+                    {normalizedDailyTrendData.length > 0 ? (
+                      <TrafficTrendChart
+                        data={normalizedDailyTrendData}
+                        metrics={trendMetrics}
+                        formatTick={formatChartDate}
+                        formatDate={formatDisplayDate}
+                        formatCompact={formatCompactNumber}
+                        formatMetric={formatTrafficMetric}
+                      />
+                    ) : (
+                      <p className="studio-analytics-chart-empty">
+                        No traffic data for this date range.
                       </p>
-                      {chartSelectionMessage && (
-                        <p
-                          role="status"
-                          className="text-[10px] font-semibold text-warning"
-                        >
-                          {chartSelectionMessage}
+                    )}
+                  </>
+                ) : (
+                  <div className="studio-traffic-trend-controls">
+                    <div className="sm:hidden">
+                      {normalizedDailyTrendData.length > 0 ? (
+                        <div className="space-y-3">
+                          {normalizedDailyTrendData.map((item) => (
+                            <article
+                              key={item.date}
+                              className="rounded-xl border border-edge bg-canvas p-4"
+                            >
+                              <p className="text-xs font-semibold text-ink">
+                                {formatDisplayDate(item.date)}
+                              </p>
+                              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                                {metricSettings.performanceTable.map(
+                                  (metric) => (
+                                    <div key={metric}>
+                                      <p className="text-[10px] uppercase tracking-wide text-muted">
+                                        {TRAFFIC_METRIC_LABELS[metric]}
+                                      </p>
+                                      <p className="mt-1 text-ink">
+                                        {formatTrafficMetric(
+                                          metric,
+                                          item[metric],
+                                        )}
+                                      </p>
+                                    </div>
+                                  ),
+                                )}
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="py-10 text-center text-xs text-muted">
+                          No traffic data for this date range
                         </p>
                       )}
                     </div>
 
-                    {normalizedDailyTrendData.length > 0 ? (
-                      <div className="min-w-0 pb-2">
-                        <div className="h-64 min-w-0 sm:h-80">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <LineChart
-                              data={normalizedDailyTrendData}
-                              margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
-                            >
-                              <CartesianGrid
-                                strokeDasharray="3 3"
-                                stroke="var(--studio-edge)"
-                              />
-                              <XAxis
-                                dataKey="date"
-                                tickFormatter={formatChartDate}
-                                interval="preserveStartEnd"
-                                tick={{
-                                  fontSize: 10,
-                                  fill: "var(--studio-muted)",
-                                }}
-                                axisLine={false}
-                                tickLine={false}
-                              />
-                              <YAxis
-                                yAxisId="count"
-                                orientation="left"
-                                hide={
-                                  !trendMetrics.some((metric) =>
-                                    COUNT_TRAFFIC_METRICS.includes(metric),
-                                  )
-                                }
-                                tickFormatter={(value: number) =>
-                                  formatCompactNumber(value)
-                                }
-                                tick={{
-                                  fontSize: 10,
-                                  fill: "var(--studio-muted)",
-                                }}
-                                axisLine={false}
-                                tickLine={false}
-                                width={52}
-                              />
-                              <YAxis
-                                yAxisId="rateTime"
-                                orientation="right"
-                                hide={
-                                  !trendMetrics.some(
-                                    (metric) =>
-                                      !COUNT_TRAFFIC_METRICS.includes(metric),
-                                  )
-                                }
-                                tickFormatter={(value: number) =>
-                                  formatCompactNumber(value)
-                                }
-                                tick={{
-                                  fontSize: 10,
-                                  fill: "var(--studio-muted)",
-                                }}
-                                axisLine={false}
-                                tickLine={false}
-                                width={52}
-                              />
-                              <Tooltip
-                                labelFormatter={(label) =>
-                                  formatDisplayDate(String(label))
-                                }
-                                formatter={(value, name) => {
-                                  const metric = name as TrafficMetricKey;
-                                  return [
-                                    formatTrafficMetric(
-                                      metric,
-                                      Number(value || 0),
-                                    ),
-                                    TRAFFIC_METRIC_LABELS[metric] || name,
-                                  ];
-                                }}
-                                contentStyle={{
-                                  borderRadius: "8px",
-                                  borderColor: "var(--studio-edge)",
-                                  fontSize: "12px",
-                                }}
-                              />
-                              {trendMetrics.map((metric) => (
-                                <Line
-                                  key={metric}
-                                  type="monotone"
-                                  dataKey={metric}
-                                  yAxisId={
-                                    COUNT_TRAFFIC_METRICS.includes(metric)
-                                      ? "count"
-                                      : "rateTime"
-                                  }
-                                  stroke={TRAFFIC_CHART_COLORS[metric]}
-                                  strokeWidth={3}
-                                  dot={false}
-                                  activeDot={{ r: 5 }}
-                                />
-                              ))}
-                            </LineChart>
-                          </ResponsiveContainer>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex h-48 items-center justify-center rounded-lg bg-canvas">
-                        <p className="text-xs text-muted">
-                          No traffic data for this date range
-                        </p>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className="sm:hidden">
-                    {normalizedDailyTrendData.length > 0 ? (
-                      <div className="space-y-3">
-                        {normalizedDailyTrendData.map((item) => (
-                          <article
-                            key={item.date}
-                            className="rounded-lg border border-edge p-4"
-                          >
-                            <p className="text-xs font-semibold text-ink">
-                              {formatDisplayDate(item.date)}
-                            </p>
-                            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-                              {metricSettings.performanceTable.map((metric) => (
-                                <div key={metric}>
-                                  <p className="text-[10px] uppercase tracking-wide text-muted">
-                                    {TRAFFIC_METRIC_LABELS[metric]}
-                                  </p>
-                                  <p className="mt-1 text-ink">
-                                    {formatTrafficMetric(metric, item[metric])}
-                                  </p>
-                                </div>
-                              ))}
-                            </div>
-                          </article>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="py-10 text-center text-xs text-muted">
-                        No traffic data for this date range
-                      </p>
-                    )}
-                    </div>
-
                     <div className="hidden max-w-full overflow-x-auto overscroll-x-contain sm:block">
-                    <table
-                      className="w-full text-sm"
-                      style={{
-                        minWidth: `${Math.max(
-                          640,
-                          150 + metricSettings.performanceTable.length * 140,
-                        )}px`,
-                      }}
-                    >
-                      <thead>
-                        <tr className="border-b border-edge text-xs text-muted">
-                          <th className="py-2 text-left font-semibold">Date</th>
-                          {metricSettings.performanceTable.map((metric) => (
-                            <th
-                              key={metric}
-                              className="whitespace-nowrap px-3 py-2 text-right font-semibold"
-                            >
-                              {TRAFFIC_METRIC_LABELS[metric]}
+                      <table
+                        className="studio-traffic-table w-full text-sm"
+                        style={{
+                          minWidth: `${Math.max(
+                            640,
+                            150 + metricSettings.performanceTable.length * 140,
+                          )}px`,
+                        }}
+                      >
+                        <thead>
+                          <tr className="border-b border-edge text-xs text-muted">
+                            <th className="py-2 text-left font-semibold">
+                              Date
                             </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {normalizedDailyTrendData.length > 0 ? (
-                          normalizedDailyTrendData.map((item) => (
-                            <tr
-                              key={item.date}
-                              className="border-b border-edge last:border-0"
-                            >
-                              <td className="whitespace-nowrap py-2 font-medium text-ink">
-                                {formatDisplayDate(item.date)}
-                              </td>
-                              {metricSettings.performanceTable.map((metric) => (
-                                <td
-                                  key={metric}
-                                  className="whitespace-nowrap px-3 py-2 text-right text-ink"
-                                >
-                                  {formatTrafficMetric(metric, item[metric])}
-                                </td>
-                              ))}
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={
-                                metricSettings.performanceTable.length + 1
-                              }
-                              className="py-10 text-center text-xs text-muted"
-                            >
-                              No traffic data for this date range
-                            </td>
+                            {metricSettings.performanceTable.map((metric) => (
+                              <th
+                                key={metric}
+                                className="whitespace-nowrap px-3 py-2 text-right font-semibold"
+                              >
+                                {TRAFFIC_METRIC_LABELS[metric]}
+                              </th>
+                            ))}
                           </tr>
-                        )}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {normalizedDailyTrendData.length > 0 ? (
+                            normalizedDailyTrendData.map((item) => (
+                              <tr
+                                key={item.date}
+                                className="border-b border-edge last:border-0"
+                              >
+                                <td className="whitespace-nowrap py-2 font-medium text-ink">
+                                  {formatDisplayDate(item.date)}
+                                </td>
+                                {metricSettings.performanceTable.map(
+                                  (metric) => (
+                                    <td
+                                      key={metric}
+                                      className="whitespace-nowrap px-3 py-2 text-right text-ink"
+                                    >
+                                      {formatTrafficMetric(
+                                        metric,
+                                        item[metric],
+                                      )}
+                                    </td>
+                                  ),
+                                )}
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td
+                                colSpan={
+                                  metricSettings.performanceTable.length + 1
+                                }
+                                className="py-10 text-center text-xs text-muted"
+                              >
+                                No traffic data for this date range
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
                     </div>
-                  </>
+                  </div>
                 )}
-              </div>
+              </section>
 
-              <div className="space-y-4 mb-6">
-                <div className="studio-tile p-4 shadow-sm sm:p-5">
-                  <h3 className="text-sm font-black text-ink mb-1">
-                    Top Sources
-                  </h3>
-
-                  <p className="text-xs text-muted mb-4">
+              <div className="grid min-w-0 gap-4">
+                <div
+                  className="studio-tile studio-traffic-panel min-w-0 p-4 sm:p-5"
+                  role="region"
+                  aria-labelledby="traffic-sources"
+                >
+                  <header className="studio-overview-card-header">
+                    <h2 id="traffic-sources">
+                      <Link2 size={17} />
+                      Top sources
+                    </h2>
+                  </header>
+                  <p className="mb-3 mt-1 text-xs text-muted">
                     Traffic sources ranked by sessions
                   </p>
 
@@ -1318,7 +1307,7 @@ function TrafficPageContent() {
                         {topSourcesWithShare.slice(0, 8).map((item) => (
                           <article
                             key={item.source}
-                            className="rounded-lg border border-edge p-4"
+                            className="rounded-xl border border-edge bg-canvas p-4"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <p className="min-w-0 break-words text-sm font-semibold text-ink">
@@ -1352,7 +1341,7 @@ function TrafficPageContent() {
 
                   <div className="hidden overflow-x-auto overscroll-x-contain sm:block">
                     <table
-                      className="w-full whitespace-nowrap text-sm"
+                      className="studio-traffic-table w-full whitespace-nowrap text-sm"
                       style={{
                         minWidth: `${Math.max(
                           640,
@@ -1419,12 +1408,18 @@ function TrafficPageContent() {
                   </div>
                 </div>
 
-                <div className="studio-tile p-4 shadow-sm sm:p-5">
-                  <h3 className="text-sm font-black text-ink mb-1">
-                    Top Landing Pages
-                  </h3>
-
-                  <p className="text-xs text-muted mb-4">
+                <div
+                  className="studio-tile studio-traffic-panel min-w-0 p-4 sm:p-5"
+                  role="region"
+                  aria-labelledby="traffic-landing-pages"
+                >
+                  <header className="studio-overview-card-header">
+                    <h2 id="traffic-landing-pages">
+                      <PanelsTopLeft size={17} />
+                      Top landing pages
+                    </h2>
+                  </header>
+                  <p className="mb-3 mt-1 text-xs text-muted">
                     Pages receiving the most sessions
                   </p>
 
@@ -1434,7 +1429,7 @@ function TrafficPageContent() {
                         {normalizedLandingPageData.slice(0, 8).map((item) => (
                           <article
                             key={item.landingPage}
-                            className="rounded-lg border border-edge p-4"
+                            className="rounded-xl border border-edge bg-canvas p-4"
                           >
                             <p className="break-words text-sm font-semibold text-ink">
                               {item.landingPage}
@@ -1463,7 +1458,7 @@ function TrafficPageContent() {
 
                   <div className="hidden overflow-x-auto overscroll-x-contain sm:block">
                     <table
-                      className="w-full whitespace-nowrap text-sm"
+                      className="studio-traffic-table w-full whitespace-nowrap text-sm"
                       style={{
                         minWidth: `${Math.max(
                           640,
@@ -1543,7 +1538,7 @@ function TrafficPageContent() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="traffic-metric-settings-title"
-            className="max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-t-2xl border border-edge bg-tile shadow-xl sm:max-h-[90vh] sm:rounded-2xl"
+            className="max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-t-2xl border border-edge bg-tile shadow-xl sm:max-h-[90vh] sm:rounded-[22px]"
           >
             <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-6 sm:py-5">
               <div className="min-w-0">
@@ -1573,11 +1568,7 @@ function TrafficPageContent() {
               {TRAFFIC_METRIC_SECTIONS.map((section, index) => (
                 <section
                   key={section.key}
-                  className={
-                    index === 0
-                      ? "pb-5"
-                      : "border-t border-edge py-5"
-                  }
+                  className={index === 0 ? "pb-5" : "border-t border-edge py-5"}
                 >
                   <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div>
@@ -1661,14 +1652,14 @@ function TrafficPageContent() {
                 <button
                   type="button"
                   onClick={() => setShowMetricSettingsModal(false)}
-                  className="rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink"
+                  className="studio-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={saveDashboardMetricSettings}
-                  className="rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover"
+                  className="studio-primary"
                 >
                   Save Changes
                 </button>
@@ -1690,7 +1681,7 @@ function TrafficPageContent() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="traffic-export-title"
-            className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-edge bg-tile shadow-xl sm:max-h-[90vh] sm:rounded-2xl"
+            className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-edge bg-tile shadow-xl sm:max-h-[90vh] sm:rounded-[22px]"
           >
             <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-6 sm:py-5">
               <div className="min-w-0">
@@ -1794,7 +1785,7 @@ function TrafficPageContent() {
               <button
                 type="button"
                 onClick={() => setShowExportModal(false)}
-                className="w-full rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink sm:w-auto"
+                className="studio-secondary w-full sm:w-auto"
               >
                 Cancel
               </button>
@@ -1802,7 +1793,7 @@ function TrafficPageContent() {
                 type="button"
                 onClick={openReportPreview}
                 disabled={selectedReportItems.length === 0}
-                className="w-full rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-50 sm:w-auto"
+                className="studio-primary w-full sm:w-auto"
               >
                 Preview Report
               </button>

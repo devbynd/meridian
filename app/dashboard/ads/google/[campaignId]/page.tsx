@@ -8,14 +8,20 @@ import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+  Activity,
+  ArrowLeft,
+  CircleDollarSign,
+  Eye,
+  FileDown,
+  Layers3,
+  MousePointerClick,
+  Percent,
+  Settings2,
+  Target,
+  type LucideIcon,
+} from "lucide-react";
+import { StudioComparisonChart } from "@/components/studio-comparison-chart";
+import { StudioAdsDateRange } from "@/components/studio-ads-date-range";
 
 type Values = {
   spend: number;
@@ -85,14 +91,27 @@ const RECOMMENDED_KPIS: Column[] = [
 ];
 const MAX_CHART_METRICS = 3;
 const CHART_COLORS: Record<Column, string> = {
-  spend: "#7C3AED",
-  impressions: "#2563EB",
-  clicks: "#F97316",
-  conversions: "#16A34A",
-  conversionValue: "#DB2777",
-  ctr: "#0891B2",
-  cpc: "#CA8A04",
-  costPerConversion: "#DC2626",
+  spend: "var(--studio-accent)",
+  impressions: "var(--studio-spark-info)",
+  clicks: "var(--studio-warning)",
+  conversions: "var(--studio-good)",
+  conversionValue: "var(--studio-ads-messages)",
+  ctr: "var(--studio-ads-frequency)",
+  cpc: "var(--studio-ads-cpm)",
+  costPerConversion: "var(--studio-ads-cost)",
+};
+const METRIC_LABELS = Object.fromEntries(
+  COLUMNS.map(({ id, label }) => [id, label]),
+) as Record<Column, string>;
+const METRIC_ICONS: Record<Column, LucideIcon> = {
+  spend: CircleDollarSign,
+  impressions: Eye,
+  clicks: MousePointerClick,
+  conversions: Target,
+  conversionValue: CircleDollarSign,
+  ctr: Percent,
+  cpc: CircleDollarSign,
+  costPerConversion: Target,
 };
 const CURRENCY_METRICS: Column[] = [
   "spend",
@@ -132,8 +151,7 @@ function label(value?: string | null) {
     : "—";
 }
 function statusStyle(value?: string | null) {
-  if (value === "ENABLED")
-    return "border-edge bg-good-wash text-good";
+  if (value === "ENABLED") return "border-edge bg-good-wash text-good";
   if (value === "PAUSED") return "border-edge bg-warning-wash text-warning";
   return "border-edge bg-sunken text-muted";
 }
@@ -396,13 +414,6 @@ function PageContent() {
     setDatePreset("custom");
   };
 
-  const presetClass = (preset: DatePreset) =>
-    `rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-      datePreset === preset
-        ? "border-coral bg-action text-on-action"
-        : "border-edge text-muted hover:bg-canvas hover:text-ink"
-    }`;
-
   const Breakdown = ({
     title,
     rows,
@@ -412,18 +423,16 @@ function PageContent() {
     extra,
     onRowClick,
   }: any) => (
-    <section className="min-w-0 studio-tile p-5 shadow-sm">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-black text-ink">
-            {title}
-          </h2>
-          <p className="mt-1 text-xs text-muted">
-            {rows.length} {title.toLowerCase().replace(" breakdown", "")}
-            {rows.length === 1 ? "" : "s"} in this campaign
-          </p>
-        </div>
-      </div>
+    <section className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5">
+      <header className="studio-overview-card-header">
+        <h2>
+          <Layers3 size={17} />
+          {title}
+        </h2>
+      </header>
+      <p className="mb-3 mt-1 text-xs text-muted">
+        {rows.length} ad group{rows.length === 1 ? "" : "s"} in this campaign
+      </p>
       <div className="space-y-3 sm:hidden">
         {rows.length ? (
           rows.map((row: any) => (
@@ -431,7 +440,7 @@ function PageContent() {
               key={row[idKey]}
               type="button"
               onClick={() => onRowClick?.(row)}
-              className="w-full rounded-lg border border-edge p-4 text-left transition hover:bg-canvas"
+              className="w-full rounded-xl border border-edge bg-canvas p-4 text-left transition hover:bg-sunken"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -459,9 +468,7 @@ function PageContent() {
                   <p className="text-[10px] uppercase tracking-wide text-muted">
                     {extra.label}
                   </p>
-                  <p className="mt-1 text-xs text-ink">
-                    {row[extra.key]}
-                  </p>
+                  <p className="mt-1 text-xs text-ink">{row[extra.key]}</p>
                 </div>
               )}
 
@@ -487,7 +494,7 @@ function PageContent() {
       </div>
 
       <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full min-w-[720px] text-left text-sm">
+        <table className="studio-analytics-table w-full min-w-[720px] text-left text-sm">
           <thead>
             <tr className="border-b border-edge text-xs text-muted">
               <th className="py-2 pr-4 font-semibold">Name</th>
@@ -527,10 +534,7 @@ function PageContent() {
                   <span className="flex items-center gap-2">
                     <span className="block truncate">{row[nameKey]}</span>
                     {onRowClick && (
-                      <span
-                        aria-hidden="true"
-                        className="text-accent-ink"
-                      >
+                      <span aria-hidden="true" className="text-accent-ink">
                         →
                       </span>
                     )}
@@ -575,351 +579,321 @@ function PageContent() {
 
   if (loading) return <AudienceSkeleton />;
 
-  return (
-    <div className="flex min-h-screen overflow-x-hidden bg-canvas">
-      <Sidebar
-  collapsed={sidebarCollapsed}
-  onToggle={() => setSidebarCollapsed((current) => !current)}
-/>
-      <main
-        className={`ml-0 min-w-0 flex-1 overflow-x-hidden transition-all duration-300 ${sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"}`}
+  const dateToolbar = (
+    <StudioAdsDateRange
+      label={
+        datePreset === "last7"
+          ? "Last 7 days"
+          : datePreset === "last30"
+            ? "Last 30 days"
+            : datePreset === "thisMonth"
+              ? "This month"
+              : `${chartDate(appliedStart)} – ${chartDate(appliedEnd)}`
+      }
+      rangeDescription={`${displayDate(appliedStart)} to ${displayDate(appliedEnd)}`}
+      start={start}
+      end={end}
+      constrainDates
+      onStartChange={(date) => {
+        setStart(date);
+        setDatePreset("custom");
+      }}
+      onEndChange={(date) => {
+        setEnd(date);
+        setDatePreset("custom");
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => applyPreset("last7")}
+        aria-pressed={datePreset === "last7"}
+        className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
       >
-        <div className="min-w-0 p-4 sm:p-6">
-          <header className="mb-6">
-            <button
-              onClick={() =>
-                router.push(
-                  `/dashboard/ads/google?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
-                )
-              }
-              className="mb-3 text-xs font-semibold text-accent-ink hover:underline"
-            >
-              ← Back to all campaigns
-            </button>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="studio-heading break-words">
-                    {campaign?.campaignName || "Campaign Details"}
-                  </h1>
-                  {campaign?.status && (
-                    <span
-                      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle(campaign.status)}`}
-                    >
-                      {label(campaign.status)}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-muted">
-                  {label(campaign?.channelType)} · ID{" "}
-                  {campaign?.campaignId || route.campaignId}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
-                <p className="text-xs text-muted">
-                  {displayDate(appliedStart)} to {displayDate(appliedEnd)}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={openMetricSettings}
-                    disabled={loading || !campaign}
-                    className="rounded-full border border-edge bg-tile px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-coral hover:text-accent-ink disabled:opacity-50"
+        Last 7 days
+      </button>
+      <button
+        type="button"
+        onClick={() => applyPreset("last30")}
+        aria-pressed={datePreset === "last30"}
+        className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+      >
+        Last 30 days
+      </button>
+      <button
+        type="button"
+        onClick={() => applyPreset("thisMonth")}
+        aria-pressed={datePreset === "thisMonth"}
+        className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+      >
+        This month
+      </button>
+      <button
+        type="button"
+        onClick={applyCustomRange}
+        className="studio-primary min-h-8 px-3 py-1 text-xs"
+      >
+        Apply
+      </button>
+    </StudioAdsDateRange>
+  );
+
+  return (
+    <div className="flex min-h-screen min-w-0 bg-canvas">
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((current) => !current)}
+        headerActions={dateToolbar}
+      />
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <div className="studio-compact-toolbar">{dateToolbar}</div>
+          <button
+            type="button"
+            onClick={() =>
+              router.push(
+                `/dashboard/ads/google?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
+              )
+            }
+            className="studio-tile-link w-fit"
+          >
+            <ArrowLeft size={15} />
+            Back to all campaigns
+          </button>
+          <header className="studio-analytics-heading">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="studio-heading break-words">
+                  {campaign?.campaignName || "Campaign details"}
+                </h1>
+                {campaign?.status && (
+                  <span
+                    className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyle(campaign.status)}`}
                   >
-                    Customize Metrics
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowExportModal(true)}
-                    disabled={loading || !campaign}
-                    className="rounded-full border border-edge bg-tile px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-coral hover:text-accent-ink disabled:opacity-50"
-                  >
-                    Export Report
-                  </button>
-                </div>
+                    {label(campaign.status)}
+                  </span>
+                )}
               </div>
+              <p className="mt-1.5 text-sm text-muted">
+                {label(campaign?.channelType)} · ID{" "}
+                {campaign?.campaignId || route.campaignId}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                <time dateTime={appliedStart}>{displayDate(appliedStart)}</time>
+                {" – "}
+                <time dateTime={appliedEnd}>{displayDate(appliedEnd)}</time>
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={openMetricSettings}
+                disabled={loading || !campaign}
+                className="studio-secondary"
+              >
+                <Settings2 size={15} />
+                Customize metrics
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExportModal(true)}
+                disabled={loading || !campaign}
+                className="studio-primary"
+              >
+                <FileDown size={15} />
+                Export report
+              </button>
             </div>
           </header>
 
-          <section className="mb-4 studio-tile px-5 py-4 shadow-sm">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <p className="text-xs font-semibold text-ink">
-                  Date Range:
-                </p>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="date"
-                    value={start}
-                    max={end}
-                    onChange={(event) => {
-                      setStart(event.target.value);
-                      setDatePreset("custom");
-                    }}
-                    className="rounded-lg border border-edge bg-canvas px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
-                  />
-                  <span className="text-xs text-muted">to</span>
-                  <input
-                    type="date"
-                    value={end}
-                    min={start}
-                    onChange={(event) => {
-                      setEnd(event.target.value);
-                      setDatePreset("custom");
-                    }}
-                    className="rounded-lg border border-edge bg-canvas px-3 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-coral"
-                  />
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2 xl:ml-auto">
-                <button
-                  onClick={() => applyPreset("last7")}
-                  className={presetClass("last7")}
-                >
-                  Last 7 days
-                </button>
-                <button
-                  onClick={() => applyPreset("last30")}
-                  className={presetClass("last30")}
-                >
-                  Last 30 days
-                </button>
-                <button
-                  onClick={() => applyPreset("thisMonth")}
-                  className={presetClass("thisMonth")}
-                >
-                  This month
-                </button>
-                <button
-                  onClick={applyCustomRange}
-                  className="rounded-full bg-action px-4 py-1.5 text-xs font-semibold text-on-action transition hover:bg-action-hover"
-                >
-                  Apply
-                </button>
-              </div>
-            </div>
-          </section>
-
           {error && (
-            <div className="mb-4 rounded-lg border border-edge bg-accent-wash px-4 py-3 text-xs text-accent-ink">
+            <div
+              role="alert"
+              className="studio-analytics-notice bg-accent-wash text-accent-ink"
+            >
               {error}
             </div>
           )}
-          <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {metricSettings.summary.map((column) => (
-              <article
-                key={column}
-                className="min-w-0 overflow-hidden rounded-xl border border-edge bg-tile p-3.5 shadow-sm sm:p-4"
-              >
-                <p className="break-words text-[11px] font-semibold leading-4 text-muted sm:text-xs">
-                  {column === "spend"
-                    ? "Total Spend"
-                    : COLUMNS.find((item) => item.id === column)?.label}
-                </p>
-                <p className="mt-1.5 break-words text-xl font-black leading-tight text-ink sm:text-2xl">
-                  {value(column, summary[column])}
-                </p>
-              </article>
-            ))}
-          </section>
+          {metricSettings.summary.length > 0 && (
+            <section
+              className="grid min-w-0 grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4"
+              aria-label="Campaign performance metrics"
+            >
+              {metricSettings.summary.map((column) => {
+                const Icon = METRIC_ICONS[column];
+                return (
+                  <article
+                    key={column}
+                    className="studio-tile studio-overview-metric studio-analytics-metric"
+                  >
+                    <h2>
+                      <Icon size={16} />
+                      {column === "spend"
+                        ? "Total Spend"
+                        : METRIC_LABELS[column]}
+                    </h2>
+                    <strong>{value(column, summary[column])}</strong>
+                  </article>
+                );
+              })}
+            </section>
+          )}
 
-          <section className="mb-4 min-w-0 studio-tile p-5 shadow-sm">
-            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <section
+            className="studio-tile studio-analytics-chart-card studio-ads-trend"
+            data-view={view}
+            aria-labelledby="google-campaign-performance"
+          >
+            <header className="studio-overview-card-header">
               <div>
-                <h2 className="text-sm font-black text-ink">
-                  Performance Over Time
+                <h2 id="google-campaign-performance">
+                  <Activity size={17} />
+                  Performance over time
                 </h2>
-                <p className="mt-1 text-xs text-muted">
+                <p className="mt-1.5 text-xs text-muted">
                   CTR {summary.ctr.toFixed(2)}% · CPC {money(summary.cpc)} ·
                   Cost / Conversion {money(summary.costPerConversion)}
                 </p>
               </div>
-              <div className="inline-flex w-fit rounded-lg border border-edge bg-canvas p-1">
+              <div
+                className="studio-segments"
+                role="group"
+                aria-label="Campaign performance view"
+              >
                 {(["chart", "table"] as const).map((mode) => (
                   <button
                     key={mode}
+                    type="button"
                     onClick={() => setView(mode)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${view === mode ? "bg-tile text-ink shadow-sm" : "text-muted"}`}
+                    aria-pressed={view === mode}
+                    className="capitalize"
                   >
                     {mode}
                   </button>
                 ))}
               </div>
-            </div>
+            </header>
             {view === "chart" ? (
               <>
-                <div className="mb-2 flex flex-wrap gap-2">
-                  {availableChartMetrics.map((column) => {
-                    const selected = chartMetrics.includes(column);
-                    return (
-                      <button
-                        key={column}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => toggleChartMetric(column)}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                          selected
-                            ? "border-transparent bg-ink text-tile"
-                            : "border-edge text-muted hover:text-ink"
-                        }`}
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: CHART_COLORS[column] }}
-                        />
-                        {COLUMNS.find((item) => item.id === column)?.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mb-4 flex min-h-5 items-center justify-between gap-3">
-                  <p className="text-[10px] text-muted">
-                    Select up to 3 metrics to compare.
-                  </p>
-                  {chartSelectionMessage && (
-                    <p
-                      role="status"
-                      className="text-[10px] font-semibold text-warning"
-                    >
-                      {chartSelectionMessage}
+                <div className="studio-analytics-trend-controls">
+                  <div
+                    className="flex flex-wrap gap-2"
+                    role="group"
+                    aria-label="Metrics to compare"
+                  >
+                    {availableChartMetrics.map((column) => {
+                      const selected = chartMetrics.includes(column);
+                      return (
+                        <button
+                          key={column}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => toggleChartMetric(column)}
+                          className="studio-secondary studio-analytics-metric-choice min-h-8 px-2.5 py-1 text-xs"
+                        >
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: CHART_COLORS[column] }}
+                          />
+                          {COLUMNS.find((item) => item.id === column)?.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 flex min-h-5 flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-muted">
+                      Select up to 3 metrics to compare.
                     </p>
-                  )}
+                    {chartSelectionMessage && (
+                      <p
+                        role="status"
+                        className="text-xs font-medium text-warning"
+                      >
+                        {chartSelectionMessage}
+                      </p>
+                    )}
+                  </div>
                 </div>
                 {daily.length ? (
-                  <div className="h-64 min-w-0 w-full sm:h-80">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
-                        data={daily}
-                        margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          stroke="var(--studio-edge)"
-                        />
-                        <XAxis
-                          dataKey="date"
-                          tickFormatter={chartDate}
-                          interval="preserveStartEnd"
-                          tick={{ fontSize: 10, fill: "var(--studio-muted)" }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          yAxisId="currency"
-                          orientation="left"
-                          hide={
-                            !chartMetrics.some((item) =>
-                              CURRENCY_METRICS.includes(item),
-                            )
-                          }
-                          tickFormatter={(amount) => money(Number(amount))}
-                          tick={{ fontSize: 11, fill: "var(--studio-muted)" }}
-                          axisLine={false}
-                          tickLine={false}
-                          width={72}
-                        />
-                        <YAxis
-                          yAxisId="standard"
-                          orientation="right"
-                          hide={
-                            !chartMetrics.some(
-                              (item) => !CURRENCY_METRICS.includes(item),
-                            )
-                          }
-                          tick={{ fontSize: 11, fill: "var(--studio-muted)" }}
-                          axisLine={false}
-                          tickLine={false}
-                          width={48}
-                        />
-                        <Tooltip
-                          labelFormatter={(date) => displayDate(String(date))}
-                     formatter={(amount, name) => {
-  const column = name as Column;
-  return [
-    value(column, amount as number),
-                              COLUMNS.find((item) => item.id === column)
-                                ?.label || name,
-                            ];
-                          }}
-                          contentStyle={{
-                            borderRadius: "10px",
-                            borderColor: "var(--studio-edge)",
-                            fontSize: "12px",
-                          }}
-                        />
-                        {chartMetrics.map((column) => (
-                          <Line
-                            key={column}
-                            type="monotone"
-                            dataKey={column}
-                            yAxisId={
-                              CURRENCY_METRICS.includes(column)
-                                ? "currency"
-                                : "standard"
-                            }
-                            stroke={CHART_COLORS[column]}
-                            strokeWidth={3}
-                            dot={false}
-                            activeDot={{ r: 5 }}
-                          />
-                        ))}
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <StudioComparisonChart<Column>
+                    data={daily}
+                    metrics={chartMetrics}
+                    animateSeries
+                    colors={CHART_COLORS}
+                    labels={METRIC_LABELS}
+                    axes={[
+                      {
+                        id: "currency",
+                        orientation: "left",
+                        width: 72,
+                        tickFormatter: money,
+                      },
+                      { id: "standard", orientation: "right", width: 48 },
+                    ]}
+                    axisForMetric={(column) =>
+                      CURRENCY_METRICS.includes(column)
+                        ? "currency"
+                        : "standard"
+                    }
+                    formatTick={chartDate}
+                    formatDate={displayDate}
+                    formatMetric={value}
+                  />
                 ) : (
-                  <div className="py-16 text-center text-xs text-muted">
+                  <p className="studio-analytics-chart-empty">
                     No daily performance data for this date range.
-                  </div>
+                  </p>
                 )}
               </>
             ) : (
-              <div className="max-w-full overflow-x-auto">
-                <table className="w-full min-w-[980px] text-sm">
-                  <thead>
-                    <tr className="border-b border-edge text-xs text-muted">
-                      <th className="py-2 text-left font-semibold">Date</th>
-                      {metricSettings.performanceTable.map((column) => (
-                        <th
-                          key={column}
-                          className="whitespace-nowrap px-3 py-2 text-right font-semibold"
-                        >
-                          {COLUMNS.find((item) => item.id === column)?.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {daily.length ? (
-                      daily.map((row) => (
-                        <tr
-                          key={row.date}
-                          className="border-b border-edge last:border-0"
-                        >
-                          <td className="py-3 text-ink">
-                            {displayDate(row.date)}
-                          </td>
-                          {metricSettings.performanceTable.map((column) => (
-                            <td
-                              key={column}
-                              className="whitespace-nowrap px-3 py-3 text-right text-ink"
-                            >
-                              {value(column, row[column])}
-                            </td>
-                          ))}
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td
-                          colSpan={metricSettings.performanceTable.length + 1}
-                          className="py-12 text-center text-xs text-muted"
-                        >
-                          No daily performance data for this date range.
-                        </td>
+              <div className="studio-analytics-trend-controls">
+                <div className="max-w-full overflow-x-auto overscroll-x-contain">
+                  <table className="studio-analytics-table w-full min-w-[980px] text-sm">
+                    <thead>
+                      <tr className="border-b border-edge text-xs text-muted">
+                        <th className="py-2 text-left font-semibold">Date</th>
+                        {metricSettings.performanceTable.map((column) => (
+                          <th
+                            key={column}
+                            className="whitespace-nowrap px-3 py-2 text-right font-semibold"
+                          >
+                            {COLUMNS.find((item) => item.id === column)?.label}
+                          </th>
+                        ))}
                       </tr>
-                    )}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {daily.length ? (
+                        daily.map((row) => (
+                          <tr
+                            key={row.date}
+                            className="border-b border-edge last:border-0"
+                          >
+                            <td className="py-3 text-ink">
+                              {displayDate(row.date)}
+                            </td>
+                            {metricSettings.performanceTable.map((column) => (
+                              <td
+                                key={column}
+                                className="whitespace-nowrap px-3 py-3 text-right text-ink"
+                              >
+                                {value(column, row[column])}
+                              </td>
+                            ))}
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td
+                            colSpan={metricSettings.performanceTable.length + 1}
+                            className="py-12 text-center text-xs text-muted"
+                          >
+                            No daily performance data for this date range.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </section>
@@ -950,7 +924,7 @@ function PageContent() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="google-metric-settings-title"
-            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl"
+            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-[22px] border border-edge bg-tile shadow-2xl"
           >
             <div className="flex items-start justify-between border-b border-edge px-5 py-4 sm:px-6 sm:py-5">
               <div>
@@ -1091,14 +1065,14 @@ function PageContent() {
                 <button
                   type="button"
                   onClick={() => setShowMetricSettings(false)}
-                  className="flex-1 rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink sm:flex-none"
+                  className="studio-secondary flex-1 sm:flex-none"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={saveDashboardMetrics}
-                  className="flex-1 rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action hover:bg-action-hover sm:flex-none"
+                  className="studio-primary flex-1 sm:flex-none"
                 >
                   Save Changes
                 </button>
@@ -1170,7 +1144,7 @@ function ExportReportModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="google-export-title"
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-edge bg-tile shadow-2xl"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[22px] border border-edge bg-tile shadow-2xl"
       >
         <div className="flex items-start justify-between border-b border-edge px-6 py-5">
           <div>
@@ -1218,9 +1192,7 @@ function ExportReportModal({
             </div>
           </div>
           <section>
-            <h3 className="text-sm font-black text-ink">
-              Metric Format
-            </h3>
+            <h3 className="text-sm font-black text-ink">Metric Format</h3>
             <p className="mb-3 mt-1 text-[11px] text-muted">
               Choose one or more formats for each metric. Charts are placed one
               per row in the PDF.
@@ -1275,9 +1247,7 @@ function ExportReportModal({
             </div>
           </section>
           <section>
-            <h3 className="text-sm font-black text-ink">
-              Breakdown Table
-            </h3>
+            <h3 className="text-sm font-black text-ink">Breakdown Table</h3>
             <p className="mb-3 mt-1 text-[11px] text-muted">
               This uses the columns currently selected in the campaign table.
             </p>
@@ -1295,18 +1265,14 @@ function ExportReportModal({
           </section>
         </div>
         <div className="flex justify-end gap-2 border-t border-edge px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink"
-          >
+          <button type="button" onClick={onClose} className="studio-secondary">
             Cancel
           </button>
           <button
             type="button"
             onClick={onPreview}
             disabled={selectedReportItems === 0}
-            className="rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-50"
+            className="studio-primary"
           >
             Preview Report
           </button>
