@@ -4,6 +4,19 @@ export const dynamic = "force-dynamic";
 
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AdsSkeleton from "@/components/skeletons/AdsSkeleton";
+import { StudioAdsDateRange } from "@/components/studio-ads-date-range";
+import {
+  Activity,
+  ArrowUpRight,
+  CircleDollarSign,
+  Eye,
+  Megaphone,
+  Menu,
+  MousePointerClick,
+  RefreshCw,
+  Search,
+  Target,
+} from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -18,6 +31,12 @@ type Campaign = {
   budgetMode?: string | null;
 };
 type DatePreset = "last7" | "last30" | "last90" | "allTime" | "custom";
+const DATE_PRESETS = [
+  ["last7", "Last 7 days"],
+  ["last30", "Last 30 days"],
+  ["last90", "Last 90 days"],
+  ["allTime", "All time"],
+] as const;
 
 type Summary = { spend: number; impressions: number; clicks: number; conversions: number };
 const EMPTY_SUMMARY: Summary = { spend: 0, impressions: 0, clicks: 0, conversions: 0 };
@@ -63,6 +82,7 @@ function TikTokCampaignList() {
   const initialStart = searchParams.get("start") || defaults.start;
   const initialEnd = searchParams.get("end") || defaults.end;
   const [collapsed, setCollapsed] = useSidebarCollapse();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const [currency, setCurrency] = useState<string | null>(null);
@@ -224,47 +244,107 @@ function TikTokCampaignList() {
     : `${Number(summary.spend || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })} (currency unavailable)`;
 
   if (status === "loading") return <AdsSkeleton platform="TikTok Ads" />;
+
+  const dateDescription = `${displayDate(appliedStart)} to ${displayDate(appliedEnd)}`;
+  const dateToolbar = clientId && connected ? (
+    <StudioAdsDateRange
+      label={DATE_PRESETS.find(([key]) => key === datePreset)?.[1] ?? "Custom dates"}
+      rangeDescription={dateDescription}
+      start={start}
+      end={end}
+      onStartChange={setStart}
+      onEndChange={setEnd}
+    >
+      {DATE_PRESETS.map(([preset, label]) => (
+        <button
+          key={preset}
+          type="button"
+          disabled={preset === "allTime" && (!availableStart || !availableEnd)}
+          onClick={() => applyPreset(preset)}
+          aria-pressed={datePreset === preset}
+          className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+        >
+          {label}
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={applyDates}
+        className="studio-primary min-h-8 px-3 py-1 text-xs"
+      >
+        Apply
+      </button>
+    </StudioAdsDateRange>
+  ) : null;
+  const emptyCampaigns = campaigns.length
+    ? "No campaigns match your search."
+    : "No campaigns available for this date range.";
+
   return (
-    <div className="flex min-h-screen bg-canvas">
+    <div className="flex min-h-screen min-w-0 bg-canvas">
       <Sidebar
         collapsed={collapsed}
         onToggle={() => setCollapsed((value) => !value)}
+        mobileOpen={mobileSidebarOpen}
+        onMobileClose={() => setMobileSidebarOpen(false)}
+        headerActions={dateToolbar}
       />
-      <main
-        className={`ml-0 min-w-0 w-full transition-all duration-300 ${collapsed ? "min-[1201px]:ml-20 min-[1201px]:w-[calc(100%-5rem)]" : "min-[1201px]:ml-56 min-[1201px]:w-[calc(100%-14rem)]"}`}
-      >
-        <div className="p-4 pt-12 sm:p-6 sm:pt-6">
-          <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="studio-heading break-words">
-                Dashboard / Ads /{" "}
-                <span className="font-normal text-muted">
-                  TikTok Ads
-                </span>
-              </h1>
-              <p className="mt-1 text-xs text-muted">
-                Search campaigns and open one to view its complete performance
-                breakdown.
-              </p>
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation"
+            className="studio-menu-trigger min-[1201px]:hidden"
+          >
+            <Menu size={18} />
+          </button>
+          {dateToolbar && (
+            <div className="studio-compact-toolbar">{dateToolbar}</div>
+          )}
+          <header className="studio-analytics-heading">
+            <div className="min-w-0">
+              <h1 className="studio-heading">TikTok Ads</h1>
+              {clientId && connected && (
+                <p className="mt-1.5 text-sm text-muted">
+                  <time dateTime={appliedStart}>{displayDate(appliedStart)}</time>
+                  {" ? "}
+                  <time dateTime={appliedEnd}>{displayDate(appliedEnd)}</time>
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => void syncNow()}
-              disabled={!clientId || !connected || syncing}
-              className="w-full rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-50 sm:w-auto sm:py-1.5"
-            >
-              {syncing ? "Syncing..." : "Sync Now"}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              {lastUpdated && connected && (
+                <p className="text-xs text-muted">
+                  Last ads sync{" "}
+                  <time dateTime={lastUpdated} className="font-medium text-ink">
+                    {new Date(lastUpdated).toLocaleString()}
+                  </time>
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => void syncNow()}
+                disabled={!clientId || !connected || syncing}
+                className="studio-primary"
+              >
+                <RefreshCw
+                  size={15}
+                  className={syncing ? "motion-safe:animate-spin" : undefined}
+                />
+                {syncing ? "Syncing..." : "Sync now"}
+              </button>
+            </div>
           </header>
           {syncMessage && (
-            <div role="status" className="mb-4 rounded-lg border border-edge bg-good-wash px-4 py-3 text-xs text-good">
+            <p role="status" className="studio-analytics-notice bg-info-wash text-info">
               {syncMessage}
-            </div>
+            </p>
           )}
           {error && (
-            <div className="mb-4 rounded-lg border border-edge bg-accent-wash px-4 py-3 text-xs text-accent-ink">
+            <p role="alert" className="studio-analytics-notice bg-accent-wash text-accent-ink">
               {error}
-            </div>
+            </p>
           )}
           {!clientId ? (
             <Empty
@@ -272,98 +352,78 @@ function TikTokCampaignList() {
               text="Select a workspace from the top bar to view TikTok Ads campaigns."
             />
           ) : !connected && !loading ? (
-            <div className="studio-tile p-8 text-center shadow-sm">
+            <div className="studio-tile studio-analytics-panel p-8 text-center">
               <h2 className="text-lg font-black text-ink">
                 No TikTok Ads data yet
               </h2>
               <p className="mx-auto my-3 max-w-xl text-sm text-muted">
                 Connect a TikTok Ads account to view campaign performance.
               </p>
-              <Link href={`/dashboard/connections?${new URLSearchParams({ clientId })}`} className="inline-block rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action">
+              <Link href={`/dashboard/connections?${new URLSearchParams({ clientId })}`} className="studio-primary">
+                <ArrowUpRight size={15} />
                 Connect TikTok Ads
               </Link>
             </div>
           ) : (
             <>
-              <section className="mb-4 studio-tile p-4 shadow-sm sm:p-5">
-                <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-                  <p className="text-xs font-semibold text-ink">TikTok Ads Account</p>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                    <div className="flex w-full gap-1 rounded-lg bg-canvas p-1 sm:w-auto">
-                      {([["last7", "7D"], ["last30", "30D"], ["last90", "90D"], ["allTime", "All time"]] as const).map(([preset, text]) => (
-                        <button key={preset} type="button" disabled={preset === "allTime" && !availableStart} onClick={() => applyPreset(preset)} className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${datePreset === preset ? "bg-tile text-ink shadow-sm" : "text-muted"} disabled:cursor-not-allowed disabled:opacity-50`}>{text}</button>
-                      ))}
-                    </div>
-                    <div className="grid w-full grid-cols-1 items-end gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
-                      <label className="text-[10px] font-semibold text-muted">Start
-                        <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className="mt-1 block w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink sm:w-auto" />
-                      </label>
-                      <label className="text-[10px] font-semibold text-muted">End
-                        <input type="date" value={end} onChange={(event) => setEnd(event.target.value)} className="mt-1 block w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink sm:w-auto" />
-                      </label>
-                      <button type="button" onClick={applyDates} className="w-full rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink hover:bg-canvas sm:w-auto">Apply</button>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                {[
-                  ["Campaigns", campaigns.length.toLocaleString()],
-                  ["Active", activeCampaigns.toLocaleString()],
-                  ["Spend", formattedSpend],
-                  ["Impressions", Number(summary.impressions || 0).toLocaleString()],
-                  ["Clicks", Number(summary.clicks || 0).toLocaleString()],
-                  ["Conversions", Number(summary.conversions || 0).toLocaleString()],
-                ].map(([title, value]) => (
-                  <div key={title} className="min-w-0 overflow-hidden studio-tile p-4 shadow-sm">
-                    <p className="text-[10px] font-semibold text-muted">{title}</p>
-                    <p className="mt-1 break-words text-lg font-black leading-tight text-ink">{value}</p>
-                  </div>
+              <section
+                aria-label="Campaign metrics"
+                className="grid min-w-0 grid-cols-1 gap-3 min-[400px]:grid-cols-2 md:grid-cols-3 md:gap-4"
+              >
+                {([
+                  ["Campaigns", campaigns.length.toLocaleString(), Megaphone],
+                  ["Active", activeCampaigns.toLocaleString(), Activity],
+                  ["Spend", formattedSpend, CircleDollarSign],
+                  ["Impressions", Number(summary.impressions || 0).toLocaleString(), Eye],
+                  ["Clicks", Number(summary.clicks || 0).toLocaleString(), MousePointerClick],
+                  ["Conversions", Number(summary.conversions || 0).toLocaleString(), Target],
+                ] as const).map(([label, value, Icon]) => (
+                  <article key={label} className="studio-tile studio-overview-metric studio-analytics-metric">
+                    <h2>
+                      <Icon size={16} />
+                      {label}
+                    </h2>
+                    <strong>{value}</strong>
+                  </article>
                 ))}
               </section>
-              <section className="mb-4 studio-tile px-5 py-4 shadow-sm">
-                <div className="flex max-w-xl flex-col gap-2 text-xs font-semibold text-ink sm:flex-row sm:items-center sm:gap-3">
-                  <label htmlFor="tiktok-campaign-search" className="shrink-0">
-                    Search Campaigns:
-                  </label>
-                  <input
-                    id="tiktok-campaign-search"
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search by name, ID, status, or objective..."
-                    className="w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs font-normal outline-none focus:ring-2 focus:ring-coral"
-                  />
-                </div>
-              </section>
-              <section className="studio-tile p-5 shadow-sm">
-                <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+              <section
+                aria-labelledby="tiktok-campaigns-title"
+                className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5"
+              >
+                <header className="studio-overview-card-header mb-4">
                   <div>
-                    <h2 className="text-sm font-black text-ink">
-                      All Campaigns
+                    <h2 id="tiktok-campaigns-title">
+                      <Megaphone size={17} />
+                      All campaigns
                     </h2>
-                    <p className="mt-1 text-xs text-muted">
-                      Performance from {displayDate(appliedStart)} to {displayDate(appliedEnd)}.
-                    </p>
-                    <p className="mt-1 text-xs text-muted">
-                      Note: Results depend on the data synced for this period.
+                    <p className="mt-1.5 text-xs text-muted" aria-live="polite">
+                      {query.trim() ? `${filtered.length} of ${campaigns.length}` : filtered.length}{" "}
+                      {campaigns.length === 1 ? "campaign" : "campaigns"} ? Results reflect synced data.
                     </p>
                   </div>
-                  <div className="text-left text-xs text-muted lg:text-right">
-                    <p className="font-semibold">{filtered.length} campaigns</p>
-                    {lastUpdated && (
-                      <p className="mt-1 text-[10px]">
-                        Last updated {new Date(lastUpdated).toLocaleString()}
-                      </p>
-                    )}
+                  <div className="relative w-full sm:max-w-xs">
+                    <Search
+                      aria-hidden="true"
+                      size={16}
+                      className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+                    />
+                    <input
+                      aria-label="Search campaigns"
+                      id="tiktok-campaign-search"
+                      type="search"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      placeholder="Search campaigns"
+                      className="studio-field min-h-10 border-edge pl-9"
+                    />
                   </div>
-                </div>
+                </header>
                 {loading ? (
-                  <AdsSkeleton platform="TikTok Ads" />
+                  <p role="status" className="py-12 text-center text-sm text-muted">Loading campaigns?</p>
                 ) : (
                   <>
-                    <div className="space-y-3 lg:hidden">
+                    <div className="space-y-3 sm:hidden">
                       {filtered.length ? (
                         filtered.map((campaign) => {
                           const href = `/dashboard/ads/tiktok/campaigns/${encodeURIComponent(campaign.campaignId)}?${new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd })}`;
@@ -371,7 +431,7 @@ function TikTokCampaignList() {
                             <Link
                               key={campaign.campaignId}
                               href={href}
-                              className="block rounded-lg border border-edge p-4 transition hover:bg-canvas"
+                              className="block rounded-xl border border-edge bg-canvas p-4 transition-colors hover:bg-sunken"
                             >
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
@@ -413,73 +473,77 @@ function TikTokCampaignList() {
                         })
                       ) : (
                         <p className="py-12 text-center text-xs text-muted">
-                          No campaigns match your search.
+                          {emptyCampaigns}
                         </p>
                       )}
                     </div>
 
-                    <div className="hidden overflow-x-auto lg:block">
-                    <table className="w-full min-w-[680px] text-xs">
-                      <thead>
-                        <tr className="border-b border-edge text-muted">
-                          <th className="px-3 py-2 text-left">Campaign</th>
-                          <th className="px-3 py-2 text-left">Status</th>
-                          <th className="px-3 py-2 text-left">Objective</th>
-                          <th className="px-3 py-2 text-right">Budget</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filtered.length ? (
-                          filtered.map((campaign) => {
-                            const href = `/dashboard/ads/tiktok/campaigns/${encodeURIComponent(campaign.campaignId)}?${new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd })}`;
-                            return (
-                              <tr
-                                key={campaign.campaignId}
-                                onClick={() => router.push(href)}
-                                className="cursor-pointer border-b border-edge last:border-0 hover:bg-canvas"
-                              >
-                                <td className="px-3 py-3">
-                                  <Link
-                                    href={href}
-                                    className="font-semibold text-ink hover:underline"
-                                  >
-                                    {campaign.campaignName}
-                                  </Link>
-                                  <p className="mt-0.5 text-[10px] text-muted">
-                                    {campaign.campaignId}
-                                  </p>
-                                </td>
-                                <td className="px-3 py-3">
-                                  <span
-                                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(campaign.status)}`}
-                                  >
-                                    {label(campaign.status)}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-3 text-ink">
-                                  {label(campaign.objective)}
-                                </td>
-                                <td className="px-3 py-3 text-right text-ink">
-                                  {campaign.budget == null
-                                    ? "—"
-                                    : campaign.budget.toLocaleString()}
-                                </td>
-                              </tr>
-                            );
-                          })
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="py-12 text-center text-muted"
-                            >
-                              No campaigns match your search.
-                            </td>
+                    <div className="hidden max-w-full overflow-x-auto overscroll-x-contain pb-1 sm:block">
+                      <table className="studio-analytics-table w-full min-w-[620px] text-sm">
+                        <thead>
+                          <tr className="border-b border-edge text-xs text-muted">
+                            <th className="px-3 py-2 text-left">Campaign</th>
+                            <th className="px-3 py-2 text-left">Status</th>
+                            <th className="px-3 py-2 text-left">Objective</th>
+                            <th className="px-3 py-2 text-right">Budget</th>
                           </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody>
+                          {filtered.length ? (
+                            filtered.map((campaign) => {
+                              const href = `/dashboard/ads/tiktok/campaigns/${encodeURIComponent(campaign.campaignId)}?${new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd })}`;
+                              return (
+                                <tr
+                                  key={campaign.campaignId}
+                                  onClick={(event) => {
+                                    if (!(event.target as HTMLElement).closest("a")) {
+                                      router.push(href);
+                                    }
+                                  }}
+                                  className="cursor-pointer border-b border-edge last:border-0 hover:bg-canvas"
+                                >
+                                  <td className="px-3 py-3">
+                                    <Link
+                                      href={href}
+                                      className="font-semibold text-ink hover:underline"
+                                    >
+                                      {campaign.campaignName}
+                                    </Link>
+                                    <p className="mt-0.5 text-[10px] text-muted">
+                                      {campaign.campaignId}
+                                    </p>
+                                  </td>
+                                  <td className="px-3 py-3">
+                                    <span
+                                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(campaign.status)}`}
+                                    >
+                                      {label(campaign.status)}
+                                    </span>
+                                  </td>
+                                  <td className="px-3 py-3 text-ink">
+                                    {label(campaign.objective)}
+                                  </td>
+                                  <td className="px-3 py-3 text-right text-ink">
+                                    {campaign.budget == null
+                                      ? "—"
+                                      : campaign.budget.toLocaleString()}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          ) : (
+                            <tr>
+                              <td
+                                colSpan={4}
+                                className="py-12 text-center text-muted"
+                              >
+                                {emptyCampaigns}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </>
                 )}
               </section>
@@ -493,7 +557,7 @@ function TikTokCampaignList() {
 
 function Empty({ title, text }: { title: string; text: string }) {
   return (
-    <div className="studio-tile p-8 text-center shadow-sm">
+    <div className="studio-tile studio-analytics-panel p-8 text-center">
       <h2 className="text-base font-black text-ink">{title}</h2>
       <p className="mt-2 text-sm text-muted">{text}</p>
     </div>

@@ -7,12 +7,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ListFilter,
   Menu,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   Settings2,
+  SlidersHorizontal,
   Trash2,
   Upload,
   X,
@@ -86,10 +88,9 @@ const EMPTY = {
   keyword: "",
 };
 
-const controlClass =
-  "h-8 w-full rounded-lg border border-edge bg-canvas px-3 text-xs text-ink outline-none transition placeholder:text-muted focus:border-coral focus:ring-2 focus:ring-coral/10";
+const controlClass = "studio-field min-h-10 border-edge";
 const textareaClass =
-  "w-full resize-y rounded-lg border border-edge bg-canvas px-3 py-2 text-xs leading-5 text-ink outline-none transition placeholder:text-muted focus:border-coral focus:ring-2 focus:ring-coral/10 disabled:cursor-not-allowed disabled:opacity-50";
+  "studio-field resize-y border-edge leading-5 disabled:cursor-not-allowed disabled:opacity-50";
 
 const splitLines = (value: string) =>
   value.split(/\r?\n/).map((item) => item.trim());
@@ -664,6 +665,10 @@ const blob = new Blob([csvContent], {
     setPage(1);
   };
 
+  const viewTabs = (
+    <GoogleAdsViewTabs active="keywords" clientId={clientId} compact />
+  );
+
   return (
     <div className="flex min-h-screen min-w-0 bg-canvas text-ink">
       <Sidebar
@@ -671,81 +676,48 @@ const blob = new Blob([csvContent], {
         onToggle={() => setSidebarCollapsed((v) => !v)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
+        headerTabs={viewTabs}
       />
-      <main
-        className={`ml-0 min-w-0 flex-1 transition-all duration-300 ${sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"}`}
-      >
-        <div className="p-4 sm:p-6">
-          <header className="mb-6 flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileSidebarOpen(true)}
-                aria-label="Open navigation"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge bg-tile text-ink shadow-sm transition hover:bg-sunken min-[1201px]:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <div className="min-w-0">
-                <h1 className="studio-heading break-words">
-                  Dashboard / Ads / Google Ads /{" "}
-                  <span className="font-normal text-muted">
-                    Keyword List
-                  </span>
-                </h1>
-                <p className="mt-0.5 max-w-3xl text-xs text-muted">
-                  Manage and compare keyword opportunities for the selected
-                  client.
-                </p>
-              </div>
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation"
+            className="studio-menu-trigger min-[1201px]:hidden"
+          >
+            <Menu size={18} />
+          </button>
+          <div className="studio-compact-toolbar">{viewTabs}</div>
+          <header className="studio-analytics-heading">
+            <div className="min-w-0">
+              <h1 className="studio-heading">Keyword List</h1>
+              <p className="mt-1.5 text-sm text-muted">
+                Google Ads · Keyword planning
+              </p>
             </div>
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".xlsx,.csv"
-                className="hidden"
-                onChange={(event) => void importExcel(event.target.files?.[0])}
-              />
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-edge bg-tile px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-canvas sm:py-1.5"
+                type="button"
+                onClick={openSettings}
+                className="studio-secondary"
               >
-                <Upload className="h-3.5 w-3.5" /> Import
-              </button>
-              <button
-                onClick={exportCsv}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-edge bg-tile px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-canvas sm:py-1.5"
-              >
-                <Download className="h-3.5 w-3.5" /> Export
+                <Settings2 size={15} /> Settings
               </button>
               <button
                 type="button"
-                onClick={openMetricsModal}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-coral/40 bg-action/[0.06] px-3.5 py-2 text-xs font-semibold text-accent-ink transition hover:bg-action/10 sm:py-1.5"
-              >
-                <Settings2 className="h-3.5 w-3.5" /> Customize Metrics
-                <span className="rounded-full bg-tile px-1.5 py-0.5 text-[10px]">
-                  {selectedMetricColumns.length}
-                </span>
-              </button>
-              <button
-                onClick={openSettings}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-edge bg-tile px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-canvas sm:py-1.5"
-              >
-                <Settings2 className="h-3.5 w-3.5" /> Settings
-              </button>
-              <button
                 onClick={() => void syncMetrics()}
                 disabled={syncing || !rows.length}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-edge bg-tile px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50 sm:py-1.5"
+                className="studio-secondary"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
+                  size={15}
+                  className={syncing ? "motion-safe:animate-spin" : undefined}
                 />
-                {selectedIds.length ? "Sync Selected" : "Sync Metrics"}
+                {selectedIds.length ? "Sync selected" : "Sync metrics"}
               </button>
               <button
+                type="button"
                 onClick={() => openForm()}
                 disabled={!settings.locationOptions.length}
                 title={
@@ -753,136 +725,195 @@ const blob = new Blob([csvContent], {
                     ? undefined
                     : "Add a Google search location in Settings first"
                 }
-                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1 sm:py-1.5"
+                className="studio-primary"
               >
-                <Plus className="h-3.5 w-3.5" /> Add Keyword
+                <Plus size={16} /> Add keyword
               </button>
             </div>
           </header>
-
-          <GoogleAdsViewTabs active="keywords" clientId={clientId} />
 
           {!clientId && (
             <Notice text="Select a client workspace to manage its keyword list." />
           )}
           {message && <Notice text={message} onClose={() => setMessage("")} />}
 
-          <section className="mb-4 studio-tile p-4 shadow-sm sm:p-5">
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h2 className="text-sm font-black text-ink">
-                  Filters & Budget
+          <section
+            className="studio-tile studio-analytics-panel grid min-w-0 gap-4 p-4 sm:p-5 min-[1400px]:grid-cols-[minmax(0,1fr)_248px]"
+            aria-labelledby="keyword-filters-title"
+          >
+            <div className="min-w-0">
+              <header className="studio-overview-card-header mb-3">
+                <h2 id="keyword-filters-title">
+                  <SlidersHorizontal size={16} /> Filters
                 </h2>
-                <p className="mt-0.5 text-[10px] text-muted">
-                  Refine the list or update the client’s planning budget.
-                </p>
-              </div>
-              {hasActiveFilters && (
-                <button
-                  onClick={clearFilters}
-                  className="text-xs font-semibold text-accent-ink hover:underline"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
-            <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[220px_1fr_1fr_1fr_1.25fr]">
-              <Field label="Daily Budget">
-                <div className="flex gap-2">
-                  <input
-                    value={dailyBudget}
-                    onChange={(e) => setDailyBudget(e.target.value)}
-                    type="number"
-                    min="0"
-                    className={controlClass}
-                  />
+                {hasActiveFilters && (
                   <button
-                    onClick={() => void saveBudget()}
-                    className="shrink-0 rounded-full bg-action px-3.5 py-1.5 text-xs font-semibold text-on-action transition hover:bg-action-hover"
+                    type="button"
+                    onClick={clearFilters}
+                    className="studio-tile-link"
                   >
-                    Save
+                    Clear filters
                   </button>
-                </div>
-              </Field>
-              {settings.primaryFieldEnabled && (
-                <Field label={settings.primaryFieldLabel}>
-                  <Select
-                    value={property}
-                    onChange={(value) => {
-                      setProperty(value);
-                      setPage(1);
-                    }}
-                    values={unique(rows, "property")}
-                  />
-                </Field>
-              )}
-              <Field label={settings.locationFieldLabel}>
-                <Select
-                  value={country}
-                  onChange={(value) => {
-                    setCountry(value);
-                    setPage(1);
-                  }}
-                  values={unique(rows, "country")}
-                />
-              </Field>
-              {settings.categoryFieldEnabled && (
-                <Field label={settings.categoryFieldLabel}>
-                  <Select
-                    value={type}
-                    onChange={(value) => {
-                      setType(value);
-                      setPage(1);
-                    }}
-                    values={unique(rows, "keywordType")}
-                  />
-                </Field>
-              )}
-              <Field label="Search">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
-                  <input
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                      setPage(1);
-                    }}
-                    placeholder="Search keywords..."
-                    className={`${controlClass} pl-8 pr-8`}
-                  />
-                  {query && (
-                    <button
-                      aria-label="Clear search"
-                      onClick={() => {
-                        setQuery("");
+                )}
+              </header>
+              <div className="grid items-end gap-3 min-[440px]:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(130px,1fr))]">
+                {settings.primaryFieldEnabled && (
+                  <Field label={settings.primaryFieldLabel}>
+                    <Select
+                      value={property}
+                      onChange={(value) => {
+                        setProperty(value);
                         setPage(1);
                       }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:bg-tile hover:text-ink"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
+                      values={unique(rows, "property")}
+                    />
+                  </Field>
+                )}
+                <Field label={settings.locationFieldLabel}>
+                  <Select
+                    value={country}
+                    onChange={(value) => {
+                      setCountry(value);
+                      setPage(1);
+                    }}
+                    values={unique(rows, "country")}
+                  />
+                </Field>
+                {settings.categoryFieldEnabled && (
+                  <Field label={settings.categoryFieldLabel}>
+                    <Select
+                      value={type}
+                      onChange={(value) => {
+                        setType(value);
+                        setPage(1);
+                      }}
+                      values={unique(rows, "keywordType")}
+                    />
+                  </Field>
+                )}
+                <div className="min-w-0">
+                  <label
+                    htmlFor="keyword-search"
+                    className="mb-1.5 block text-xs font-semibold text-muted"
+                  >
+                    Search
+                  </label>
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="keyword-search"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setPage(1);
+                      }}
+                      placeholder="Search keywords"
+                      className={`${controlClass} pl-9 pr-9`}
+                    />
+                    {query && (
+                      <button
+                        type="button"
+                        aria-label="Clear search"
+                        onClick={() => {
+                          setQuery("");
+                          setPage(1);
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:bg-sunken hover:text-ink"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </Field>
+              </div>
+            </div>
+            <div className="min-w-0 self-end border-t border-edge pt-3 min-[1400px]:border-l min-[1400px]:border-t-0 min-[1400px]:pl-4 min-[1400px]:pt-0">
+              <label
+                htmlFor="keyword-daily-budget"
+                className="mb-1.5 block text-xs font-semibold text-muted"
+              >
+                Daily budget
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="keyword-daily-budget"
+                  value={dailyBudget}
+                  onChange={(e) => setDailyBudget(e.target.value)}
+                  type="number"
+                  min="0"
+                  className={controlClass}
+                />
+                <button
+                  type="button"
+                  onClick={() => void saveBudget()}
+                  className="studio-secondary shrink-0"
+                >
+                  Save
+                </button>
+              </div>
             </div>
           </section>
 
-          <section className="min-w-0 overflow-hidden studio-tile p-4 shadow-sm sm:p-5">
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h2 className="text-sm font-black text-ink">
-                  Keywords
+          <section
+            className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5"
+            aria-labelledby="keyword-results-title"
+          >
+            <header className="studio-overview-card-header mb-4">
+              <div>
+                <h2 id="keyword-results-title">
+                  <ListFilter size={17} /> Keywords
                 </h2>
-                <p className="mt-0.5 text-xs text-muted">
-                  Sorted by highest 12-month search volume.
+                <p className="mt-1.5 text-xs text-muted" aria-live="polite">
+                  {displayedRows.length.toLocaleString()}{" "}
+                  {displayedRows.length === 1 ? "result" : "results"} · Sorted
+                  by 12-month search volume
                 </p>
               </div>
-              <span className="text-xs font-semibold font-mono tabular-nums text-muted">
-                {displayedRows.length.toLocaleString()} results
-              </span>
-            </div>
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Keyword table actions"
+              >
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".xlsx,.csv"
+                  className="hidden"
+                  onChange={(event) =>
+                    void importExcel(event.target.files?.[0])
+                  }
+                />
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="studio-secondary"
+                >
+                  <Upload size={15} /> Import
+                </button>
+                <button
+                  type="button"
+                  onClick={exportCsv}
+                  className="studio-secondary"
+                >
+                  <Download size={15} /> Export
+                </button>
+                <button
+                  type="button"
+                  onClick={openMetricsModal}
+                  className="studio-secondary"
+                >
+                  <Settings2 size={15} /> Customize metrics
+                  <span className="rounded-md bg-sunken px-1.5 py-0.5 text-xs tabular-nums text-muted">
+                    {selectedMetricColumns.length}
+                  </span>
+                </button>
+              </div>
+            </header>
             {selectedIds.length > 0 && (
-              <div className="mb-3 flex flex-col gap-2 rounded-lg border border-coral/20 bg-action/[0.06] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="studio-analytics-notice mb-3 flex flex-wrap items-center justify-between gap-2 bg-accent-wash">
                 <p className="text-xs font-semibold text-ink">
                   {selectedIds.length.toLocaleString()}{" "}
                   {selectedIds.length === 1 ? "keyword" : "keywords"} selected
@@ -895,11 +926,7 @@ const blob = new Blob([csvContent], {
                       setShowSelectedOnly((current) => !current);
                       setPage(1);
                     }}
-                    className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
-                      showSelectedOnly
-                        ? "border-coral bg-action text-on-action"
-                        : "border-edge bg-tile text-ink hover:border-coral/40"
-                    }`}
+                    className={`studio-secondary min-h-8 px-2.5 py-1 text-xs ${showSelectedOnly ? "border-coral text-accent-ink" : ""}`}
                   >
                     {showSelectedOnly
                       ? "Show all keywords"
@@ -915,16 +942,24 @@ const blob = new Blob([csvContent], {
                 </div>
               </div>
             )}
-            <div className="max-w-full overflow-x-auto overscroll-x-contain pb-1">
+            <div
+              className="relative isolate max-w-full overflow-x-auto overscroll-x-contain pb-1"
+              role="region"
+              tabIndex={0}
+              aria-label="Keyword results table"
+            >
               <table
-                className="w-full text-left text-xs"
+                className="studio-analytics-table studio-keyword-table w-full text-left text-xs"
                 style={{
                   minWidth: `${Math.max(760, 520 + selectedMetricColumns.length * 115)}px`,
                 }}
               >
                 <thead className="border-b border-edge text-muted">
                   <tr>
-                    <th className="w-9 py-2 pr-3">
+                    <th
+                      scope="col"
+                      className="studio-keyword-select-col py-2 pr-3"
+                    >
                       <input
                         ref={selectAllRef}
                         type="checkbox"
@@ -935,10 +970,11 @@ const blob = new Blob([csvContent], {
                         className="h-3.5 w-3.5 cursor-pointer rounded border-edge accent-coral disabled:cursor-not-allowed disabled:opacity-40"
                       />
                     </th>
-                    {columnLabels.map((label) => (
+                    {columnLabels.map((label, index) => (
                       <th
                         key={label}
-                        className="whitespace-nowrap px-3 py-2 text-xs font-semibold"
+                        scope="col"
+                        className={`whitespace-nowrap px-3 py-2 text-xs font-semibold ${index === 0 ? "studio-keyword-name-col" : ""}`}
                       >
                         {label}
                       </th>
@@ -956,13 +992,10 @@ const blob = new Blob([csvContent], {
                     return (
                       <tr
                         key={row.id}
-                        className={`group transition-colors ${
-                          selectedIdSet.has(row.id)
-                            ? "bg-action/[0.04]"
-                            : "hover:bg-canvas"
-                        }`}
+                        data-selected={selectedIdSet.has(row.id)}
+                        className="group transition-colors"
                       >
-                        <td className="w-9 py-2.5 pr-3">
+                        <td className="studio-keyword-select-col py-2.5 pr-3">
                           <input
                             type="checkbox"
                             aria-label={`Select ${row.keyword}`}
@@ -971,7 +1004,7 @@ const blob = new Blob([csvContent], {
                             className="h-3.5 w-3.5 cursor-pointer rounded border-edge accent-coral"
                           />
                         </td>
-                        <td className="max-w-[240px] px-3 py-2.5 font-semibold leading-4 text-ink">
+                        <td className="studio-keyword-name-col max-w-[240px] px-3 py-2.5 font-semibold leading-5 text-ink">
                           {row.keyword}
                         </td>
                         {settings.primaryFieldEnabled && (
@@ -1030,7 +1063,7 @@ const blob = new Blob([csvContent], {
                           <Cell value={formatDateTime(row.lastSyncedAt)} />
                         )}
                         <td className="px-3 py-2.5">
-                          <div className="flex gap-1 opacity-70 transition group-hover:opacity-100">
+                          <div className="flex gap-1">
                             <button
                               aria-label="Edit keyword"
                               onClick={() => openForm(row)}
@@ -1063,7 +1096,9 @@ const blob = new Blob([csvContent], {
                     </tr>
                   )}
                   {loading && (
-                    <KeywordTableSkeleton columnCount={columnLabels.length + 1} />
+                    <KeywordTableSkeleton
+                      columnCount={columnLabels.length + 1}
+                    />
                   )}
                 </tbody>
               </table>
@@ -1085,7 +1120,7 @@ const blob = new Blob([csvContent], {
                         setPageSize(Number(event.target.value));
                         setPage(1);
                       }}
-                      className="h-8 rounded-lg border border-edge bg-canvas px-2 text-xs text-ink outline-none focus:border-coral focus:ring-2 focus:ring-coral/10"
+                      className="studio-field min-h-8 w-auto border-edge px-2 py-1 text-xs"
                     >
                       {PAGE_SIZE_OPTIONS.map((option) => (
                         <option key={option} value={option}>
@@ -1095,13 +1130,13 @@ const blob = new Blob([csvContent], {
                     </select>
                   </label>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     <button
                       type="button"
                       aria-label="Previous page"
                       onClick={() => setPage(activePage - 1)}
                       disabled={activePage === 1}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
+                      className="studio-secondary size-8 min-h-0 p-0"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -1139,7 +1174,7 @@ const blob = new Blob([csvContent], {
                       aria-label="Next page"
                       onClick={() => setPage(activePage + 1)}
                       disabled={activePage === totalPages}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
+                      className="studio-secondary size-8 min-h-0 p-0"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -1153,7 +1188,7 @@ const blob = new Blob([csvContent], {
 
       {duplicateKeywordMessage && (
         <div
-          className="fixed inset-0 z-[130] flex items-center justify-center bg-action/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-veil p-4 backdrop-blur-[2px]"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
@@ -1166,7 +1201,7 @@ const blob = new Blob([csvContent], {
             aria-modal="true"
             aria-labelledby="duplicate-keyword-title"
             aria-describedby="duplicate-keyword-message"
-            className="w-full max-w-sm overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl shadow-slate-950/20"
+            className="w-full max-w-sm overflow-hidden rounded-[22px] border border-edge bg-tile shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
               <h2
@@ -1196,7 +1231,7 @@ const blob = new Blob([csvContent], {
               <button
                 type="button"
                 onClick={() => setDuplicateKeywordMessage("")}
-                className="h-9 rounded-lg bg-action px-4 text-[13px] font-semibold text-on-action shadow-sm transition hover:bg-action-hover"
+                className="studio-primary"
               >
                 Okay
               </button>
@@ -1207,12 +1242,12 @@ const blob = new Blob([csvContent], {
 
       {metricsModalOpen && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-action/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-veil p-4 backdrop-blur-[2px]"
           onMouseDown={(event) =>
             event.target === event.currentTarget && setMetricsModalOpen(false)
           }
         >
-          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl shadow-slate-950/20">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[22px] border border-edge bg-tile shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-5">
               <div>
                 <h2 className="text-lg font-bold tracking-tight text-ink">
@@ -1260,13 +1295,13 @@ const blob = new Blob([csvContent], {
                 {METRIC_COLUMNS.map((column) => (
                   <label
                     key={column.key}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-edge px-3 py-3 text-[13px] font-semibold text-ink transition hover:border-[#FF5851]/40 hover:bg-accent-wash/30"
+                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-edge px-3 py-3 text-[13px] font-semibold text-ink transition hover:border-coral/40 hover:bg-accent-wash/30"
                   >
                     <input
                       type="checkbox"
                       checked={draftMetricColumns.includes(column.key)}
                       onChange={() => toggleDraftMetric(column.key)}
-                      className="h-4 w-4 rounded border-outline accent-[#FF5851]"
+                      className="h-4 w-4 rounded border-outline accent-coral"
                     />
                     {column.label}
                   </label>
@@ -1285,14 +1320,14 @@ const blob = new Blob([csvContent], {
                 <button
                   type="button"
                   onClick={() => setMetricsModalOpen(false)}
-                  className="h-9 rounded-lg border border-edge bg-tile px-3.5 text-[13px] font-semibold text-ink transition hover:bg-canvas"
+                  className="studio-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={saveMetricColumns}
-                  className="h-9 rounded-lg bg-action px-4 text-[13px] font-semibold text-on-action shadow-sm transition hover:bg-action-hover"
+                  className="studio-primary"
                 >
                   Save Metrics
                 </button>
@@ -1304,12 +1339,12 @@ const blob = new Blob([csvContent], {
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-action/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-veil p-4 backdrop-blur-[2px]"
           onMouseDown={(e) =>
             e.target === e.currentTarget && setModalOpen(false)
           }
         >
-          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl shadow-slate-950/20">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-[22px] border border-edge bg-tile shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-5">
               <div className="min-w-0">
                 <h2 className="text-lg font-bold tracking-tight text-ink">
@@ -1386,14 +1421,14 @@ const blob = new Blob([csvContent], {
             <div className="flex flex-col-reverse gap-2.5 border-t border-edge bg-canvas/70 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-5">
               <button
                 onClick={() => setModalOpen(false)}
-                className="h-9 w-full rounded-lg border border-edge bg-tile px-3.5 text-[13px] font-semibold text-ink transition hover:bg-canvas sm:w-auto"
+                className="studio-secondary w-full sm:w-auto"
               >
                 Cancel
               </button>
               <button
                 onClick={() => void saveKeyword()}
                 disabled={saving}
-                className="h-9 w-full rounded-lg bg-action px-4 text-[13px] font-semibold text-on-action shadow-sm transition hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                className="studio-primary w-full sm:w-auto"
               >
                 {saving ? "Getting Google metrics..." : "Save Keyword"}
               </button>
@@ -1404,12 +1439,12 @@ const blob = new Blob([csvContent], {
 
       {settingsOpen && (
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-action/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-veil p-4 backdrop-blur-[2px]"
           onMouseDown={(event) =>
             event.target === event.currentTarget && setSettingsOpen(false)
           }
         >
-          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl shadow-slate-950/20">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[22px] border border-edge bg-tile shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-5">
               <div className="min-w-0">
                 <h2 className="text-lg font-bold tracking-tight text-ink">
@@ -1674,14 +1709,14 @@ const blob = new Blob([csvContent], {
             <div className="flex flex-col-reverse gap-2.5 border-t border-edge bg-canvas/70 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-5">
               <button
                 onClick={() => setSettingsOpen(false)}
-                className="h-9 w-full rounded-lg border border-edge bg-tile px-3.5 text-[13px] font-semibold text-ink transition hover:bg-canvas sm:w-auto"
+                className="studio-secondary w-full sm:w-auto"
               >
                 Cancel
               </button>
               <button
                 onClick={() => void saveSettings()}
                 disabled={saving}
-                className="h-9 w-full rounded-lg bg-action px-4 text-[13px] font-semibold text-on-action shadow-sm transition hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                className="studio-primary w-full sm:w-auto"
               >
                 {saving ? "Saving..." : "Save Settings"}
               </button>
@@ -1798,7 +1833,7 @@ function ApiStatusBadge({ status }: { status: string }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[10px] font-semibold text-muted">
+      <span className="mb-1.5 block text-xs font-semibold text-muted">
         {label}
       </span>
       {children}
@@ -1860,7 +1895,7 @@ function Toggle({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="h-4 w-4 accent-[#FF5851]"
+        className="h-4 w-4 accent-coral"
       />
       {label}
     </label>
@@ -1868,7 +1903,10 @@ function Toggle({
 }
 function Notice({ text, onClose }: { text: string; onClose?: () => void }) {
   return (
-    <div className="mb-4 flex items-center justify-between rounded-lg border border-edge bg-tile px-4 py-2.5 text-xs text-ink shadow-sm">
+    <div
+      role="status"
+      className="studio-analytics-notice flex items-center justify-between gap-3 bg-tile text-ink"
+    >
       <span>{text}</span>
       {onClose && (
         <button

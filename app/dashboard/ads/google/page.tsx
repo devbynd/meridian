@@ -7,7 +7,18 @@ import GoogleAdsViewTabs from "@/components/google-ads-view-tabs";
 import AdsSkeleton from "@/components/skeletons/AdsSkeleton";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { Menu } from "lucide-react";
+import {
+  Activity,
+  CircleDollarSign,
+  Eye,
+  Megaphone,
+  Menu,
+  MousePointerClick,
+  RefreshCw,
+  Search,
+  Target,
+} from "lucide-react";
+import { StudioAdsDateRange } from "@/components/studio-ads-date-range";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -296,6 +307,66 @@ function GoogleAdsPageContent() {
 
   if (status === "loading") return <AdsSkeleton platform="Google Ads" />;
 
+  const viewTabs = (
+    <GoogleAdsViewTabs active="campaigns" clientId={clientId} compact />
+  );
+  const dateToolbar =
+    clientId && (connected || loading) ? (
+      <StudioAdsDateRange
+        label={
+          datePreset === "allTime"
+            ? "All time"
+            : datePreset === "custom"
+              ? "Custom dates"
+              : `Last ${datePreset} days`
+        }
+        rangeDescription={`${formatDisplayDate(appliedStart)} to ${formatDisplayDate(appliedEnd)}`}
+        start={startDate}
+        end={endDate}
+        onStartChange={(date) => {
+          setStartDate(date);
+          setDatePreset("custom");
+        }}
+        onEndChange={(date) => {
+          setEndDate(date);
+          setDatePreset("custom");
+        }}
+      >
+        {[7, 30, 90].map((days) => (
+          <button
+            key={days}
+            type="button"
+            onClick={() => applyPreset(days)}
+            aria-pressed={datePreset === String(days)}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            {days} days
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={!availableRange || loading}
+          onClick={applyAllTime}
+          aria-pressed={datePreset === "allTime"}
+          className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+        >
+          All time
+        </button>
+        <button
+          type="button"
+          onClick={applyCustomRange}
+          className="studio-primary min-h-8 px-3 py-1 text-xs"
+        >
+          Apply
+        </button>
+        <p className="w-full text-xs text-muted">
+          {availableRange
+            ? `Oldest saved data ${formatDisplayDate(availableRange.start)}. All time shows saved data.`
+            : "No saved campaign data available yet."}
+        </p>
+      </StudioAdsDateRange>
+    ) : null;
+
   return (
     <div className="flex min-h-screen min-w-0 bg-canvas">
       <Sidebar
@@ -303,240 +374,195 @@ function GoogleAdsPageContent() {
         onToggle={() => setSidebarCollapsed((previous) => !previous)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
+        headerTabs={viewTabs}
+        headerActions={dateToolbar}
       />
-
-      <main
-        className={`ml-0 min-w-0 flex-1 transition-all duration-300 ${
-          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-        }`}
-      >
-        <div className="p-4 sm:p-6">
-          <header className="mb-6 flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileSidebarOpen(true)}
-                aria-label="Open navigation"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge bg-tile text-ink shadow-sm transition hover:bg-sunken min-[1201px]:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-
-              <div className="min-w-0">
-                <h1 className="studio-heading break-words">
-                  Dashboard / Ads /{" "}
-                  <span className="font-normal text-muted">
-                    Google Ads
-                  </span>
-                </h1>
-                <p className="mt-0.5 max-w-3xl text-xs text-muted">
-                  Review Google campaign spend, traffic, and conversions for the
-                  selected client.
-                </p>
-              </div>
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-analytics-page">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation"
+            className="studio-menu-trigger min-[1201px]:hidden"
+          >
+            <Menu size={18} />
+          </button>
+          <div className="studio-compact-toolbar">
+            {viewTabs}
+            {dateToolbar}
+          </div>
+          <header className="studio-analytics-heading">
+            <div className="min-w-0">
+              <h1 className="studio-heading">Google Ads</h1>
+              {clientId && (connected || loading) && (
+                <>
+                  <p className="mt-1.5 text-sm text-muted">
+                    <span className="font-medium text-ink">
+                      {accountName || "Google Ads account"}
+                    </span>
+                    {" · "}Customer ID {customerId || "—"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    <time dateTime={appliedStart}>
+                      {formatDisplayDate(appliedStart)}
+                    </time>
+                    {" – "}
+                    <time dateTime={appliedEnd}>
+                      {formatDisplayDate(appliedEnd)}
+                    </time>
+                  </p>
+                </>
+              )}
             </div>
-
-            <div className="flex w-full flex-col items-start gap-2 min-[1201px]:w-auto min-[1201px]:items-end">
-              <p className="break-words text-xs text-muted">
-                Last Google Ads Sync:{" "}
-                <span className="font-semibold text-ink">
-                  {formatDateTime(lastUpdated)}
-                </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-xs text-muted">
+                Last Google Ads sync{" "}
+                {lastUpdated ? (
+                  <time dateTime={lastUpdated} className="font-medium text-ink">
+                    {formatDateTime(lastUpdated)}
+                  </time>
+                ) : (
+                  formatDateTime(lastUpdated)
+                )}
               </p>
               <button
                 type="button"
                 onClick={handleSync}
                 disabled={syncing || !clientId || !connected}
-                className="w-full rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-50 sm:w-auto sm:py-1.5"
+                className="studio-primary"
               >
-                {syncing ? "Syncing..." : "Sync Now"}
+                <RefreshCw
+                  size={15}
+                  className={syncing ? "motion-safe:animate-spin" : undefined}
+                />
+                {syncing ? "Syncing…" : "Sync now"}
               </button>
             </div>
           </header>
 
-          <GoogleAdsViewTabs active="campaigns" clientId={clientId} />
-
           {syncMessage && (
-            <div
-              className={`mb-4 rounded-lg border px-4 py-2.5 ${
+            <p
+              role="status"
+              className={`studio-analytics-notice ${
                 syncMessage.toLowerCase().includes("failed") ||
                 syncMessage.toLowerCase().includes("error") ||
                 syncMessage.toLowerCase().includes("not configured")
-                  ? "border-edge bg-accent-wash text-accent-ink"
-                  : "border-edge bg-info-wash text-info"
+                  ? "bg-accent-wash text-accent-ink"
+                  : "bg-info-wash text-info"
               }`}
             >
-              <p className="text-xs">{syncMessage}</p>
-            </div>
+              {syncMessage}
+            </p>
           )}
 
           {!clientId ? (
-            <div className="studio-tile p-8 text-center shadow-sm">
-              <h2 className="mb-2 text-lg font-black text-ink">
-                No client selected
-              </h2>
+            <div className="studio-tile studio-analytics-panel p-8 text-center">
+              <h2 className="mb-2 text-lg font-semibold">No client selected</h2>
               <p className="text-sm text-muted">
                 Select a workspace from the top bar to view Google Ads data.
               </p>
             </div>
           ) : !connected && !loading ? (
-            <div className="studio-tile p-8 text-center shadow-sm">
-              <h2 className="mb-2 text-lg font-black text-ink">
-                Google Ads is not connected
-              </h2>
-              <p className="mx-auto mb-5 max-w-xl text-sm text-muted">
-                Add this client&apos;s Google Ads Customer ID before syncing
-                campaign data.
+            <div className="studio-tile studio-analytics-panel p-8 text-center">
+              <h2 className="mb-2 text-lg font-semibold">Connect Google Ads</h2>
+              <p className="mb-5 text-sm text-muted">
+                Add the client’s Google Ads Customer ID to sync their campaigns.
               </p>
               <Link
-                href={`/dashboard/connections?clientId=${encodeURIComponent(
-                  clientId,
-                )}`}
-                className="inline-flex rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action hover:bg-action-hover"
+                href={`/dashboard/connections?clientId=${encodeURIComponent(clientId)}`}
+                className="studio-primary"
               >
-                Add Google Ads Account
+                Add Google Ads account
               </Link>
             </div>
           ) : (
             <>
-              <section className="mb-4 studio-tile p-4 shadow-sm sm:p-5">
-                <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-ink">
-                      {accountName || "Google Ads Account"}
-                    </p>
-                    <p className="mt-1 text-[10px] text-muted">
-                      Customer ID: {customerId || "—"}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                    <div className="flex w-full gap-1 rounded-lg bg-canvas p-1 sm:w-auto">
-                      {[7, 30, 90].map((days) => (
-                        <button
-                          key={days}
-                          type="button"
-                          onClick={() => applyPreset(days)}
-                          className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${
-                            datePreset === String(days)
-                              ? "bg-tile text-ink shadow-sm"
-                              : "text-muted"
-                          }`}
-                        >
-                          {days}D
-                        </button>
-                      ))}
-                      <button type="button" disabled={!availableRange || loading} onClick={applyAllTime} className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition sm:flex-none ${datePreset === "allTime" ? "bg-tile text-ink shadow-sm" : "text-muted"} disabled:cursor-not-allowed disabled:opacity-50`}>
-                        All time
-                      </button>
-                    </div>
-
-                    <div className="grid w-full grid-cols-1 items-end gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
-                      <label className="text-[10px] font-semibold text-muted">
-                        Start
-                        <input
-                          type="date"
-                          value={startDate}
-                          onChange={(event) => {
-                            setStartDate(event.target.value);
-                            setDatePreset("custom");
-                          }}
-                          className="mt-1 block w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink sm:w-auto"
-                        />
-                      </label>
-                      <label className="text-[10px] font-semibold text-muted">
-                        End
-                        <input
-                          type="date"
-                          value={endDate}
-                          onChange={(event) => {
-                            setEndDate(event.target.value);
-                            setDatePreset("custom");
-                          }}
-                          className="mt-1 block w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink sm:w-auto"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={applyCustomRange}
-                        className="w-full rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink hover:bg-canvas sm:w-auto"
-                      >
-                        Apply
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <p className="mt-3 text-xs text-muted">
-                  {availableRange ? `Oldest saved data: ${formatDisplayDate(availableRange.start)}. All time shows saved data.` : "No saved campaign data available yet."}
-                </p>
-              </section>
-
-              {error && (
-                <div className="mb-4 rounded-lg border border-edge bg-accent-wash px-4 py-3 text-xs text-accent-ink">
-                  {error}
-                </div>
-              )}
-
-              <section className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                {[
-                  ["Campaigns", campaigns.length.toLocaleString()],
-                  ["Active", activeCampaigns.toLocaleString()],
-                  ["Spend", formatCurrency(summary.spend)],
-                  ["Impressions", summary.impressions.toLocaleString()],
-                  ["Clicks", summary.clicks.toLocaleString()],
-                  ["Conversions", summary.conversions.toLocaleString()],
-                ].map(([label, value]) => (
+              <section
+                className="grid min-w-0 grid-cols-1 gap-3 min-[400px]:grid-cols-2 md:grid-cols-3 md:gap-4"
+                aria-label="Campaign metrics"
+              >
+                {(
+                  [
+                    ["Campaigns", campaigns.length.toLocaleString(), Megaphone],
+                    ["Active", activeCampaigns.toLocaleString(), Activity],
+                    ["Spend", formatCurrency(summary.spend), CircleDollarSign],
+                    ["Impressions", summary.impressions.toLocaleString(), Eye],
+                    [
+                      "Clicks",
+                      summary.clicks.toLocaleString(),
+                      MousePointerClick,
+                    ],
+                    [
+                      "Conversions",
+                      summary.conversions.toLocaleString(),
+                      Target,
+                    ],
+                  ] as const
+                ).map(([label, value, Icon]) => (
                   <div
                     key={label}
-                    className="min-w-0 overflow-hidden studio-tile p-4 shadow-sm"
+                    className="studio-tile studio-overview-metric studio-analytics-metric"
                   >
-                    <p className="text-[10px] font-semibold text-muted">
+                    <h2>
+                      <Icon size={16} />
                       {label}
-                    </p>
-                    <p className="mt-1 break-words text-lg font-black leading-tight text-ink">
-                      {value}
-                    </p>
+                    </h2>
+                    <strong>{value}</strong>
                   </div>
                 ))}
               </section>
 
-              <section className="mb-4 studio-tile px-4 py-4 shadow-sm sm:px-5">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <label
-                    htmlFor="google-campaign-search"
-                    className="shrink-0 text-xs font-semibold text-ink"
-                  >
-                    Search Campaigns:
-                  </label>
-                  <input
-                    id="google-campaign-search"
-                    type="search"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Search by campaign name, ID, status, or type..."
-                    className="w-full max-w-xl rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-coral"
-                  />
-                </div>
-              </section>
+              {error && (
+                <p
+                  role="alert"
+                  className="studio-analytics-notice bg-accent-wash text-accent-ink"
+                >
+                  {error}
+                </p>
+              )}
 
-              <section className="min-w-0 studio-tile p-4 shadow-sm sm:p-5">
-                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-                  <div className="min-w-0">
-                    <h2 className="text-sm font-black text-ink">
-                      All Google Campaigns
+              <section
+                className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5"
+                aria-labelledby="google-campaigns-title"
+              >
+                <header className="studio-overview-card-header mb-4">
+                  <div>
+                    <h2 id="google-campaigns-title">
+                      <Megaphone size={17} />
+                      All campaigns
                     </h2>
-                    <p className="mt-1 text-xs text-muted">
-                      Performance from {formatDisplayDate(appliedStart)} to {formatDisplayDate(appliedEnd)}.
+                    <p className="mt-1.5 text-xs text-muted" aria-live="polite">
+                      {searchQuery.trim()
+                        ? `${filteredCampaigns.length} of ${campaigns.length}`
+                        : filteredCampaigns.length}{" "}
+                      campaign{filteredCampaigns.length === 1 ? "" : "s"}
                     </p>
                   </div>
-                  <p className="text-xs font-semibold text-muted sm:shrink-0">
-                    {filteredCampaigns.length} campaign
-                    {filteredCampaigns.length === 1 ? "" : "s"}
-                  </p>
-                </div>
+                  <div className="relative w-full sm:max-w-xs">
+                    <Search
+                      aria-hidden="true"
+                      size={16}
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+                    />
+                    <input
+                      aria-label="Search campaigns"
+                      id="google-campaign-search"
+                      type="search"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder="Name, ID, status, or type"
+                      className="studio-field min-h-10 border-edge pl-9"
+                    />
+                  </div>
+                </header>
 
                 {loading ? (
-                  <AdsSkeleton platform="Google Ads" />
+                  <p
+                    role="status"
+                    className="py-12 text-center text-sm text-muted"
+                  >
+                    Loading campaigns…
+                  </p>
                 ) : (
                   <>
                     <div className="space-y-3 sm:hidden">
@@ -546,7 +572,7 @@ function GoogleAdsPageContent() {
                             key={campaign.campaignId}
                             type="button"
                             onClick={() => openCampaign(campaign.campaignId)}
-                            className="w-full rounded-lg border border-edge p-4 text-left transition hover:bg-canvas"
+                            className="w-full rounded-xl border border-edge bg-canvas p-4 text-left transition hover:bg-sunken"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
@@ -613,108 +639,121 @@ function GoogleAdsPageContent() {
                     </div>
 
                     <div className="hidden max-w-full overflow-x-auto overscroll-x-contain pb-1 sm:block">
-                    <table className="w-full min-w-[1120px] table-fixed text-sm">
-                      <thead>
-                        <tr className="border-b border-edge text-xs text-muted">
-                          <th className="w-[28%] py-2 pr-4 text-left font-semibold">
-                            Campaign
-                          </th>
-                          <th className="w-[9%] px-3 py-2 text-left font-semibold">
-                            Status
-                          </th>
-                          <th className="w-[8%] px-3 py-2 text-left font-semibold">
-                            Type
-                          </th>
-                          <th className="px-3 py-2 text-right font-semibold">
-                            Budget
-                          </th>
-                          <th className="px-3 py-2 text-right font-semibold">
-                            Spend
-                          </th>
-                          <th className="px-3 py-2 text-right font-semibold">
-                            Impressions
-                          </th>
-                          <th className="px-3 py-2 text-right font-semibold">
-                            Clicks
-                          </th>
-                          <th className="px-3 py-2 text-right font-semibold">
-                            CTR
-                          </th>
-                          <th className="px-3 py-2 text-right font-semibold">
-                            CPC
-                          </th>
-                          <th className="py-2 pl-3 text-right font-semibold">
-                            Conversions
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredCampaigns.length ? (
-                          filteredCampaigns.map((campaign) => (
-                            <tr
-                              key={campaign.campaignId}
-                              onClick={() => openCampaign(campaign.campaignId)}
-                              className="cursor-pointer border-b border-edge last:border-0 hover:bg-canvas"
-                            >
-                              <td className="max-w-[300px] py-3 pr-4 font-semibold text-ink">
-                                <span className="block truncate">
-                                  {campaign.campaignName}
-                                </span>
-                                <span className="mt-0.5 block truncate text-[10px] font-normal text-muted">
-                                  {campaign.campaignId}
-                                </span>
-                              </td>
-                              <td className="px-3 py-3">
-                                <span
-                                  className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(
-                                    campaign.status,
-                                  )}`}
-                                >
-                                  {labelize(campaign.status)}
-                                </span>
-                              </td>
-                              <td className="px-3 py-3 text-xs text-muted">
-                                {labelize(campaign.channelType)}
-                              </td>
-                              <td className="px-3 py-3 text-right text-ink">
-                                {campaign.dailyBudget == null
-                                  ? "—"
-                                  : formatCurrency(campaign.dailyBudget)}
-                              </td>
-                              <td className="px-3 py-3 text-right text-ink">
-                                {formatCurrency(campaign.spend)}
-                              </td>
-                              <td className="px-3 py-3 text-right text-ink">
-                                {campaign.impressions.toLocaleString()}
-                              </td>
-                              <td className="px-3 py-3 text-right text-ink">
-                                {campaign.clicks.toLocaleString()}
-                              </td>
-                              <td className="px-3 py-3 text-right text-ink">
-                                {campaign.ctr.toFixed(2)}%
-                              </td>
-                              <td className="px-3 py-3 text-right text-ink">
-                                {formatCurrency(campaign.cpc)}
-                              </td>
-                              <td className="py-3 pl-3 text-right text-ink">
-                                {campaign.conversions.toLocaleString()}
+                      <table className="studio-analytics-table w-full min-w-[1040px] table-fixed text-sm">
+                        <thead>
+                          <tr className="border-b border-edge text-xs text-muted">
+                            <th className="w-[28%] py-2 pr-4 text-left font-semibold">
+                              Campaign
+                            </th>
+                            <th className="w-[9%] px-3 py-2 text-left font-semibold">
+                              Status
+                            </th>
+                            <th className="w-[8%] px-3 py-2 text-left font-semibold">
+                              Type
+                            </th>
+                            <th className="px-3 py-2 text-right font-semibold">
+                              Budget
+                            </th>
+                            <th className="px-3 py-2 text-right font-semibold">
+                              Spend
+                            </th>
+                            <th className="px-3 py-2 text-right font-semibold">
+                              Impressions
+                            </th>
+                            <th className="px-3 py-2 text-right font-semibold">
+                              Clicks
+                            </th>
+                            <th className="px-3 py-2 text-right font-semibold">
+                              CTR
+                            </th>
+                            <th className="px-3 py-2 text-right font-semibold">
+                              CPC
+                            </th>
+                            <th className="py-2 pl-3 text-right font-semibold">
+                              Conversions
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredCampaigns.length ? (
+                            filteredCampaigns.map((campaign) => (
+                              <tr
+                                key={campaign.campaignId}
+                                onClick={() =>
+                                  openCampaign(campaign.campaignId)
+                                }
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(event) => {
+                                  if (
+                                    event.key === "Enter" ||
+                                    event.key === " "
+                                  ) {
+                                    event.preventDefault();
+                                    openCampaign(campaign.campaignId);
+                                  }
+                                }}
+                                className="cursor-pointer border-b border-edge last:border-0 focus-visible:bg-sunken focus-visible:outline-none"
+                              >
+                                <td className="max-w-[300px] py-3 pr-4 font-semibold text-ink">
+                                  <span className="block truncate">
+                                    {campaign.campaignName}
+                                  </span>
+                                  <span className="mt-0.5 block truncate text-[10px] font-normal text-muted">
+                                    {campaign.campaignId}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-3">
+                                  <span
+                                    className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusClass(
+                                      campaign.status,
+                                    )}`}
+                                  >
+                                    {labelize(campaign.status)}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-3 text-xs text-muted">
+                                  {labelize(campaign.channelType)}
+                                </td>
+                                <td className="px-3 py-3 text-right text-ink">
+                                  {campaign.dailyBudget == null
+                                    ? "—"
+                                    : formatCurrency(campaign.dailyBudget)}
+                                </td>
+                                <td className="px-3 py-3 text-right text-ink">
+                                  {formatCurrency(campaign.spend)}
+                                </td>
+                                <td className="px-3 py-3 text-right text-ink">
+                                  {campaign.impressions.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-3 text-right text-ink">
+                                  {campaign.clicks.toLocaleString()}
+                                </td>
+                                <td className="px-3 py-3 text-right text-ink">
+                                  {campaign.ctr.toFixed(2)}%
+                                </td>
+                                <td className="px-3 py-3 text-right text-ink">
+                                  {formatCurrency(campaign.cpc)}
+                                </td>
+                                <td className="py-3 pl-3 text-right text-ink">
+                                  {campaign.conversions.toLocaleString()}
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td
+                                colSpan={10}
+                                className="py-12 text-center text-xs text-muted"
+                              >
+                                No Google Ads data for this date range. Click
+                                Sync Now to fetch it.
                               </td>
                             </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={10}
-                              className="py-12 text-center text-xs text-muted"
-                            >
-                              No Google Ads data for this date range. Click Sync
-                              Now to fetch it.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </>
                 )}
               </section>

@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
+import { StudioAvatar } from "@/components/studio-avatar";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import UsersSkeleton from "@/components/skeletons/UsersSkeleton";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Search, Menu, Users, UserPlus } from "lucide-react";
 import { useMemo } from "react";
 
 const USER_PAGE_SIZE_OPTIONS = [10, 25, 50];
@@ -16,6 +17,7 @@ export default function UsersPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
       const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -83,7 +85,7 @@ const filteredEditClientOptions = clients.filter((client) =>
 useEffect(() => {
   setPage(1);
 }, [searchQuery]);
-  
+
   const isAdmin = (session?.user as any)?.role === "admin";
 
   useEffect(() => {
@@ -171,6 +173,8 @@ useEffect(() => {
   };
 
   const openEditUser = (user: any) => {
+    setMessage("");
+    setEditClientSearchQuery("");
     setEditingUser(user);
     setEditForm({
       name: user.name || "",
@@ -255,14 +259,13 @@ if (status === "loading" || (isAdmin && loading)) {
         <Sidebar
                           collapsed={sidebarCollapsed}
                           onToggle={() => setSidebarCollapsed((prev) => !prev)}
+                          mobileOpen={mobileSidebarOpen}
+                          onMobileClose={() => setMobileSidebarOpen(false)}
                         />
-                
-                        <main
-                          className={`flex-1 p-6 transition-all duration-300 ${
-                            sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-                          }`}
-                        >
-                            <div className="p-4 sm:p-6">
+
+                        <main className="min-w-0 flex-1">
+                            <div className="studio-page studio-analytics-page">
+          <button type="button" aria-label="Open navigation" onClick={() => setMobileSidebarOpen(true)} className="studio-menu-trigger min-[1201px]:hidden"><Menu size={18} /></button>
           <div className="studio-tile shadow-sm p-8 text-center">
             <h2 className="text-lg font-black text-ink mb-2">Unauthorized</h2>
             <p className="text-sm text-muted">Only admins can manage users.</p>
@@ -278,55 +281,89 @@ if (status === "loading" || (isAdmin && loading)) {
       <Sidebar
                         collapsed={sidebarCollapsed}
                         onToggle={() => setSidebarCollapsed((prev) => !prev)}
+                          mobileOpen={mobileSidebarOpen}
+                          onMobileClose={() => setMobileSidebarOpen(false)}
                       />
-              
-                      <main
-                        className={`flex-1 p-6 transition-all duration-300 ${
-                          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-                        }`}
-                      >
-                                                    <div className="p-4 sm:p-6">
 
-        <div className="mb-6">
-          <h1 className="studio-heading break-words">
-            Dashboard / <span className="text-muted font-normal">Users</span>
-          </h1>
-          <p className="text-xs text-muted mt-0.5">
-            Manage user access and assigned clients
-          </p>
-        </div>
+                      <main className="min-w-0 flex-1">
+                                                    <div className="studio-page studio-analytics-page">
+          <button type="button" aria-label="Open navigation" onClick={() => setMobileSidebarOpen(true)} className="studio-menu-trigger min-[1201px]:hidden"><Menu size={18} /></button>
+
+        <header className="studio-analytics-heading"><div><h1 className="studio-heading">Users</h1><p className="mt-1.5 text-sm text-muted">Manage user access and assigned clients.</p></div></header>
 
         {message && (
-          <div className="bg-info/10 border border-info/20 rounded-lg px-4 py-2.5 mb-6">
+          <div role="status" className="studio-analytics-notice bg-info-wash">
             <p className="text-xs text-info">{message}</p>
           </div>
         )}
 
-        <section className="mb-6 overflow-hidden rounded-2xl border border-edge bg-tile shadow-sm">
-          <div className="flex items-start gap-3 border-b border-edge px-5 py-5 sm:px-6">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-action/10 text-accent-ink">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                className="h-5 w-5"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.1a8.4 8.4 0 0 0-3-.5c-3.3 0-6 1.8-6 4M12 14.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM19 8v6M22 11h-6" />
-              </svg>
+        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(360px,1fr)]">
+        <section className="studio-tile studio-analytics-panel min-w-0 p-4 sm:p-5">
+          <header className="studio-overview-card-header">
+            <h2><Users size={17} /> Users</h2>
+            <span className="text-xs text-muted">{filteredUsers.length} {filteredUsers.length === 1 ? "user" : "users"}</span>
+          </header>
+          <div className="relative my-4">
+            <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input type="search" aria-label="Search users" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search users or clients..." className="studio-field min-h-10 border-edge pl-9" />
+          </div>
+          {currentUsers.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-edge px-4 py-8 text-center text-sm text-muted">
+              {searchQuery ? "No users match your search." : "No users yet."}
+            </p>
+          ) : (
+            <ul role="list" className="divide-y divide-edge border-t border-edge">
+              {currentUsers.map((user) => (
+                <li key={user.id} className="flex flex-wrap items-start gap-3 py-4">
+                  <StudioAvatar name={user.name || user.email || "User"} className="studio-client-row-avatar" />
+                  <div className="min-w-0 flex-1 basis-40">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="break-words text-sm font-semibold text-ink">{user.name || user.email}</h3>
+                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${user.role === "admin" ? "bg-info-wash text-info" : "bg-good-wash text-good"}`}>
+                        {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
+                      </span>
+                    </div>
+                    <p className="mt-1 break-all text-xs text-muted">{user.email}</p>
+                    <p className="mt-1 break-words text-xs text-muted">
+                      {user.role === "admin" ? "All clients" : user.assignedClients?.length ? user.assignedClients.map((client: any) => client.name).join(", ") : "No clients assigned"}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button type="button" onClick={() => openEditUser(user)} aria-label={`Edit ${user.name || user.email}`} className="studio-secondary min-h-8 px-3 py-1 text-xs">Edit</button>
+                    <button type="button" onClick={() => deleteUser(user.id)} aria-label={`Delete ${user.name || user.email}`} className="studio-secondary min-h-8 px-3 py-1 text-xs text-accent-ink">Delete</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {filteredUsers.length > pageSize && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-edge pt-4">
+              <p className="text-xs text-muted">Showing {pageStartIndex + 1}-{pageEndIndex} of {filteredUsers.length}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 text-xs text-muted">Rows
+                  <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="rounded-lg border border-edge bg-sunken px-2 py-1.5 text-xs text-ink">
+                    {USER_PAGE_SIZE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                </label>
+                <button type="button" aria-label="Previous page" onClick={() => setPage(activePage - 1)} disabled={activePage === 1} className="studio-secondary size-8 min-h-0 p-0"><ChevronLeft size={15} /></button>
+                {paginationItems.map((item, index) => item === "ellipsis" ? <span key={`ellipsis-${index}`} className="px-1 text-xs text-muted">...</span> : <button key={item} type="button" aria-label={`Go to page ${item}`} aria-current={activePage === item ? "page" : undefined} onClick={() => setPage(item)} className={`studio-secondary size-8 min-h-0 p-0 text-xs ${activePage === item ? "bg-sunken" : ""}`}>{item}</button>)}
+                <button type="button" aria-label="Next page" onClick={() => setPage(activePage + 1)} disabled={activePage === totalPages} className="studio-secondary size-8 min-h-0 p-0"><ChevronRight size={15} /></button>
+              </div>
             </div>
-
+          )}
+        </section>
+        <section className="studio-tile studio-analytics-panel overflow-hidden">
+          <div className="studio-overview-card-header border-b border-edge px-5 py-5 sm:px-6">
             <div>
-              <h3 className="text-sm font-black text-ink">Add a new user</h3>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-ink"><UserPlus size={16} /> Add a new user</h2>
               <p className="mt-1 text-xs leading-5 text-muted">
                 Create their login and choose which client workspaces they can access.
               </p>
             </div>
           </div>
 
-          <div className="space-y-6 px-5 py-6 sm:px-6">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-5 px-5 py-5 sm:px-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
               <label className="block">
                 <span className="mb-2 block text-xs font-semibold text-ink">
                   Full name
@@ -336,7 +373,7 @@ if (status === "loading" || (isAdmin && loading)) {
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Enter full name"
                   autoComplete="name"
-                  className="w-full rounded-xl border border-edge bg-canvas px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-coral focus:bg-tile focus:ring-4 focus:ring-coral/10"
+                  className="studio-field border-edge"
                 />
               </label>
 
@@ -350,7 +387,7 @@ if (status === "loading" || (isAdmin && loading)) {
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   placeholder="name@company.com"
                   autoComplete="email"
-                  className="w-full rounded-xl border border-edge bg-canvas px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-coral focus:bg-tile focus:ring-4 focus:ring-coral/10"
+                  className="studio-field border-edge"
                 />
               </label>
 
@@ -365,7 +402,7 @@ if (status === "loading" || (isAdmin && loading)) {
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
                     placeholder="Create a secure password"
                     autoComplete="new-password"
-                    className="w-full rounded-xl border border-edge bg-canvas py-3 pl-4 pr-20 text-sm text-ink outline-none transition placeholder:text-muted focus:border-coral focus:bg-tile focus:ring-4 focus:ring-coral/10"
+                    className="studio-field border-edge pr-20"
                   />
                   <button
                     type="button"
@@ -381,14 +418,17 @@ if (status === "loading" || (isAdmin && loading)) {
                 <span className="mb-2 block text-xs font-semibold text-ink">
                   Account role
                 </span>
+                <div className="relative">
                 <select
                   value={form.role}
                   onChange={(e) => changeRole(e.target.value)}
-                  className="w-full rounded-xl border border-edge bg-canvas px-4 py-3 text-sm text-ink outline-none transition focus:border-coral focus:bg-tile focus:ring-4 focus:ring-coral/10"
+                  className="studio-field appearance-none border-edge pr-10"
                 >
                   <option value="user">User — assigned clients only</option>
                   <option value="admin">Admin — full management access</option>
                 </select>
+                <ChevronDown aria-hidden="true" size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
+                </div>
               </label>
             </div>
 
@@ -416,99 +456,50 @@ if (status === "loading" || (isAdmin && loading)) {
                 </div>
               </div>
             ) : (
-            <div className="rounded-2xl border border-edge bg-canvas p-4 sm:p-5">
-              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-xs font-black text-ink">Client access</h4>
-                    <span className="rounded-full border border-edge bg-tile px-2 py-0.5 text-[10px] font-semibold text-muted">
-                      {form.clientIds.length} selected
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted">
-                    Select the client dashboards this user is allowed to view.
-                  </p>
-                </div>
-
+            <fieldset aria-label="Client access" className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">Client access</span>
                 {clients.length > 0 && (
                   <div className="flex items-center gap-3 text-xs font-semibold">
-                    <button
-                      type="button"
-                      onClick={selectAllClients}
-                      className="text-accent-ink transition hover:opacity-75"
-                    >
-                      Select all
-                    </button>
-                    <span className="h-3 w-px bg-edge" />
-                    <button
-                      type="button"
-                      onClick={clearSelectedClients}
-                      className="text-muted transition hover:text-ink"
-                    >
-                      Clear
-                    </button>
+                    <span className="text-muted">{form.clientIds.length} selected</span>
+                    <button type="button" onClick={selectAllClients} className="text-accent-ink hover:underline">Select all</button>
+                    <button type="button" onClick={clearSelectedClients} className="text-muted hover:text-ink">Clear</button>
                   </div>
                 )}
               </div>
-
+              <p className="mt-1 text-xs text-muted">Choose the workspaces this user can access.</p>
               {clients.length > 0 ? (
                 <>
-                  <div className="relative mb-3">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
-                    <input
-                      type="search"
-                      value={clientSearchQuery}
-                      onChange={(event) => setClientSearchQuery(event.target.value)}
-                      placeholder="Search clients..."
-                      className="w-full rounded-lg border border-edge bg-tile py-2 pl-9 pr-3 text-xs text-ink outline-none focus:border-coral focus:ring-2 focus:ring-coral/10"
-                    />
-                  </div>
-                  <div className="overflow-x-auto rounded-xl border border-edge bg-tile">
-                    <table className="w-full min-w-[420px] text-xs">
-                      <thead>
-                        <tr className="border-b border-edge text-left text-[10px] uppercase text-muted">
-                          <th className="w-12 px-3 py-2">Select</th>
-                          <th className="px-3 py-2">Client</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredClientOptions.length ? filteredClientOptions.map((client) => {
-                          const selected = form.clientIds.includes(client.id);
-                          return (
-                            <tr key={client.id} className="border-b border-edge last:border-0 hover:bg-canvas">
-                              <td className="px-3 py-2.5">
-                                <input type="checkbox" checked={selected} onChange={() => toggleClient(client.id)} className="h-4 w-4 accent-coral" />
-                              </td>
-                              <td className="px-3 py-2.5 font-medium text-ink">{client.name}</td>
-                            </tr>
-                          );
-                        }) : (
-                          <tr><td colSpan={2} className="px-3 py-6 text-center text-muted">No clients match your search.</td></tr>
-                        )}
-                      </tbody>
-                    </table>
+                  {clients.length > 5 && (
+                    <div className="relative mt-3">
+                      <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                      <input type="search" aria-label="Search clients" value={clientSearchQuery} onChange={(event) => setClientSearchQuery(event.target.value)} placeholder="Search clients..." className="studio-field min-h-10 border-edge pl-9" />
+                    </div>
+                  )}
+                  <div className="mt-3 max-h-56 overflow-y-auto rounded-xl border border-edge">
+                    {filteredClientOptions.length ? filteredClientOptions.map((client) => (
+                      <label key={client.id} className="flex cursor-pointer items-center gap-3 border-b border-edge px-3 py-2.5 last:border-0 hover:bg-sunken">
+                        <StudioAvatar name={client.name || "Client"} className="studio-client-row-avatar" />
+                        <span className="min-w-0 flex-1 break-words text-sm font-medium text-ink">{client.name}</span>
+                        <input type="checkbox" checked={form.clientIds.includes(client.id)} onChange={() => toggleClient(client.id)} className="h-4 w-4 shrink-0 accent-coral" />
+                      </label>
+                    )) : (
+                      <p className="px-3 py-6 text-center text-xs text-muted">No clients match your search.</p>
+                    )}
                   </div>
                 </>
               ) : (
-                <div className="rounded-xl border border-dashed border-edge bg-tile px-4 py-8 text-center">
-                  <p className="text-xs font-semibold text-ink">No clients available</p>
-                  <p className="mt-1 text-xs text-muted">
-                    Add a client first, then return here to assign access.
-                  </p>
-                </div>
+                <p className="mt-3 rounded-xl border border-dashed border-edge px-4 py-6 text-center text-xs text-muted">No clients available. Add a client to assign access.</p>
               )}
-            </div>
+            </fieldset>
             )}
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-edge bg-canvas/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p className="text-xs text-muted">
-              The user can be edited or reassigned at any time.
-            </p>
+          <div className="flex justify-end border-t border-edge px-5 py-4 sm:px-6">
             <button
               type="button"
               onClick={createUser}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-action px-5 py-2.5 text-xs font-bold text-on-action shadow-sm transition hover:bg-action-hover focus:outline-none focus:ring-4 focus:ring-coral/20"
+              className="studio-primary"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -525,241 +516,80 @@ if (status === "loading" || (isAdmin && loading)) {
           </div>
         </section>
 
-          {/* Search Bar */}
-<div className="studio-tile shadow-sm p-4 mb-4">
-  <div className="relative w-full">
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-muted"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={2}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"
-      />
-    </svg>
-
-    <input
-      type="text"
-      value={searchQuery}
-      onChange={(e) => setSearchQuery(e.target.value)}
-      placeholder="Search users..."
-className="w-full border border-edge rounded-xl pl-11 pr-4 py-2.5 text-sm bg-canvas text-ink focus:bg-tile focus:outline-none focus:ring-2 focus:ring-coral transition"    />
-  </div>
-</div>
-
-        <div className="studio-tile shadow-sm">
-          <div className="px-5 py-4 border-b border-edge">
-            <h3 className="text-sm font-black text-ink">Existing Users</h3>
-          </div>
-
-<div className="overflow-x-auto">
-  <table className="min-w-[900px] w-full">            <thead>
-              <tr className="border-b border-edge">
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Name</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Email</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Role</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Clients</th>
-                <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase">Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {currentUsers.map((user) => (
-                <tr key={user.id} className="border-b border-edge last:border-0">
-                  <td className="px-5 py-3 text-sm font-medium text-ink">
-                    {user.name}
-                  </td>
-                  <td className="px-5 py-3 text-sm text-muted">
-                    {user.email}
-                  </td>
-                  <td className="px-5 py-3">
-                    <span
-  className={`px-2 py-1 rounded-full text-xs font-semibold ${
-    user.role === "admin"
-      ? "bg-info/15 text-info"
-      : "bg-good/15 text-good"
-  }`}
->
-  {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
-</span>
-                  </td>
-
-                  
-                  <td className="px-5 py-3 text-sm text-muted">
-                    {user.role === "admin"
-                      ? "All clients"
-                      : user.assignedClients?.length
-                      ? user.assignedClients.map((client: any) => client.name).join(", ")
-                      : "No clients assigned"}
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => openEditUser(user)}
-                        className="text-xs font-semibold text-muted
- hover:underline"
-                      >
-                        Edit
-                      </button>
-
-                      <button
-                        onClick={() => deleteUser(user.id)}
-                        className="text-xs font-semibold text-accent-ink hover:underline"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-          {!loading && filteredUsers.length > pageSize && (
-            <div className="flex flex-col gap-3 border-t border-edge px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs font-semibold font-mono tabular-nums text-muted">
-                Showing {(pageStartIndex + 1).toLocaleString()}-{pageEndIndex.toLocaleString()} of {filteredUsers.length.toLocaleString()}
-              </p>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <label className="flex items-center gap-2 text-xs font-semibold text-muted">
-                  Rows
-                  <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }} className="h-8 rounded-lg border border-edge bg-canvas px-2 text-xs text-ink">
-                    {USER_PAGE_SIZE_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
-                  </select>
-                </label>
-                <div className="flex items-center gap-1">
-                  <button type="button" aria-label="Previous page" onClick={() => setPage(activePage - 1)} disabled={activePage === 1} className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-ink disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
-                  {paginationItems.map((item, index) => item === "ellipsis" ? <span key={`ellipsis-${index}`} className="flex h-8 min-w-8 items-center justify-center px-1 text-xs text-muted">...</span> : <button key={item} type="button" aria-label={`Go to page ${item}`} aria-current={activePage === item ? "page" : undefined} onClick={() => setPage(item)} className={`h-8 min-w-8 rounded-lg border px-2 text-xs font-semibold ${activePage === item ? "border-coral bg-action text-on-action" : "border-edge text-ink"}`}>{item}</button>)}
-                  <button type="button" aria-label="Next page" onClick={() => setPage(activePage + 1)} disabled={activePage === totalPages} className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-ink disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {editingUser && (
-          <div className="fixed inset-0 bg-veil z-50 flex items-center justify-center px-4">
-            <div className="bg-tile rounded-xl shadow-lg border border-edge w-full max-w-2xl p-6">
-              <div className="flex items-center justify-between mb-5">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-veil p-4 backdrop-blur-[2px]">
+            <div role="dialog" aria-modal="true" aria-labelledby="edit-user-title" className="studio-tile flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden shadow-lg">
+              <header className="studio-overview-card-header border-b border-edge px-5 py-5 sm:px-6">
                 <div>
-                  <h3 className="text-sm font-black text-ink">Edit User</h3>
-                  <p className="text-xs text-muted mt-1">
-                    Update user details and assigned clients
-                  </p>
+                  <h2 id="edit-user-title"><Users size={17} /> Edit user</h2>
+                  <p className="mt-1 text-xs text-muted">Update account details and client access.</p>
                 </div>
-
-                <button
-                  onClick={() => setEditingUser(null)}
-                  className="text-xs text-muted hover:text-ink"
-                >
-                  Close
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-                <input
-                  value={editForm.name}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, name: e.target.value })
-                  }
-                  placeholder="Name"
-className="border border-edge bg-tile text-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral"                />
-
-                <input
-                  value={editForm.email}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, email: e.target.value })
-                  }
-                  placeholder="Email"
-className="border border-edge bg-tile text-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral"                />
-
-                <input
-                  type="password"
-                  value={editForm.password}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, password: e.target.value })
-                  }
-                  placeholder="New password, leave blank to keep current"
-className="border border-edge bg-tile text-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral"                />
-
-                <select
-                  value={editForm.role}
-                  onChange={(e) => changeEditRole(e.target.value)}
-className="border border-edge bg-tile text-ink rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-coral"                >
-                  <option value="user">User</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-
-              {editForm.role === "admin" ? (
-                <div className="mb-5 rounded-xl border border-coral/25 bg-action/5 px-4 py-3">
-                  <p className="text-xs font-semibold text-ink">
-                    Full client access
-                  </p>
-                  <p className="mt-1 text-xs text-muted">
-                    Administrators automatically have access to all client workspaces.
-                  </p>
+              </header>
+              <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+                {message && <p role="alert" className="studio-analytics-notice bg-accent-wash text-accent-ink">{message}</p>}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="grid gap-1.5 text-xs font-semibold text-ink">
+                    Full name
+                    <input value={editForm.name} onChange={(event) => setEditForm({ ...editForm, name: event.target.value })} autoComplete="name" className="studio-field border-edge" />
+                  </label>
+                  <label className="grid gap-1.5 text-xs font-semibold text-ink">
+                    Email address
+                    <input type="email" value={editForm.email} onChange={(event) => setEditForm({ ...editForm, email: event.target.value })} autoComplete="email" className="studio-field border-edge" />
+                  </label>
+                  <label className="grid content-start gap-1.5 text-xs font-semibold text-ink">
+                    New password
+                    <input type="password" value={editForm.password} onChange={(event) => setEditForm({ ...editForm, password: event.target.value })} autoComplete="new-password" aria-describedby="edit-password-hint" className="studio-field border-edge" />
+                    <span id="edit-password-hint" className="font-normal text-muted">Leave blank to keep current password</span>
+                  </label>
+                  <label className="grid content-start gap-1.5 text-xs font-semibold text-ink">
+                    Account role
+                    <span className="relative block">
+                    <select value={editForm.role} onChange={(event) => changeEditRole(event.target.value)} className="studio-field appearance-none border-edge pr-10">
+                      <option value="user">User - assigned clients only</option>
+                      <option value="admin">Admin - full management access</option>
+                    </select>
+                    <ChevronDown aria-hidden="true" size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
+                    </span>
+                  </label>
                 </div>
-              ) : (
-              <div className="mb-5">
-                <p className="text-xs font-semibold text-muted mb-2">
-                  Visible Clients
-                </p>
-
-                <div className="relative mb-3">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
-                  <input
-                    type="search"
-                    value={editClientSearchQuery}
-                    onChange={(event) => setEditClientSearchQuery(event.target.value)}
-                    placeholder="Search clients..."
-                    className="w-full rounded-lg border border-edge bg-tile py-2 pl-9 pr-3 text-xs text-ink outline-none focus:border-coral focus:ring-2 focus:ring-coral/10"
-                  />
-                </div>
-                <div className="max-h-56 overflow-auto rounded-xl border border-edge bg-tile">
-                  <table className="w-full min-w-[420px] text-xs">
-                    <thead>
-                      <tr className="border-b border-edge text-left text-[10px] uppercase text-muted">
-                        <th className="w-12 px-3 py-2">Select</th>
-                        <th className="px-3 py-2">Client</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredEditClientOptions.length ? filteredEditClientOptions.map((client) => (
-                        <tr key={client.id} className="border-b border-edge last:border-0 hover:bg-canvas">
-                          <td className="px-3 py-2.5">
-                            <input type="checkbox" checked={editForm.clientIds.includes(client.id)} onChange={() => toggleEditClient(client.id)} className="h-4 w-4 accent-coral" />
-                          </td>
-                          <td className="px-3 py-2.5 font-medium text-ink">{client.name}</td>
-                        </tr>
-                      )) : (
-                        <tr><td colSpan={2} className="px-3 py-6 text-center text-muted">No clients match your search.</td></tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                {editForm.role === "admin" ? (
+                  <div className="rounded-xl border border-[var(--studio-coral-edge)] bg-accent-wash px-4 py-3">
+                    <p className="text-sm font-semibold text-ink">Full client access</p>
+                    <p className="mt-1 text-xs text-muted">Administrators automatically have access to all client workspaces.</p>
+                  </div>
+                ) : (
+                  <fieldset aria-label="Client access" className="min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-ink">Client access</span>
+                      <span className="text-xs text-muted">{editForm.clientIds.length} selected</span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted">Choose the workspaces this user can access.</p>
+                    {clients.length > 5 && (
+                      <div className="relative mt-3">
+                        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                        <input type="search" aria-label="Search clients" value={editClientSearchQuery} onChange={(event) => setEditClientSearchQuery(event.target.value)} placeholder="Search clients..." className="studio-field min-h-10 border-edge pl-9" />
+                      </div>
+                    )}
+                    {clients.length > 0 ? (
+                      <div className="mt-3 max-h-56 overflow-y-auto rounded-xl border border-edge">
+                        {filteredEditClientOptions.length ? filteredEditClientOptions.map((client) => (
+                          <label key={client.id} className="flex cursor-pointer items-center gap-3 border-b border-edge px-3 py-2.5 last:border-0 hover:bg-sunken">
+                            <StudioAvatar name={client.name || "Client"} className="studio-client-row-avatar" />
+                            <span className="min-w-0 flex-1 break-words text-sm font-medium text-ink">{client.name}</span>
+                            <input type="checkbox" checked={editForm.clientIds.includes(client.id)} onChange={() => toggleEditClient(client.id)} className="h-4 w-4 shrink-0 accent-coral" />
+                          </label>
+                        )) : <p className="px-3 py-6 text-center text-xs text-muted">No clients match your search.</p>}
+                      </div>
+                    ) : <p className="mt-3 rounded-xl border border-dashed border-edge px-4 py-6 text-center text-xs text-muted">No clients available.</p>}
+                  </fieldset>
+                )}
               </div>
-              )}
-
-              <div className="flex justify-end gap-2">
-                <button
-                  onClick={() => setEditingUser(null)}
-            className="px-4 py-2 rounded-full border border-edge text-xs font-semibold text-muted hover:text-ink hover:bg-canvas"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  onClick={updateUser}
-className="px-4 py-2 rounded-full bg-action hover:bg-action-hover text-on-action text-xs font-semibold transition"                >
-                  Save Changes
-                </button>
-              </div>
+              <footer className="flex flex-wrap justify-end gap-2 border-t border-edge px-5 py-4 sm:px-6">
+                <button type="button" onClick={() => setEditingUser(null)} className="studio-secondary">Cancel</button>
+                <button type="button" onClick={updateUser} className="studio-primary">Save changes</button>
+              </footer>
             </div>
           </div>
         )}
@@ -768,3 +598,4 @@ className="px-4 py-2 rounded-full bg-action hover:bg-action-hover text-on-action
     </div>
   );
 }
+
