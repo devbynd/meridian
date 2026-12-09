@@ -292,18 +292,18 @@ function GoogleCampaignReportContent() {
 
   if (status === "loading" || loading)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
+      <div className="flex min-h-screen items-center justify-center bg-sunken text-sm text-muted">
         Preparing Google Ads campaign report...
       </div>
     );
 
   return (
-    <div className="min-h-screen bg-slate-100 px-4 py-8 text-slate-950 sm:px-8">
+    <div className="min-h-screen bg-sunken px-4 py-8 text-ink sm:px-8">
       <div className="no-export mx-auto mb-4 flex max-w-6xl items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => window.close()}
-          className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+          className="rounded-full border border-edge bg-tile px-4 py-2 text-xs font-semibold text-ink"
         >
           Close
         </button>
@@ -311,36 +311,36 @@ function GoogleCampaignReportContent() {
           type="button"
           onClick={downloadPdf}
           disabled={exporting || !!error}
-          className="rounded-full bg-[#FF5851] px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+          className="rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action disabled:opacity-50"
         >
           {exporting ? "Creating PDF..." : "Download PDF"}
         </button>
       </div>
       {exportError && (
-        <div className="no-export mx-auto mb-4 max-w-6xl rounded-xl border border-red-200 bg-white px-4 py-3 text-sm text-red-700">
+        <div className="no-export mx-auto mb-4 max-w-6xl rounded-xl border border-edge bg-tile px-4 py-3 text-sm text-accent-ink">
           {exportError}
         </div>
       )}
       {error ? (
-        <div className="mx-auto max-w-6xl rounded-xl border border-red-200 bg-white p-8 text-sm text-red-700">
+        <div className="mx-auto max-w-6xl rounded-xl border border-edge bg-tile p-8 text-sm text-accent-ink">
           {error}
         </div>
       ) : (
-        <div className="mx-auto max-w-6xl bg-white p-8 sm:p-10">
+        <div className="mx-auto max-w-6xl bg-tile p-8 sm:p-10">
           <header
-            className="mb-8 border-b border-slate-200 pb-6"
+            className="mb-8 border-b border-edge pb-6"
             data-pdf-section
           >
-            <p className="text-sm font-black tracking-[0.18em] text-[#FF5851]">
+            <p className="text-sm font-black tracking-[0.18em] text-accent-ink">
               MERIDIAN · GOOGLE ADS
             </p>
             <h1 className="mt-2 text-3xl font-black">
               {campaign?.campaignName || "Campaign Report"}
             </h1>
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-muted">
               {title(campaign?.channelType)} · ID {campaignId}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted">
               {formatDate(start)} to {formatDate(end)}
             </p>
           </header>
@@ -352,9 +352,9 @@ function GoogleCampaignReportContent() {
                 {kpiMetrics.map((metric) => (
                   <div
                     key={metric}
-                    className="rounded-xl border border-slate-200 p-5"
+                    className="rounded-xl border border-edge p-5"
                   >
-                    <p className="text-xs font-semibold text-slate-500">
+                    <p className="text-xs font-semibold text-muted">
                       {label(metric)}
                     </p>
                     <p className="mt-2 text-2xl font-black">
@@ -369,7 +369,7 @@ function GoogleCampaignReportContent() {
           {chartMetrics.map((metric) => (
             <section key={metric} className="mb-10" data-pdf-section>
               <h2 className="text-lg font-black">{label(metric)} Over Time</h2>
-              <p className="mb-5 mt-1 text-xs text-slate-500">
+              <p className="mb-5 mt-1 text-xs text-muted">
                 Daily {label(metric).toLowerCase()}
               </p>
               {daily.length ? (
@@ -379,7 +379,7 @@ function GoogleCampaignReportContent() {
                       data={daily}
                       margin={{ top: 10, right: 24, left: 8, bottom: 5 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--studio-edge)" />
                       <XAxis
                         dataKey="date"
                         tickFormatter={(value) =>
@@ -398,7 +398,7 @@ function GoogleCampaignReportContent() {
                       <Line
                         type="monotone"
                         dataKey={metric}
-                        stroke="#FF5851"
+                        stroke="var(--studio-accent)"
                         strokeWidth={2.5}
                         dot={false}
                       />
@@ -406,7 +406,7 @@ function GoogleCampaignReportContent() {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="rounded-xl bg-slate-50 py-16 text-center text-sm text-slate-400">
+                <div className="rounded-xl bg-canvas py-16 text-center text-sm text-muted">
                   No performance data for this date range.
                 </div>
               )}
@@ -426,9 +426,9 @@ function GoogleCampaignReportContent() {
                 Daily Performance
                 {tableMetrics.length > 4 ? ` ${index + 1}` : ""}
               </h2>
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="overflow-hidden rounded-xl border border-edge">
                 <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500">
+                  <thead className="bg-canvas text-xs text-muted">
                     <tr>
                       <th className="px-4 py-3 text-left">Date</th>
                       {metricGroup.map((metric) => (
@@ -440,7 +440,7 @@ function GoogleCampaignReportContent() {
                   </thead>
                   <tbody>
                     {daily.map((row) => (
-                      <tr key={row.date} className="border-t border-slate-200">
+                      <tr key={row.date} className="border-t border-edge">
                         <td className="px-4 py-3">{formatDate(row.date)}</td>
                         {metricGroup.map((metric) => (
                           <td key={metric} className="px-4 py-3 text-right">
@@ -458,12 +458,12 @@ function GoogleCampaignReportContent() {
           {sections.has("adGroupsTable") && (
             <section className="mb-10" data-pdf-section>
               <h2 className="mb-1 text-lg font-black">Ad Groups</h2>
-              <p className="mb-4 text-xs text-slate-500">
+              <p className="mb-4 text-xs text-muted">
                 {adGroups.length} ad group{adGroups.length === 1 ? "" : "s"}
               </p>
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="overflow-hidden rounded-xl border border-edge">
                 <table className="w-full text-[10px]">
-                  <thead className="bg-slate-50 text-slate-500">
+                  <thead className="bg-canvas text-muted">
                     <tr>
                       <th className="px-3 py-3 text-left">Name</th>
                       <th className="px-3 py-3 text-left">Status</th>
@@ -479,11 +479,11 @@ function GoogleCampaignReportContent() {
                       adGroups.map((row) => (
                         <tr
                           key={row.adGroupId}
-                          className="border-t border-slate-200"
+                          className="border-t border-edge"
                         >
                           <td className="max-w-[240px] px-3 py-3">
                             <p className="font-semibold">{row.adGroupName}</p>
-                            <p className="mt-0.5 text-[9px] text-slate-400">
+                            <p className="mt-0.5 text-[9px] text-muted">
                               ID {row.adGroupId}
                             </p>
                           </td>
@@ -499,7 +499,7 @@ function GoogleCampaignReportContent() {
                       <tr>
                         <td
                           colSpan={adGroupColumns.length + 2}
-                          className="px-3 py-10 text-center text-slate-400"
+                          className="px-3 py-10 text-center text-muted"
                         >
                           No ad groups available for this report.
                         </td>

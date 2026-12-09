@@ -24,7 +24,7 @@ export default function GoogleAdsViewTabs({
 
   return (
     <nav aria-label="Google Ads views" className="mb-6 overflow-x-auto">
-      <div className="inline-flex min-w-full rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-1 shadow-sm sm:min-w-0">
+      <div className="inline-flex min-w-full rounded-xl border border-edge bg-tile p-1 shadow-sm sm:min-w-0">
         {VIEWS.map((view) => {
           const selected = view.id === active;
 
@@ -35,8 +35,8 @@ export default function GoogleAdsViewTabs({
               aria-current={selected ? "page" : undefined}
               className={`flex-1 whitespace-nowrap rounded-lg px-5 py-2 text-center text-xs font-semibold transition sm:flex-none ${
                 selected
-                  ? "bg-[var(--primary)] text-white shadow-sm"
-                  : "text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+                  ? "bg-action text-on-action shadow-sm"
+                  : "text-muted hover:bg-canvas hover:text-ink"
               }`}
             >
               {view.label}

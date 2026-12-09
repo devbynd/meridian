@@ -1,6 +1,6 @@
 "use client";
 
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import GoogleAdsViewTabs from "@/components/google-ads-view-tabs";
 import KeywordTableSkeleton from "@/components/skeletons/KeywordTableSkeleton";
 import {
@@ -87,9 +87,9 @@ const EMPTY = {
 };
 
 const controlClass =
-  "h-8 w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 text-xs text-[var(--text-main)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10";
+  "h-8 w-full rounded-lg border border-edge bg-canvas px-3 text-xs text-ink outline-none transition placeholder:text-muted focus:border-coral focus:ring-2 focus:ring-coral/10";
 const textareaClass =
-  "w-full resize-y rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs leading-5 text-[var(--text-main)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full resize-y rounded-lg border border-edge bg-canvas px-3 py-2 text-xs leading-5 text-ink outline-none transition placeholder:text-muted focus:border-coral focus:ring-2 focus:ring-coral/10 disabled:cursor-not-allowed disabled:opacity-50";
 
 const splitLines = (value: string) =>
   value.split(/\r?\n/).map((item) => item.trim());
@@ -126,7 +126,7 @@ const DEFAULT_PAGE_SIZE = 25;
 function KeywordListContent() {
   const clientId = useSearchParams().get("clientId");
   const fileRef = useRef<HTMLInputElement>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [rows, setRows] = useState<Keyword[]>([]);
   const [dailyBudget, setDailyBudget] = useState("0");
@@ -665,7 +665,7 @@ const blob = new Blob([csvContent], {
   };
 
   return (
-    <div className="flex min-h-screen min-w-0 bg-[var(--app-bg)] text-[var(--text-main)]">
+    <div className="flex min-h-screen min-w-0 bg-canvas text-ink">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((v) => !v)}
@@ -682,18 +682,18 @@ const blob = new Blob([csvContent], {
                 type="button"
                 onClick={() => setMobileSidebarOpen(true)}
                 aria-label="Open navigation"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge bg-tile text-ink shadow-sm transition hover:bg-sunken min-[1201px]:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
               <div className="min-w-0">
-                <h1 className="text-lg font-black text-[var(--text-main)]">
+                <h1 className="studio-heading break-words">
                   Dashboard / Ads / Google Ads /{" "}
-                  <span className="font-normal text-[var(--text-muted)]">
+                  <span className="font-normal text-muted">
                     Keyword List
                   </span>
                 </h1>
-                <p className="mt-0.5 max-w-3xl text-xs text-[var(--text-muted)]">
+                <p className="mt-0.5 max-w-3xl text-xs text-muted">
                   Manage and compare keyword opportunities for the selected
                   client.
                 </p>
@@ -709,36 +709,36 @@ const blob = new Blob([csvContent], {
               />
               <button
                 onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] sm:py-1.5"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-edge bg-tile px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-canvas sm:py-1.5"
               >
                 <Upload className="h-3.5 w-3.5" /> Import
               </button>
               <button
                 onClick={exportCsv}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] sm:py-1.5"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-edge bg-tile px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-canvas sm:py-1.5"
               >
                 <Download className="h-3.5 w-3.5" /> Export
               </button>
               <button
                 type="button"
                 onClick={openMetricsModal}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--primary)]/40 bg-[var(--primary)]/[0.06] px-3.5 py-2 text-xs font-semibold text-[var(--primary)] transition hover:bg-[var(--primary)]/10 sm:py-1.5"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-coral/40 bg-action/[0.06] px-3.5 py-2 text-xs font-semibold text-accent-ink transition hover:bg-action/10 sm:py-1.5"
               >
                 <Settings2 className="h-3.5 w-3.5" /> Customize Metrics
-                <span className="rounded-full bg-[var(--card-bg)] px-1.5 py-0.5 text-[10px]">
+                <span className="rounded-full bg-tile px-1.5 py-0.5 text-[10px]">
                   {selectedMetricColumns.length}
                 </span>
               </button>
               <button
                 onClick={openSettings}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] sm:py-1.5"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-edge bg-tile px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-canvas sm:py-1.5"
               >
                 <Settings2 className="h-3.5 w-3.5" /> Settings
               </button>
               <button
                 onClick={() => void syncMetrics()}
                 disabled={syncing || !rows.length}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:cursor-not-allowed disabled:opacity-50 sm:py-1.5"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-edge bg-tile px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50 sm:py-1.5"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`}
@@ -753,7 +753,7 @@ const blob = new Blob([csvContent], {
                     ? undefined
                     : "Add a Google search location in Settings first"
                 }
-                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1 sm:py-1.5"
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1 sm:py-1.5"
               >
                 <Plus className="h-3.5 w-3.5" /> Add Keyword
               </button>
@@ -767,20 +767,20 @@ const blob = new Blob([csvContent], {
           )}
           {message && <Notice text={message} onClose={() => setMessage("")} />}
 
-          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+          <section className="mb-4 studio-tile p-4 shadow-sm sm:p-5">
             <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-sm font-black text-[var(--text-main)]">
+                <h2 className="text-sm font-black text-ink">
                   Filters & Budget
                 </h2>
-                <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                <p className="mt-0.5 text-[10px] text-muted">
                   Refine the list or update the client’s planning budget.
                 </p>
               </div>
               {hasActiveFilters && (
                 <button
                   onClick={clearFilters}
-                  className="text-xs font-semibold text-[var(--primary)] hover:underline"
+                  className="text-xs font-semibold text-accent-ink hover:underline"
                 >
                   Clear filters
                 </button>
@@ -798,7 +798,7 @@ const blob = new Blob([csvContent], {
                   />
                   <button
                     onClick={() => void saveBudget()}
-                    className="shrink-0 rounded-full bg-[var(--primary)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[var(--primary-hover)]"
+                    className="shrink-0 rounded-full bg-action px-3.5 py-1.5 text-xs font-semibold text-on-action transition hover:bg-action-hover"
                   >
                     Save
                   </button>
@@ -840,7 +840,7 @@ const blob = new Blob([csvContent], {
               )}
               <Field label="Search">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
                   <input
                     value={query}
                     onChange={(e) => {
@@ -857,7 +857,7 @@ const blob = new Blob([csvContent], {
                         setQuery("");
                         setPage(1);
                       }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-[var(--text-muted)] hover:bg-[var(--card-bg)] hover:text-[var(--text-main)]"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:bg-tile hover:text-ink"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -867,23 +867,23 @@ const blob = new Blob([csvContent], {
             </div>
           </section>
 
-          <section className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+          <section className="min-w-0 overflow-hidden studio-tile p-4 shadow-sm sm:p-5">
             <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-sm font-black text-[var(--text-main)]">
+                <h2 className="text-sm font-black text-ink">
                   Keywords
                 </h2>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                <p className="mt-0.5 text-xs text-muted">
                   Sorted by highest 12-month search volume.
                 </p>
               </div>
-              <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+              <span className="text-xs font-semibold font-mono tabular-nums text-muted">
                 {displayedRows.length.toLocaleString()} results
               </span>
             </div>
             {selectedIds.length > 0 && (
-              <div className="mb-3 flex flex-col gap-2 rounded-lg border border-[var(--primary)]/20 bg-[var(--primary)]/[0.06] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs font-semibold text-[var(--text-main)]">
+              <div className="mb-3 flex flex-col gap-2 rounded-lg border border-coral/20 bg-action/[0.06] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-semibold text-ink">
                   {selectedIds.length.toLocaleString()}{" "}
                   {selectedIds.length === 1 ? "keyword" : "keywords"} selected
                 </p>
@@ -897,8 +897,8 @@ const blob = new Blob([csvContent], {
                     }}
                     className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                       showSelectedOnly
-                        ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                        : "border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] hover:border-[var(--primary)]/40"
+                        ? "border-coral bg-action text-on-action"
+                        : "border-edge bg-tile text-ink hover:border-coral/40"
                     }`}
                   >
                     {showSelectedOnly
@@ -908,7 +908,7 @@ const blob = new Blob([csvContent], {
                   <button
                     type="button"
                     onClick={clearSelection}
-                    className="px-1 py-1 text-[11px] font-semibold text-[var(--primary)] hover:underline"
+                    className="px-1 py-1 text-[11px] font-semibold text-accent-ink hover:underline"
                   >
                     Clear selection
                   </button>
@@ -922,7 +922,7 @@ const blob = new Blob([csvContent], {
                   minWidth: `${Math.max(760, 520 + selectedMetricColumns.length * 115)}px`,
                 }}
               >
-                <thead className="border-b border-[var(--border-soft)] text-[var(--text-muted)]">
+                <thead className="border-b border-edge text-muted">
                   <tr>
                     <th className="w-9 py-2 pr-3">
                       <input
@@ -932,7 +932,7 @@ const blob = new Blob([csvContent], {
                         checked={allVisibleSelected}
                         disabled={!currentPageRows.length}
                         onChange={toggleAllVisible}
-                        className="h-3.5 w-3.5 cursor-pointer rounded border-[var(--border-soft)] accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="h-3.5 w-3.5 cursor-pointer rounded border-edge accent-coral disabled:cursor-not-allowed disabled:opacity-40"
                       />
                     </th>
                     {columnLabels.map((label) => (
@@ -945,7 +945,7 @@ const blob = new Blob([csvContent], {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-soft)]">
+                <tbody className="divide-y divide-edge">
                   {currentPageRows.map((row) => {
                     const change = getVolumeChange(row);
                     const budget = Number(dailyBudget);
@@ -958,8 +958,8 @@ const blob = new Blob([csvContent], {
                         key={row.id}
                         className={`group transition-colors ${
                           selectedIdSet.has(row.id)
-                            ? "bg-[var(--primary)]/[0.04]"
-                            : "hover:bg-[var(--app-bg)]"
+                            ? "bg-action/[0.04]"
+                            : "hover:bg-canvas"
                         }`}
                       >
                         <td className="w-9 py-2.5 pr-3">
@@ -968,10 +968,10 @@ const blob = new Blob([csvContent], {
                             aria-label={`Select ${row.keyword}`}
                             checked={selectedIdSet.has(row.id)}
                             onChange={() => toggleKeyword(row.id)}
-                            className="h-3.5 w-3.5 cursor-pointer rounded border-[var(--border-soft)] accent-[var(--primary)]"
+                            className="h-3.5 w-3.5 cursor-pointer rounded border-edge accent-coral"
                           />
                         </td>
-                        <td className="max-w-[240px] px-3 py-2.5 font-semibold leading-4 text-[var(--text-main)]">
+                        <td className="max-w-[240px] px-3 py-2.5 font-semibold leading-4 text-ink">
                           {row.keyword}
                         </td>
                         {settings.primaryFieldEnabled && (
@@ -1034,14 +1034,14 @@ const blob = new Blob([csvContent], {
                             <button
                               aria-label="Edit keyword"
                               onClick={() => openForm(row)}
-                              className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-950"
+                              className="rounded-md p-1.5 text-muted transition hover:bg-sunken hover:text-ink"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
                             <button
                               aria-label="Delete keyword"
                               onClick={() => void remove(row.id)}
-                              className="rounded-md p-1.5 text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+                              className="rounded-md p-1.5 text-muted transition hover:bg-accent-wash hover:text-accent-ink"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1054,7 +1054,7 @@ const blob = new Blob([csvContent], {
                     <tr>
                       <td
                         colSpan={columnLabels.length + 1}
-                        className="px-5 py-12 text-center text-xs text-[var(--text-muted)]"
+                        className="px-5 py-12 text-center text-xs text-muted"
                       >
                         {showSelectedOnly
                           ? "No selected keywords match the current filters."
@@ -1069,15 +1069,15 @@ const blob = new Blob([csvContent], {
               </table>
             </div>
             {!loading && displayedRows.length > 0 && (
-              <div className="mt-4 flex flex-col gap-3 border-t border-[var(--border-soft)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+              <div className="mt-4 flex flex-col gap-3 border-t border-edge pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs font-semibold font-mono tabular-nums text-muted">
                   Showing {(pageStartIndex + 1).toLocaleString()}-
                   {pageEndIndex.toLocaleString()} of{" "}
                   {displayedRows.length.toLocaleString()}
                 </p>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-muted">
                     Rows
                     <select
                       value={pageSize}
@@ -1085,7 +1085,7 @@ const blob = new Blob([csvContent], {
                         setPageSize(Number(event.target.value));
                         setPage(1);
                       }}
-                      className="h-8 rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-2 text-xs text-[var(--text-main)] outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/10"
+                      className="h-8 rounded-lg border border-edge bg-canvas px-2 text-xs text-ink outline-none focus:border-coral focus:ring-2 focus:ring-coral/10"
                     >
                       {PAGE_SIZE_OPTIONS.map((option) => (
                         <option key={option} value={option}>
@@ -1101,7 +1101,7 @@ const blob = new Blob([csvContent], {
                       aria-label="Previous page"
                       onClick={() => setPage(activePage - 1)}
                       disabled={activePage === 1}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -1110,7 +1110,7 @@ const blob = new Blob([csvContent], {
                       item === "ellipsis" ? (
                         <span
                           key={`ellipsis-${index}`}
-                          className="flex h-8 min-w-8 items-center justify-center px-1 text-xs text-[var(--text-muted)]"
+                          className="flex h-8 min-w-8 items-center justify-center px-1 text-xs text-muted"
                         >
                           ...
                         </span>
@@ -1125,8 +1125,8 @@ const blob = new Blob([csvContent], {
                           onClick={() => setPage(item)}
                           className={`h-8 min-w-8 rounded-lg border px-2 text-xs font-semibold transition ${
                             activePage === item
-                              ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-                              : "border-[var(--border-soft)] text-[var(--text-main)] hover:bg-[var(--app-bg)]"
+                              ? "border-coral bg-action text-on-action"
+                              : "border-edge text-ink hover:bg-canvas"
                           }`}
                         >
                           {item}
@@ -1139,7 +1139,7 @@ const blob = new Blob([csvContent], {
                       aria-label="Next page"
                       onClick={() => setPage(activePage + 1)}
                       disabled={activePage === totalPages}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border-soft)] text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
@@ -1153,7 +1153,7 @@ const blob = new Blob([csvContent], {
 
       {duplicateKeywordMessage && (
         <div
-          className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-action/45 p-4 backdrop-blur-[2px]"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
@@ -1166,12 +1166,12 @@ const blob = new Blob([csvContent], {
             aria-modal="true"
             aria-labelledby="duplicate-keyword-title"
             aria-describedby="duplicate-keyword-message"
-            className="w-full max-w-sm overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20"
+            className="w-full max-w-sm overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl shadow-slate-950/20"
           >
             <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
               <h2
                 id="duplicate-keyword-title"
-                className="text-base font-bold text-slate-950"
+                className="text-base font-bold text-ink"
               >
                 Keyword already exists
               </h2>
@@ -1179,7 +1179,7 @@ const blob = new Blob([csvContent], {
                 type="button"
                 onClick={() => setDuplicateKeywordMessage("")}
                 aria-label="Close duplicate keyword notice"
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-2 text-muted transition hover:bg-sunken hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1187,16 +1187,16 @@ const blob = new Blob([csvContent], {
             <div className="px-5 pb-5 pt-1">
               <p
                 id="duplicate-keyword-message"
-                className="text-sm leading-6 text-slate-600"
+                className="text-sm leading-6 text-muted"
               >
                 {duplicateKeywordMessage}
               </p>
             </div>
-            <div className="flex justify-end border-t border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:px-5">
+            <div className="flex justify-end border-t border-edge bg-canvas/70 px-4 py-3.5 sm:px-5">
               <button
                 type="button"
                 onClick={() => setDuplicateKeywordMessage("")}
-                className="h-9 rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47]"
+                className="h-9 rounded-lg bg-action px-4 text-[13px] font-semibold text-on-action shadow-sm transition hover:bg-action-hover"
               >
                 Okay
               </button>
@@ -1207,18 +1207,18 @@ const blob = new Blob([csvContent], {
 
       {metricsModalOpen && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-action/45 p-4 backdrop-blur-[2px]"
           onMouseDown={(event) =>
             event.target === event.currentTarget && setMetricsModalOpen(false)
           }
         >
-          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl shadow-slate-950/20">
+            <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-5">
               <div>
-                <h2 className="text-lg font-bold tracking-tight text-slate-950">
+                <h2 className="text-lg font-bold tracking-tight text-ink">
                   Customize Keyword Metrics
                 </h2>
-                <p className="mt-1 text-[13px] leading-5 text-slate-500">
+                <p className="mt-1 text-[13px] leading-5 text-muted">
                   Choose which metric columns appear in the Keywords table.
                   Keyword details and Actions are always shown.
                 </p>
@@ -1227,14 +1227,14 @@ const blob = new Blob([csvContent], {
                 type="button"
                 aria-label="Close customize metrics"
                 onClick={() => setMetricsModalOpen(false)}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-2 text-muted transition hover:bg-sunken hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-slate-600">
+                <p className="text-xs font-semibold text-muted">
                   Metrics ({draftMetricColumns.length}/{METRIC_COLUMNS.length})
                 </p>
                 <div className="flex items-center gap-3">
@@ -1243,14 +1243,14 @@ const blob = new Blob([csvContent], {
                     onClick={() =>
                       setDraftMetricColumns(DEFAULT_METRIC_COLUMNS)
                     }
-                    className="text-xs font-semibold text-[#FF5851] hover:underline"
+                    className="text-xs font-semibold text-accent-ink hover:underline"
                   >
                     Select All
                   </button>
                   <button
                     type="button"
                     onClick={() => setDraftMetricColumns([])}
-                    className="text-xs font-semibold text-slate-500 hover:text-slate-800 hover:underline"
+                    className="text-xs font-semibold text-muted hover:text-ink hover:underline"
                   >
                     Clear All
                   </button>
@@ -1260,24 +1260,24 @@ const blob = new Blob([csvContent], {
                 {METRIC_COLUMNS.map((column) => (
                   <label
                     key={column.key}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 text-[13px] font-semibold text-slate-700 transition hover:border-[#FF5851]/40 hover:bg-red-50/30"
+                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-edge px-3 py-3 text-[13px] font-semibold text-ink transition hover:border-[#FF5851]/40 hover:bg-accent-wash/30"
                   >
                     <input
                       type="checkbox"
                       checked={draftMetricColumns.includes(column.key)}
                       onChange={() => toggleDraftMetric(column.key)}
-                      className="h-4 w-4 rounded border-slate-300 accent-[#FF5851]"
+                      className="h-4 w-4 rounded border-outline accent-[#FF5851]"
                     />
                     {column.label}
                   </label>
                 ))}
               </div>
             </div>
-            <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="flex flex-col-reverse gap-2.5 border-t border-edge bg-canvas/70 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <button
                 type="button"
                 onClick={() => setDraftMetricColumns(DEFAULT_METRIC_COLUMNS)}
-                className="h-9 px-1 text-[13px] font-semibold text-slate-500 hover:text-slate-800 hover:underline"
+                className="h-9 px-1 text-[13px] font-semibold text-muted hover:text-ink hover:underline"
               >
                 Reset to Default
               </button>
@@ -1285,14 +1285,14 @@ const blob = new Blob([csvContent], {
                 <button
                   type="button"
                   onClick={() => setMetricsModalOpen(false)}
-                  className="h-9 rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="h-9 rounded-lg border border-edge bg-tile px-3.5 text-[13px] font-semibold text-ink transition hover:bg-canvas"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={saveMetricColumns}
-                  className="h-9 rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47]"
+                  className="h-9 rounded-lg bg-action px-4 text-[13px] font-semibold text-on-action shadow-sm transition hover:bg-action-hover"
                 >
                   Save Metrics
                 </button>
@@ -1304,25 +1304,25 @@ const blob = new Blob([csvContent], {
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-action/45 p-4 backdrop-blur-[2px]"
           onMouseDown={(e) =>
             e.target === e.currentTarget && setModalOpen(false)
           }
         >
-          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl shadow-slate-950/20">
+            <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-5">
               <div className="min-w-0">
-                <h2 className="text-lg font-bold tracking-tight text-slate-950">
+                <h2 className="text-lg font-bold tracking-tight text-ink">
                   {editing ? "Edit Keyword" : "Add Keyword"}
                 </h2>
-                <p className="mt-1 max-w-lg text-[13px] leading-5 text-slate-500">
+                <p className="mt-1 max-w-lg text-[13px] leading-5 text-muted">
                   Choose the client-specific classifications. Current metrics
                   will be retrieved from the Google Ads API when you save.
                 </p>
               </div>
               <button
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-2 text-muted transition hover:bg-sunken hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1383,17 +1383,17 @@ const blob = new Blob([csvContent], {
                 />
               </Field>
             </div>
-            <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-5">
+            <div className="flex flex-col-reverse gap-2.5 border-t border-edge bg-canvas/70 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-5">
               <button
                 onClick={() => setModalOpen(false)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 sm:w-auto"
+                className="h-9 w-full rounded-lg border border-edge bg-tile px-3.5 text-[13px] font-semibold text-ink transition hover:bg-canvas sm:w-auto"
               >
                 Cancel
               </button>
               <button
                 onClick={() => void saveKeyword()}
                 disabled={saving}
-                className="h-9 w-full rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                className="h-9 w-full rounded-lg bg-action px-4 text-[13px] font-semibold text-on-action shadow-sm transition hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
                 {saving ? "Getting Google metrics..." : "Save Keyword"}
               </button>
@@ -1404,18 +1404,18 @@ const blob = new Blob([csvContent], {
 
       {settingsOpen && (
         <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-action/45 p-4 backdrop-blur-[2px]"
           onMouseDown={(event) =>
             event.target === event.currentTarget && setSettingsOpen(false)
           }
         >
-          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
+          <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl shadow-slate-950/20">
+            <div className="flex items-start justify-between gap-3 border-b border-edge px-4 py-4 sm:px-5">
               <div className="min-w-0">
-                <h2 className="text-lg font-bold tracking-tight text-slate-950">
+                <h2 className="text-lg font-bold tracking-tight text-ink">
                   Keyword Settings
                 </h2>
-                <p className="mt-1 max-w-2xl text-[13px] leading-5 text-slate-500">
+                <p className="mt-1 max-w-2xl text-[13px] leading-5 text-muted">
                   These labels and dropdown choices apply only to this client.
                   Search and select locations by name. Google IDs are handled
                   automatically.
@@ -1423,7 +1423,7 @@ const blob = new Blob([csvContent], {
               </div>
               <button
                 onClick={() => setSettingsOpen(false)}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-2 text-muted transition hover:bg-sunken hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1504,43 +1504,43 @@ const blob = new Blob([csvContent], {
                       type="button"
                       onClick={() => void searchLocations()}
                       disabled={searchingLocations}
-                      className="h-8 shrink-0 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="h-8 shrink-0 rounded-lg bg-action px-3 text-xs font-semibold text-on-action transition hover:bg-action disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {searchingLocations ? "Searching..." : "Search"}
                     </button>
                   </div>
                 </Field>
                 {locationSearchMessage && (
-                  <p className="text-[11px] leading-4 text-slate-500">
+                  <p className="text-[11px] leading-4 text-muted">
                     {locationSearchMessage}
                   </p>
                 )}
                 {locationResults.length > 0 && (
-                  <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1.5">
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-edge bg-tile p-1.5">
                     {locationResults.map((item) => (
                       <button
                         key={item.geoTargetConstantId}
                         type="button"
                         onClick={() => addLocation(item)}
-                        className="flex w-full items-start justify-between gap-3 rounded-md px-2.5 py-2 text-left transition hover:bg-slate-100"
+                        className="flex w-full items-start justify-between gap-3 rounded-md px-2.5 py-2 text-left transition hover:bg-sunken"
                       >
                         <span className="min-w-0">
-                          <span className="block text-xs font-semibold text-slate-800">
+                          <span className="block text-xs font-semibold text-ink">
                             {item.label}
                           </span>
-                          <span className="mt-0.5 block text-[10px] text-slate-500">
+                          <span className="mt-0.5 block text-[10px] text-muted">
                             {[item.targetType, item.countryCode]
                               .filter(Boolean)
                               .join(" • ") || "Google location"}
                           </span>
                         </span>
-                        <Plus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF5851]" />
+                        <Plus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-ink" />
                       </button>
                     ))}
                   </div>
                 )}
                 <div>
-                  <p className="mb-1.5 text-[10px] font-semibold text-slate-500">
+                  <p className="mb-1.5 text-[10px] font-semibold text-muted">
                     Saved locations
                   </p>
                   {settingsDraft.locationOptions.length ? (
@@ -1548,14 +1548,14 @@ const blob = new Blob([csvContent], {
                       {settingsDraft.locationOptions.map((item) => (
                         <div
                           key={item.geoTargetConstantId}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-2.5 py-2"
+                          className="flex items-center justify-between gap-3 rounded-lg border border-edge bg-tile px-2.5 py-2"
                         >
                           <span className="min-w-0">
-                            <span className="block truncate text-xs font-semibold text-slate-800">
+                            <span className="block truncate text-xs font-semibold text-ink">
                               {item.label}
                             </span>
                             {(item.targetType || item.countryCode) && (
-                              <span className="block text-[10px] text-slate-500">
+                              <span className="block text-[10px] text-muted">
                                 {[item.targetType, item.countryCode]
                                   .filter(Boolean)
                                   .join(" • ")}
@@ -1568,7 +1568,7 @@ const blob = new Blob([csvContent], {
                             onClick={() =>
                               removeLocation(item.geoTargetConstantId)
                             }
-                            className="rounded-md p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                            className="rounded-md p-1.5 text-muted transition hover:bg-accent-wash hover:text-accent-ink"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1576,7 +1576,7 @@ const blob = new Blob([csvContent], {
                       ))}
                     </div>
                   ) : (
-                    <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-[11px] text-slate-500">
+                    <p className="rounded-lg border border-dashed border-outline px-3 py-4 text-center text-[11px] text-muted">
                       Search above to add the first location.
                     </p>
                   )}
@@ -1671,17 +1671,17 @@ const blob = new Blob([csvContent], {
                 </Field>
               </SettingsSection>
             </div>
-            <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200 bg-slate-50/70 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-5">
+            <div className="flex flex-col-reverse gap-2.5 border-t border-edge bg-canvas/70 px-4 py-3.5 sm:flex-row sm:justify-end sm:px-5">
               <button
                 onClick={() => setSettingsOpen(false)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 sm:w-auto"
+                className="h-9 w-full rounded-lg border border-edge bg-tile px-3.5 text-[13px] font-semibold text-ink transition hover:bg-canvas sm:w-auto"
               >
                 Cancel
               </button>
               <button
                 onClick={() => void saveSettings()}
                 disabled={saving}
-                className="h-9 w-full rounded-lg bg-[#FF5851] px-4 text-[13px] font-semibold text-white shadow-sm shadow-red-500/20 transition hover:bg-[#ef4d47] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                className="h-9 w-full rounded-lg bg-action px-4 text-[13px] font-semibold text-on-action shadow-sm transition hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
                 {saving ? "Saving..." : "Save Settings"}
               </button>
@@ -1748,7 +1748,7 @@ function formatDateTime(value: string | null) {
 }
 function Cell({ value }: { value: unknown }) {
   return (
-    <td className="whitespace-nowrap px-3 py-2.5 text-xs tabular-nums text-[var(--text-muted)]">
+    <td className="whitespace-nowrap px-3 py-2.5 text-xs font-mono tabular-nums text-muted">
       {String(value ?? "—")}
     </td>
   );
@@ -1756,12 +1756,12 @@ function Cell({ value }: { value: unknown }) {
 function Badge({ label }: { label: string }) {
   const style =
     label === "Affordable"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      ? "border-edge bg-good-wash text-good"
       : label === "Manageable"
-        ? "border-amber-200 bg-amber-50 text-amber-700"
+        ? "border-edge bg-warning-wash text-warning"
         : label === "Expensive" || label === "Very expensive"
-          ? "border-red-200 bg-red-50 text-red-700"
-          : "border-slate-200 bg-slate-100 text-slate-600";
+          ? "border-edge bg-accent-wash text-accent-ink"
+          : "border-edge bg-sunken text-muted";
   return (
     <span
       className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style}`}
@@ -1781,12 +1781,12 @@ function ApiStatusBadge({ status }: { status: string }) {
           : "Pending";
   const style =
     status === "synced"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      ? "border-edge bg-good-wash text-good"
       : status === "error"
-        ? "border-red-200 bg-red-50 text-red-700"
+        ? "border-edge bg-accent-wash text-accent-ink"
         : status === "insufficient_data"
-          ? "border-amber-200 bg-amber-50 text-amber-700"
-          : "border-slate-200 bg-slate-100 text-slate-600";
+          ? "border-edge bg-warning-wash text-warning"
+          : "border-edge bg-sunken text-muted";
   return (
     <span
       className={`inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${style}`}
@@ -1798,7 +1798,7 @@ function ApiStatusBadge({ status }: { status: string }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[10px] font-semibold text-[var(--text-muted)]">
+      <span className="mb-1 block text-[10px] font-semibold text-muted">
         {label}
       </span>
       {children}
@@ -1839,8 +1839,8 @@ function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-      <h3 className="text-sm font-bold text-slate-950">{title}</h3>
+    <section className="space-y-3 rounded-xl border border-edge bg-canvas/60 p-4">
+      <h3 className="text-sm font-bold text-ink">{title}</h3>
       {children}
     </section>
   );
@@ -1855,7 +1855,7 @@ function Toggle({
   label: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
       <input
         type="checkbox"
         checked={checked}
@@ -1868,13 +1868,13 @@ function Toggle({
 }
 function Notice({ text, onClose }: { text: string; onClose?: () => void }) {
   return (
-    <div className="mb-4 flex items-center justify-between rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-2.5 text-xs text-[var(--text-main)] shadow-sm">
+    <div className="mb-4 flex items-center justify-between rounded-lg border border-edge bg-tile px-4 py-2.5 text-xs text-ink shadow-sm">
       <span>{text}</span>
       {onClose && (
         <button
           aria-label="Dismiss notice"
           onClick={onClose}
-          className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+          className="rounded p-1 text-muted hover:bg-canvas hover:text-ink"
         >
           <X className="h-3.5 w-3.5" />
         </button>

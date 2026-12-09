@@ -12,7 +12,7 @@ export default function KeywordTableSkeleton({
   return (
     <>
       {[...Array(7)].map((_, rowIndex) => (
-        <tr key={rowIndex} className="border-b border-[var(--border-soft)]">
+        <tr key={rowIndex} className="border-b border-edge">
           {[...Array(columnCount)].map((__, columnIndex) => (
             <td key={columnIndex} className="px-3 py-3">
               <Skeleton

@@ -1,102 +1,66 @@
 "use client";
 
-import React, { useState } from "react";
+import { Camera, Film, Image as ImageIcon, Layers, Play } from "lucide-react";
+import { studioCompact } from "@/components/studio-readouts";
 
-interface FacebookPostCardProps {
-  post: any;
-  pageData: any;
-  onOpen: (post: any) => void;
+type Post = {
+  id: string;
+  message?: string;
+  picture?: string;
+  media_type?: string;
+  reactions?: { summary?: { total_count?: number } };
+  comments?: { summary?: { total_count?: number } };
+  shares?: { count?: number };
+  attachments?: { data?: { type?: string; media?: { image?: { src?: string } } }[] };
+};
+
+export function postEngagement(post: Post) {
+  return (
+    (post.reactions?.summary?.total_count || 0) +
+    (post.comments?.summary?.total_count || 0) +
+    (post.shares?.count || 0)
+  );
 }
 
-export default function FacebookPostCard({ post, pageData, onOpen }: FacebookPostCardProps) {
-  const [expandedCaption, setExpandedCaption] = useState(false);
-
+export default function FacebookPostCard({
+  post,
+  onOpen,
+  index,
+}: {
+  post: Post;
+  onOpen: (post: Post) => void;
+  index: number;
+}) {
   const attachment = post.attachments?.data?.[0];
-  const mediaUrl = attachment?.media?.image?.src || attachment?.media?.source || post.picture;
-  const isVideo = attachment?.type?.includes("video") || false;
-
-  // Real counts from the API
-  const totalReactions = post.reactions?.summary?.total_count || 0;
-  const commentsCount = post.comments?.summary?.total_count || 0;
-  const sharesCount = post.shares?.count || 0;
-
-  const isLongCaption = post.message?.length > 150;
-
+  const thumbnail = attachment?.media?.image?.src || post.picture;
+  const mediaType = post.media_type?.toUpperCase() || attachment?.type?.toUpperCase() || "";
+  const isVideo = mediaType.includes("VIDEO") || mediaType === "REEL";
+  const isCarousel = mediaType.includes("CAROUSEL");
+  const icon = isVideo ? Film : isCarousel ? Layers : Camera;
+  const badge = isVideo ? "Video" : isCarousel ? "Carousel" : "Post";
+  const Icon = icon;
   return (
-    <div className="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow mb-3 cursor-pointer hover:border-gray-300 flex flex-col">
-      {/* Post Header */}
-      <div className="px-3 py-2 flex items-center justify-between border-b border-gray-100">
-        <div className="flex items-center gap-2">
-          <img
-            src={pageData?.picture?.data?.url || "https://via.placeholder.com/36"}
-            alt={pageData?.name}
-            className="w-9 h-9 rounded-full object-cover"
-          />
-          <div>
-            <p className="text-xs font-semibold text-gray-900">{pageData?.name}</p>
-          </div>
-        </div>
-        <button className="text-gray-500 hover:text-gray-700" onClick={(e) => e.stopPropagation()}>
-          <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
-        </button>
-      </div>
-
-      {/* Post Caption */}
-      <div className="px-3 py-2 text-sm text-gray-800 leading-snug">
-        <div className={expandedCaption ? "" : "line-clamp-3"}>
-          {post.message}
-        </div>
-        {isLongCaption && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setExpandedCaption(!expandedCaption);
-            }}
-            className="text-xs text-gray-500 hover:text-gray-700 font-semibold mt-1"
-          >
-            {expandedCaption ? "See less" : "See more"}
-          </button>
-        )}
-      </div>
-
-      {/* Media */}
-      {mediaUrl && (
-        <div
-          className="bg-gray-100 flex items-center justify-center h-40 overflow-hidden"
-          onClick={() => onOpen(post)}
-        >
-          {isVideo ? (
-            <video
-              src={attachment.media?.source}
-              poster={attachment.media?.image?.src}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <img src={mediaUrl} alt="Post media" className="w-full h-full object-cover" />
-          )}
-        </div>
+    <button
+      type="button"
+      className={`studio-content-post studio-content-tone-${index % 4}`}
+      onClick={() => onOpen(post)}
+      aria-label={`View ${post.message || badge}`}
+    >
+      {thumbnail ? (
+        <img src={thumbnail} loading="lazy" alt="" className="studio-content-image" />
+      ) : (
+        <ImageIcon size={22} className="studio-content-placeholder" />
       )}
-
-    {/* Reactions & Stats Row */}
-<div className="px-3 py-2 border-t border-gray-100 border-b flex items-center justify-between text-xs text-gray-600">
-  <div className="flex items-center gap-1">
-    <div className="flex items-center">
-      {["👍", "❤️", "😂"].map((emoji, idx) => (
-        <div
-          key={idx}
-          className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center -mr-1.5 border-2 border-white text-[10px]"
-        >
-          {emoji}
-        </div>
-      ))}
-    </div>
-    <span className="ml-2">{totalReactions.toLocaleString()}</span>
-  </div>
-  <div className="flex gap-3 text-gray-600">
-    <span>{commentsCount.toLocaleString()} comment{commentsCount === 1 ? "" : "s"}</span>
-    <span>{sharesCount.toLocaleString()} share{sharesCount === 1 ? "" : "s"}</span>
-  </div>
-</div>
-    </div>
+      <span className="studio-content-format">
+        <Icon size={12} />
+        {badge}
+      </span>
+      {isVideo && <Play size={23} className="studio-content-play" aria-hidden="true" />}
+      <span className="studio-content-caption">
+        <strong>{studioCompact.format(postEngagement(post))}</strong>
+        <span className="sr-only"> interactions. </span>
+        <span className="truncate">{post.message || "Open post"}</span>
+      </span>
+    </button>
   );
 }

@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -94,9 +94,9 @@ function label(value?: string | null) {
 }
 function statusStyle(value?: string | null) {
   if (value === "ENABLED")
-    return "border-emerald-200 bg-emerald-50 text-emerald-700";
-  if (value === "PAUSED") return "border-amber-200 bg-amber-50 text-amber-700";
-  return "border-slate-200 bg-slate-100 text-slate-600";
+    return "border-edge bg-good-wash text-good";
+  if (value === "PAUSED") return "border-edge bg-warning-wash text-warning";
+  return "border-edge bg-sunken text-muted";
 }
 
 function PageContent() {
@@ -106,7 +106,7 @@ function PageContent() {
   const query = useSearchParams();
   const clientId = query.get("clientId") || "";
   const defaults = useMemo(initialDates, []);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaignName, setCampaignName] = useState("");
   const [adGroupName, setAdGroupName] = useState("");
@@ -233,8 +233,8 @@ function PageContent() {
   const presetClass = (preset: DatePreset) =>
     `rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
       datePreset === preset
-        ? "border-[var(--primary)] bg-[var(--primary)] text-white"
-        : "border-[var(--border-soft)] text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
+        ? "border-coral bg-action text-on-action"
+        : "border-edge text-muted hover:bg-canvas hover:text-ink"
     }`;
 
   const openMetricSettings = () => {
@@ -293,13 +293,13 @@ function PageContent() {
     rows: Array<Keyword | Ad>;
     selected: Column[];
   }) => (
-    <section className="min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-4 shadow-sm sm:p-5">
+    <section className="min-w-0 studio-tile p-4 shadow-sm sm:p-5">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-sm font-black text-[var(--text-main)]">
+          <h2 className="text-sm font-black text-ink">
             {title}
           </h2>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
+          <p className="mt-1 text-xs text-muted">
             {rows.length} {title.toLowerCase()} in this ad group
           </p>
         </div>
@@ -313,14 +313,14 @@ function PageContent() {
             return (
               <article
                 key={id}
-                className="rounded-lg border border-[var(--border-soft)] p-4"
+                className="rounded-lg border border-edge p-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-semibold text-[var(--text-main)]">
+                    <p className="break-words text-sm font-semibold text-ink">
                       {keyword?.keywordText || ad?.adName}
                     </p>
-                    <p className="mt-1 break-all text-[10px] text-[var(--text-muted)]">
+                    <p className="mt-1 break-all text-[10px] text-muted">
                       ID {id}
                     </p>
                   </div>
@@ -332,10 +332,10 @@ function PageContent() {
                 </div>
 
                 <div className="mt-3">
-                  <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                  <p className="text-[10px] uppercase tracking-wide text-muted">
                     {title === "Keywords" ? "Match Type" : "Ad Type"}
                   </p>
-                  <p className="mt-1 text-xs text-[var(--text-main)]">
+                  <p className="mt-1 text-xs text-ink">
                     {label(keyword?.matchType || ad?.adType)}
                   </p>
                 </div>
@@ -343,10 +343,10 @@ function PageContent() {
                 <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
                   {selected.map((column) => (
                     <div key={column}>
-                      <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                      <p className="text-[10px] uppercase tracking-wide text-muted">
                         {COLUMNS.find((item) => item.id === column)?.label}
                       </p>
-                      <p className="mt-1 text-[var(--text-main)]">
+                      <p className="mt-1 text-ink">
                         {value(column, row[column])}
                       </p>
                     </div>
@@ -356,7 +356,7 @@ function PageContent() {
             );
           })
         ) : (
-          <p className="py-10 text-center text-xs text-[var(--text-muted)]">
+          <p className="py-10 text-center text-xs text-muted">
             No {title.toLowerCase()} found for this date range.
           </p>
         )}
@@ -365,7 +365,7 @@ function PageContent() {
       <div className="hidden max-w-full overflow-x-auto overscroll-x-contain pb-1 sm:block">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
-            <tr className="border-b border-[var(--border-soft)] text-xs text-[var(--text-muted)]">
+            <tr className="border-b border-edge text-xs text-muted">
               <th className="py-2 pr-4 font-semibold">Name</th>
               <th className="px-3 py-2 font-semibold">Status</th>
               <th className="px-3 py-2 font-semibold">
@@ -389,13 +389,13 @@ function PageContent() {
               return (
                 <tr
                   key={id}
-                  className="border-b border-[var(--border-soft)] last:border-0"
+                  className="border-b border-edge last:border-0"
                 >
-                  <td className="max-w-[320px] py-3 pr-4 font-semibold text-[var(--text-main)]">
+                  <td className="max-w-[320px] py-3 pr-4 font-semibold text-ink">
                     <span className="block truncate">
                       {keyword?.keywordText || ad?.adName}
                     </span>
-                    <span className="mt-0.5 block truncate text-[10px] font-normal text-[var(--text-muted)]">
+                    <span className="mt-0.5 block truncate text-[10px] font-normal text-muted">
                       ID {id}
                     </span>
                   </td>
@@ -406,13 +406,13 @@ function PageContent() {
                       {label(row.status)}
                     </span>
                   </td>
-                  <td className="px-3 py-3 text-xs text-[var(--text-muted)]">
+                  <td className="px-3 py-3 text-xs text-muted">
                     {label(keyword?.matchType || ad?.adType)}
                   </td>
                   {selected.map((column) => (
                     <td
                       key={column}
-                      className="whitespace-nowrap px-3 py-3 text-right tabular-nums"
+                      className="whitespace-nowrap px-3 py-3 text-right font-mono tabular-nums"
                     >
                       {value(column, row[column])}
                     </td>
@@ -424,7 +424,7 @@ function PageContent() {
               <tr>
                 <td
                   colSpan={selected.length + 3}
-                  className="py-10 text-center text-xs text-[var(--text-muted)]"
+                  className="py-10 text-center text-xs text-muted"
                 >
                   No {title.toLowerCase()} found for this date range.
                 </td>
@@ -439,7 +439,7 @@ function PageContent() {
   if (loading) return <AudienceSkeleton />;
 
   return (
-    <div className="flex min-h-screen min-w-0 overflow-x-hidden bg-[var(--app-bg)]">
+    <div className="flex min-h-screen min-w-0 overflow-x-hidden bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((previous) => !previous)}
@@ -458,7 +458,7 @@ function PageContent() {
                 type="button"
                 onClick={() => setMobileSidebarOpen(true)}
                 aria-label="Open navigation"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-sm transition hover:bg-[var(--nav-hover-bg)] min-[1201px]:hidden"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge bg-tile text-ink shadow-sm transition hover:bg-sunken min-[1201px]:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -468,7 +468,7 @@ function PageContent() {
                     `/dashboard/ads/google/${encodeURIComponent(route.campaignId)}?clientId=${encodeURIComponent(clientId)}&start=${appliedStart}&end=${appliedEnd}`,
                   )
                 }
-                className="text-left text-xs font-semibold text-[var(--primary)] hover:underline"
+                className="text-left text-xs font-semibold text-accent-ink hover:underline"
               >
                 ← Back to {campaignName || "campaign"}
               </button>
@@ -476,7 +476,7 @@ function PageContent() {
             <div className="flex flex-col gap-3 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-black text-[var(--text-main)]">
+                  <h1 className="studio-heading break-words">
                     {adGroupName || "Ad Group Details"}
                   </h1>
                   {adGroupStatus && (
@@ -487,18 +487,18 @@ function PageContent() {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <p className="mt-1 text-xs text-muted">
                   {campaignName} · ID {route.adGroupId}
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-start gap-2 min-[1201px]:items-end">
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-muted">
                   {displayDate(appliedStart)} to {displayDate(appliedEnd)}
                 </p>
                 <button
                   type="button"
                   onClick={openMetricSettings}
-                  className="rounded-full border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                  className="rounded-full border border-edge bg-tile px-4 py-1.5 text-xs font-semibold text-ink transition hover:border-coral hover:text-accent-ink"
                 >
                   Customize Metrics
                 </button>
@@ -506,10 +506,10 @@ function PageContent() {
             </div>
           </header>
 
-          <section className="mb-4 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-4 shadow-sm sm:px-5">
+          <section className="mb-4 studio-tile px-4 py-4 shadow-sm sm:px-5">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <p className="text-xs font-semibold text-[var(--text-main)]">
+                <p className="text-xs font-semibold text-ink">
                   Date Range:
                 </p>
                 <div className="grid w-full grid-cols-1 items-center gap-2 sm:w-auto sm:grid-cols-[auto_auto_auto]">
@@ -521,9 +521,9 @@ function PageContent() {
                       setStart(event.target.value);
                       setDatePreset("custom");
                     }}
-                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto sm:py-1.5"
+                    className="w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink sm:w-auto sm:py-1.5"
                   />
-                  <span className="hidden text-xs text-[var(--text-muted)] sm:inline">
+                  <span className="hidden text-xs text-muted sm:inline">
                     to
                   </span>
                   <input
@@ -534,7 +534,7 @@ function PageContent() {
                       setEnd(event.target.value);
                       setDatePreset("custom");
                     }}
-                    className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] sm:w-auto sm:py-1.5"
+                    className="w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink sm:w-auto sm:py-1.5"
                   />
                 </div>
               </div>
@@ -559,7 +559,7 @@ function PageContent() {
                 </button>
                 <button
                   onClick={applyCustomRange}
-                  className="rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white sm:py-1.5"
+                  className="rounded-full bg-action px-4 py-2 text-xs font-semibold text-on-action sm:py-1.5"
                 >
                   Apply
                 </button>
@@ -568,7 +568,7 @@ function PageContent() {
           </section>
 
           {error && (
-            <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-xs text-red-700">
+            <div className="mb-4 rounded-lg border border-edge bg-accent-wash px-4 py-3 text-xs text-accent-ink">
               {error}
             </div>
           )}
@@ -577,14 +577,14 @@ function PageContent() {
             {metricSettings.summary.map((column) => (
               <article
                 key={column}
-                className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-3.5 shadow-sm sm:p-4"
+                className="min-w-0 overflow-hidden rounded-xl border border-edge bg-tile p-3.5 shadow-sm sm:p-4"
               >
-                <p className="break-words text-[11px] font-semibold leading-4 text-[var(--text-muted)] sm:text-xs">
+                <p className="break-words text-[11px] font-semibold leading-4 text-muted sm:text-xs">
                   {column === "spend"
                     ? "Total Spend"
                     : COLUMNS.find((item) => item.id === column)?.label}
                 </p>
-                <p className="mt-1.5 break-words text-xl font-black leading-tight text-[var(--text-main)] sm:text-2xl">
+                <p className="mt-1.5 break-words text-xl font-black leading-tight text-ink sm:text-2xl">
                   {value(column, summary[column])}
                 </p>
               </article>
@@ -608,23 +608,23 @@ function PageContent() {
             if (event.target === event.currentTarget)
               setShowMetricSettings(false);
           }}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-veil p-4"
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="ad-group-metric-settings-title"
-            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-2xl"
+            className="max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-edge bg-tile shadow-2xl"
           >
-            <div className="flex items-start justify-between border-b border-[var(--border-soft)] px-5 py-4 sm:px-6 sm:py-5">
+            <div className="flex items-start justify-between border-b border-edge px-5 py-4 sm:px-6 sm:py-5">
               <div>
                 <h2
                   id="ad-group-metric-settings-title"
-                  className="text-lg font-black text-[var(--text-main)]"
+                  className="text-lg font-black text-ink"
                 >
                   Customize Metrics
                 </h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">
+                <p className="mt-1 text-xs text-muted">
                   Choose which metrics appear in each ad-group section, then
                   save all changes at once.
                 </p>
@@ -633,7 +633,7 @@ function PageContent() {
                 type="button"
                 aria-label="Close metric settings"
                 onClick={() => setShowMetricSettings(false)}
-                className="rounded-lg px-2 py-1 text-xl text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                className="rounded-lg px-2 py-1 text-xl text-muted hover:bg-canvas"
               >
                 ×
               </button>
@@ -666,14 +666,14 @@ function PageContent() {
               ).map((section) => (
                 <section
                   key={section.key}
-                  className="rounded-xl border border-[var(--border-soft)] p-4"
+                  className="rounded-xl border border-edge p-4"
                 >
                   <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-black text-[var(--text-main)]">
+                      <h3 className="text-sm font-black text-ink">
                         {section.title}
                       </h3>
-                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                      <p className="mt-1 text-[11px] text-muted">
                         {section.description}
                       </p>
                     </div>
@@ -686,18 +686,18 @@ function PageContent() {
                             COLUMNS.map((column) => column.id),
                           )
                         }
-                        className="text-[11px] font-semibold text-[var(--primary)]"
+                        className="text-[11px] font-semibold text-accent-ink"
                       >
                         Select All
                       </button>
                       <button
                         type="button"
                         onClick={() => setAllSectionMetrics(section.key, [])}
-                        className="text-[11px] font-semibold text-[var(--text-muted)]"
+                        className="text-[11px] font-semibold text-muted"
                       >
                         Clear All
                       </button>
-                      <span className="rounded-full bg-[var(--app-bg)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+                      <span className="rounded-full bg-canvas px-2.5 py-1 text-[10px] font-semibold text-muted">
                         {draftMetricSettings[section.key].length} selected
                       </span>
                     </div>
@@ -710,7 +710,7 @@ function PageContent() {
                       return (
                         <label
                           key={column.id}
-                          className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${selected ? "border-[var(--primary)] bg-[var(--app-bg)] text-[var(--text-main)]" : "border-[var(--border-soft)] text-[var(--text-main)] hover:bg-[var(--app-bg)]"}`}
+                          className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${selected ? "border-coral bg-canvas text-ink" : "border-edge text-ink hover:bg-canvas"}`}
                         >
                           <input
                             type="checkbox"
@@ -718,7 +718,7 @@ function PageContent() {
                             onChange={() =>
                               toggleMetric(section.key, column.id)
                             }
-                            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+                            className="h-4 w-4 shrink-0 accent-coral"
                           />
                           <span>{column.label}</span>
                         </label>
@@ -729,18 +729,18 @@ function PageContent() {
               ))}
               <div className="min-h-5" aria-live="polite">
                 {metricSettingsMessage && (
-                  <p className="text-xs font-semibold text-amber-600">
+                  <p className="text-xs font-semibold text-warning">
                     {metricSettingsMessage}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-soft)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex flex-col-reverse gap-2 border-t border-edge px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <button
                 type="button"
                 onClick={resetMetricSettings}
-                className="rounded-full px-4 py-2 text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--app-bg)]"
+                className="rounded-full px-4 py-2 text-xs font-semibold text-muted hover:bg-canvas"
               >
                 Reset to default
               </button>
@@ -748,14 +748,14 @@ function PageContent() {
                 <button
                   type="button"
                   onClick={() => setShowMetricSettings(false)}
-                  className="flex-1 rounded-full border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] sm:flex-none"
+                  className="flex-1 rounded-full border border-edge px-4 py-2 text-xs font-semibold text-ink sm:flex-none"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={saveMetricSettings}
-                  className="flex-1 rounded-full bg-[var(--primary)] px-5 py-2 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] sm:flex-none"
+                  className="flex-1 rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action hover:bg-action-hover sm:flex-none"
                 >
                   Save Changes
                 </button>

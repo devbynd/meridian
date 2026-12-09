@@ -105,15 +105,15 @@ function MetricCard({
   value: string | number;
 }) {
   return (
-    <div className="border rounded-xl p-5" style={{ borderColor: "#f3f4f6" }}>
-      <p className="text-xs uppercase mb-1" style={{ color: "#9ca3af" }}>
+    <div className="rounded-xl border border-edge p-5">
+      <p className="text-xs uppercase mb-1 text-muted">
         {label}
       </p>
 
       <p className="text-2xl font-black">{value}</p>
 
       {subtext && (
-        <p className="text-xs mt-1" style={{ color: "#9ca3af" }}>
+        <p className="text-xs mt-1 text-muted">
           {subtext}
         </p>
       )}
@@ -587,11 +587,7 @@ function ReportPageContent() {
 
   return (
     <div
-      className="min-h-screen p-6"
-      style={{
-        backgroundColor: "#f3f4f6",
-        color: "#111827",
-      }}
+      className="min-h-screen bg-canvas p-6 text-ink"
     >
       {" "}
       <div className="max-w-6xl mx-auto mb-4 flex justify-end">
@@ -599,31 +595,26 @@ function ReportPageContent() {
           type="button"
           onClick={handleExportPDF}
           disabled={exporting}
-          className="no-export px-4 py-2 rounded-full bg-black text-white text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+          className="no-export px-4 py-2 rounded-full bg-action text-on-action text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
         >
           {exporting ? "Preparing PDF..." : "Download PDF"}
         </button>
       </div>
       <div
         ref={reportRef}
-        className="max-w-6xl mx-auto rounded-2xl p-8"
-        style={{
-          backgroundColor: "#ffffff",
-          color: "#111827",
-        }}
+        className="mx-auto max-w-6xl rounded-2xl bg-tile p-8 text-ink"
       >
         <div className="mb-10 pb-3" data-pdf-section>
-          <h1 className="text-3xl font-black" style={{ color: "#111827" }}>
+          <h1 className="text-3xl font-black">
             BYND Digital Report
           </h1>
 
-          <p className="text-sm mt-2" style={{ color: "#6b7280" }}>
+          <p className="mt-2 text-sm text-muted">
             {pageData?.name || "Client"}
           </p>
 
           <div
-            className="flex gap-4 mt-3 text-xs leading-5"
-            style={{ color: "#9ca3af" }}
+            className="mt-3 flex gap-4 text-xs leading-5 text-muted"
           >
             <span>Platform: {platform}</span>
             <span>
@@ -725,7 +716,7 @@ function ReportPageContent() {
                   type="linear"
                   yAxisId="left"
                   dataKey={engagementKey}
-                  stroke="#FF5851"
+                  stroke="var(--studio-accent)"
                   strokeWidth={2}
                   dot={false}
                   connectNulls={false}
@@ -758,7 +749,7 @@ function ReportPageContent() {
                 <Legend />
                 <Bar
                   dataKey="daily_growth"
-                  fill="#FF5851"
+                  fill="var(--studio-accent)"
                   name="New Followers"
                 />
               </BarChart>
@@ -821,7 +812,7 @@ function ReportPageContent() {
                 <Legend />
                 <Bar
                   dataKey={engagementKey}
-                  fill="#FF5851"
+                  fill="var(--studio-accent)"
                   name={performanceConfig.engagementLabel}
                 />
               </BarChart>
@@ -902,7 +893,7 @@ function ReportPageContent() {
                 <Legend />
                 <Bar
                   dataKey="daily_growth"
-                  fill="#FF5851"
+                  fill="var(--studio-accent)"
                   name="New Followers"
                 />
               </BarChart>
@@ -934,7 +925,7 @@ function ReportPageContent() {
                 <XAxis dataKey="gender" />
                 <YAxis />
                 <Tooltip />
-                <Bar dataKey="value" fill="#FF5851" name="Audience" />
+                <Bar dataKey="value" fill="var(--studio-accent)" name="Audience" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -966,8 +957,8 @@ export default function ReportPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-white">
-          <div className="text-sm text-gray-400">Loading report...</div>
+        <div className="min-h-screen flex items-center justify-center bg-tile">
+          <div className="text-sm text-muted">Loading report...</div>
         </div>
       }
     >

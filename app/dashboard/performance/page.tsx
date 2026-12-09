@@ -1,22 +1,95 @@
 "use client";
 import PerformanceSkeleton from "@/components/skeletons/PerformanceSkeleton";
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AnalyticsViewTabs from "@/components/analytics-view-tabs";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-  BarChart,
-  Bar,
-} from "recharts";
+  Activity,
+  CalendarDays,
+  Eye,
+  Heart,
+  UserPlus,
+  Zap,
+} from "lucide-react";
+
+import type { LucideIcon } from "lucide-react";
+import { StudioDailyChart } from "@/components/studio-daily-chart";
+
+function PerformanceMetric({
+  icon: Icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <section className="studio-tile studio-overview-metric studio-performance-metric">
+      <h2>
+        <Icon size={16} />
+        {label}
+      </h2>
+      <strong>{value}</strong>
+      {hint && <p className="text-xs text-muted">{hint}</p>}
+    </section>
+  );
+}
+
+type DailyPerformance = Record<string, unknown>;
+
+function PerformanceTrend({
+  data,
+  dataKey,
+  label,
+  kind,
+  formatTick,
+  formatDate,
+}: {
+  data: DailyPerformance[];
+  dataKey: string;
+  label: string;
+  kind: "engagements" | "visibility";
+  formatTick: (date: string) => string;
+  formatDate: (date: string) => string;
+}) {
+  const isEngagement = kind === "engagements";
+  const Icon = isEngagement ? Activity : Eye;
+  const hasValues = data.some((row) => row[dataKey] != null);
+
+  return (
+    <section
+      className="studio-tile studio-performance-trend"
+      data-kind={kind}
+      aria-labelledby={`performance-${kind}`}
+    >
+      <header className="studio-overview-card-header">
+        <h2 id={`performance-${kind}`}>
+          <Icon size={17} />
+          Daily {label}
+        </h2>
+      </header>
+      {hasValues ? (
+        <StudioDailyChart
+          className="studio-performance-chart"
+          data={data}
+          dataKey={dataKey}
+          label={label}
+          formatTick={formatTick}
+          formatDate={formatDate}
+        />
+      ) : (
+        <p className="studio-performance-chart-empty">
+          No daily data in this range.
+        </p>
+      )}
+    </section>
+  );
+}
 
 type Platform = "facebook" | "instagram";
 type MetricCoverage = {
@@ -110,7 +183,7 @@ function PerformancePageContent() {
   );
   const [loadError, setLoadError] = useState("");
   const [dateError, setDateError] = useState("");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [syncing, setSyncing] = useState(false);
   const [dataVersion, setDataVersion] = useState(0);
 
@@ -125,13 +198,6 @@ function PerformancePageContent() {
   const [datePreset, setDatePreset] = useState<
     "last7" | "last30" | "thisMonth" | "allTime" | "custom"
   >("thisMonth");
-
-  const presetButtonClass = (preset: typeof datePreset) =>
-    `px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-      datePreset === preset
-        ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-        : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-    }`;
 
   const formatDisplayDate = (dateString: string) => {
     return parseDateLocal(dateString).toLocaleDateString("en-US", {
@@ -510,65 +576,232 @@ function PerformancePageContent() {
       ? allTimePerformanceCoverage.availableTo
       : appliedEndDate;
 
-  if (status === "loading" || loading) {
-    return <PerformanceSkeleton />;
-  }
+  const today = new Date();
+  const isCurrentMonth =
+    displayedStartDate ===
+      formatDateLocal(new Date(today.getFullYear(), today.getMonth(), 1)) &&
+    displayedEndDate === formatDateLocal(today);
+  const activePreset =
+    datePreset === "thisMonth" && !isCurrentMonth ? "custom" : datePreset;
+
+  const viewTabs = (
+    <AnalyticsViewTabs
+      active="performance"
+      platform={platform}
+      start={displayedStartDate}
+      end={displayedEndDate}
+    />
+  );
+
+  if (status === "loading" || loading) return <PerformanceSkeleton />;
 
   if (!clientId) {
     return (
-      <div className="flex min-h-screen bg-[var(--app-bg)]">
+      <div className="flex min-h-screen bg-canvas">
         <Sidebar
           collapsed={sidebarCollapsed}
           onToggle={() => setSidebarCollapsed((prev) => !prev)}
+          headerTabs={viewTabs}
         />
-
-        <main
-          className={`min-w-0 flex-1 transition-all duration-300 ml-0 ${
-            sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-          }`}
-        >
-          <div className="p-4 sm:p-6">
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-8 text-center">
-              <h2 className="text-lg font-black text-[var(--text-main)] mb-2">
-                No client selected
-              </h2>
-              <p className="text-sm text-[var(--text-muted)]">
-                Select a client from the sidebar to view performance data.
+        <main className="min-w-0 flex-1">
+          <div className="studio-page">
+            <div className="studio-compact-toolbar">{viewTabs}</div>
+            <section className="studio-tile max-w-xl p-6 sm:p-8">
+              <h1 className="studio-heading">Performance</h1>
+              <p className="mt-3 text-sm text-muted">
+                Select a workspace from the top bar to view performance data.
               </p>
-            </div>
+            </section>
           </div>
         </main>
       </div>
     );
   }
 
+  const dateToolbar = (
+    <details className="studio-range-control studio-performance-range">
+      <summary
+        className="studio-secondary"
+        aria-label={`Date range, ${formatDisplayDate(displayedStartDate)} to ${formatDisplayDate(displayedEndDate)}`}
+      >
+        <CalendarDays size={16} />
+        {formatChartDate(displayedStartDate)} –{" "}
+        {formatChartDate(displayedEndDate)}
+      </summary>
+      <div className="studio-tile studio-range-panel">
+        <p className="text-sm font-semibold">Date range</p>
+        <div className="grid min-w-0 grid-cols-2 gap-2">
+          <label className="grid gap-1 text-xs text-muted">
+            From
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setDatePreset("custom");
+              }}
+              className="studio-field min-h-9 px-2 text-xs"
+            />
+          </label>
+          <label className="grid gap-1 text-xs text-muted">
+            To
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setDatePreset("custom");
+              }}
+              className="studio-field min-h-9 px-2 text-xs"
+            />
+          </label>
+        </div>
+
+        <div className="studio-performance-presets flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              const { start: startValue, end: endValue } = getPresetRange(7);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+              setDatePreset("last7");
+              setDateError("");
+              updatePerformanceUrl({
+                nextStart: startValue,
+                nextEnd: endValue,
+              });
+            }}
+            aria-pressed={activePreset === "last7"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            Last 7 days
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const { start: startValue, end: endValue } = getPresetRange(30);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+              setDatePreset("last30");
+              setDateError("");
+              updatePerformanceUrl({
+                nextStart: startValue,
+                nextEnd: endValue,
+              });
+            }}
+            aria-pressed={activePreset === "last30"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            Last 30 days
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const end = new Date();
+              const start = new Date(end.getFullYear(), end.getMonth(), 1);
+
+              const startValue = formatDateLocal(start);
+              const endValue = formatDateLocal(end);
+
+              setStartDate(startValue);
+              setEndDate(endValue);
+              setAppliedStartDate(startValue);
+              setAppliedEndDate(endValue);
+              setDatePreset("thisMonth");
+              setDateError("");
+              updatePerformanceUrl({
+                nextStart: startValue,
+                nextEnd: endValue,
+              });
+            }}
+            aria-pressed={activePreset === "thisMonth"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            This month
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              syncing ||
+              (platform === "instagram" && !allTimePerformanceCoverage)
+            }
+            onClick={handleAllTime}
+            aria-pressed={activePreset === "allTime"}
+            className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
+          >
+            All time
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!startDate || !endDate) {
+                setDateError("Choose both a start and end date.");
+                return;
+              }
+              if (parseDateLocal(startDate) > parseDateLocal(endDate)) {
+                setDateError("Start date cannot be later than end date.");
+                return;
+              }
+              setDateError("");
+              setAppliedStartDate(startDate);
+              setAppliedEndDate(endDate);
+              setDatePreset("custom");
+              updatePerformanceUrl({
+                nextStart: startDate,
+                nextEnd: endDate,
+              });
+            }}
+            className="studio-primary ml-auto min-h-8 px-3 py-1 text-xs"
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+    </details>
+  );
+
+  const valueLabel = (value: number | null) =>
+    value === null ? "—" : value.toLocaleString();
+
   return (
-    <div className="flex min-h-screen bg-[var(--app-bg)]">
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
+        headerTabs={viewTabs}
+        headerActions={dateToolbar}
       />
-
-      <main
-        className={`flex-1 transition-all duration-300 ml-0 ${
-          sidebarCollapsed ? "min-[1201px]:ml-20" : "min-[1201px]:ml-56"
-        }`}
-      >
-        <div className="p-4 sm:p-6">
-          <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <main className="min-w-0 flex-1">
+        <div className="studio-page studio-performance-page">
+          <div className="studio-compact-toolbar">
+            {viewTabs}
+            {dateToolbar}
+          </div>
+          <header className="studio-performance-heading">
             <div>
-              <h1 className="text-lg font-black text-[var(--text-main)]">
-                Dashboard /{" "}
-                <span className="text-[var(--text-muted)] font-normal">
-                  Performance
-                </span>
-              </h1>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Track your page performance over time
+              <h1 className="studio-heading">Performance</h1>
+              <p className="mt-1.5 text-sm text-muted">
+                {platformLabel} ·{" "}
+                <time dateTime={displayedStartDate}>
+                  {formatDisplayDate(displayedStartDate)}
+                </time>
+                {" – "}
+                <time dateTime={displayedEndDate}>
+                  {formatDisplayDate(displayedEndDate)}
+                </time>
               </p>
             </div>
-
-            <div className="flex items-center gap-2">
+            <div className="studio-segments" aria-label="Social platform">
               {(availablePlatforms.length === 0 ||
                 availablePlatforms.includes("facebook")) && (
                 <button
@@ -576,11 +809,8 @@ function PerformancePageContent() {
                     setPlatform("facebook");
                     updatePerformanceUrl({ nextPlatform: "facebook" });
                   }}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                    platform === "facebook"
-                      ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-                      : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-                  }`}
+                  type="button"
+                  aria-pressed={platform === "facebook"}
                 >
                   Facebook
                 </button>
@@ -593,56 +823,26 @@ function PerformancePageContent() {
                     setPlatform("instagram");
                     updatePerformanceUrl({ nextPlatform: "instagram" });
                   }}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                    platform === "instagram"
-                      ? "bg-[var(--primary)] text-white border border-[var(--primary)]"
-                      : "border border-[var(--border-soft)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--card-bg)]"
-                  }`}
+                  type="button"
+                  aria-pressed={platform === "instagram"}
                 >
                   Instagram
                 </button>
               )}
             </div>
-          </div>
-          <AnalyticsViewTabs
-            active="performance"
-            platform={platform}
-            start={displayedStartDate}
-            end={displayedEndDate}
-          />
-          <p className="text-sm text-[var(--text-muted)] mb-4">
-            {isAllTime && allTimePerformanceCoverage ? (
-              <>
-                Showing all available {platformLabel} performance from{" "}
-                <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(displayedStartDate)}
-                </span>{" "}
-                to{" "}
-                <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(displayedEndDate)}
-                </span>
-              </>
-            ) : (
-              <>
-                Showing performance from{" "}
-                <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(appliedStartDate)}
-                </span>{" "}
-                to{" "}
-                <span className="font-semibold text-[var(--text-main)]">
-                  {formatDisplayDate(appliedEndDate)}
-                </span>
-              </>
-            )}
-          </p>
+          </header>
+
           {loadError && (
-            <div className="mb-4 rounded-lg border border-red-100 bg-red-50 px-4 py-2.5">
-              <p className="text-xs text-red-700">{loadError}</p>
+            <div
+              role="alert"
+              className="studio-performance-notice bg-accent-wash text-accent-ink"
+            >
+              <p>{loadError}</p>
             </div>
           )}
           {isAllTime && allTimePerformanceCoverage ? (
-            <div className="mb-4 rounded-lg border border-amber-100 bg-amber-50 px-4 py-2.5">
-              <p className="text-xs text-amber-800">
+            <div className="studio-performance-notice bg-warning-wash text-warning">
+              <p>
                 All Time starts on {formatDisplayDate(displayedStartDate)}, when{" "}
                 {metricConfig.engagementLabel.toLowerCase()} and{" "}
                 {metricConfig.viewsLabel.toLowerCase()} data are both available.
@@ -654,320 +854,79 @@ function PerformancePageContent() {
             primaryCoverage &&
             (primaryCoverage.availableFrom > appliedStartDate ||
               primaryCoverage.availableTo < appliedEndDate) && (
-              <div className="mb-4 rounded-lg border border-amber-100 bg-amber-50 px-4 py-2.5">
-                <p className="text-xs text-amber-800">
+              <div className="studio-performance-notice bg-warning-wash text-warning">
+                <p>
                   Stored {platform} chart data currently covers{" "}
                   {formatDisplayDate(primaryCoverage.availableFrom)} to{" "}
-                  {formatDisplayDate(primaryCoverage.availableTo)}. Missing days
-                  remain blank rather than being counted as zero.
+                  {formatDisplayDate(primaryCoverage.availableTo)}. Days without
+                  stored data are blank.
                 </p>
               </div>
             )
           )}
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm px-5 py-3 mb-6 flex flex-col gap-4 lg:flex-row lg:items-center">
-            <p className="text-xs font-semibold text-[var(--text-main)]">
-              Date Range:
-            </p>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => {
-                  setStartDate(e.target.value);
-                  setDatePreset("custom");
-                }}
-                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-              />
-              <span className="text-xs text-[var(--text-muted)]">to</span>{" "}
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => {
-                  setEndDate(e.target.value);
-                  setDatePreset("custom");
-                }}
-                className="border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-2 lg:ml-auto">
-              <button
-                onClick={() => {
-                  const { start: startValue, end: endValue } =
-                    getPresetRange(7);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("last7");
-                  setDateError("");
-                  updatePerformanceUrl({
-                    nextStart: startValue,
-                    nextEnd: endValue,
-                  });
-                }}
-                className={presetButtonClass("last7")}
-              >
-                Last 7 days
-              </button>
-
-              <button
-                onClick={() => {
-                  const { start: startValue, end: endValue } =
-                    getPresetRange(30);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("last30");
-                  setDateError("");
-                  updatePerformanceUrl({
-                    nextStart: startValue,
-                    nextEnd: endValue,
-                  });
-                }}
-                className={presetButtonClass("last30")}
-              >
-                Last 30 days
-              </button>
-
-              <button
-                onClick={() => {
-                  const end = new Date();
-                  const start = new Date(end.getFullYear(), end.getMonth(), 1);
-
-                  const startValue = formatDateLocal(start);
-                  const endValue = formatDateLocal(end);
-
-                  setStartDate(startValue);
-                  setEndDate(endValue);
-                  setAppliedStartDate(startValue);
-                  setAppliedEndDate(endValue);
-                  setDatePreset("thisMonth");
-                  setDateError("");
-                  updatePerformanceUrl({
-                    nextStart: startValue,
-                    nextEnd: endValue,
-                  });
-                }}
-                className={presetButtonClass("thisMonth")}
-              >
-                This month
-              </button>
-
-              <button
-                disabled={
-                  syncing ||
-                  (platform === "instagram" &&
-                    !allTimePerformanceCoverage)
-                }
-                onClick={handleAllTime}
-                className={`${presetButtonClass("allTime")} disabled:cursor-not-allowed disabled:opacity-50`}
-              >
-                All time
-              </button>
-
-              <button
-                onClick={() => {
-                  if (!startDate || !endDate) {
-                    setDateError("Choose both a start and end date.");
-                    return;
-                  }
-                  if (parseDateLocal(startDate) > parseDateLocal(endDate)) {
-                    setDateError("Start date cannot be later than end date.");
-                    return;
-                  }
-                  setDateError("");
-                  setAppliedStartDate(startDate);
-                  setAppliedEndDate(endDate);
-                  setDatePreset("custom");
-                  updatePerformanceUrl({
-                    nextStart: startDate,
-                    nextEnd: endDate,
-                  });
-                }}
-                className="px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
           {dateError && (
-            <p className="-mt-4 mb-6 text-xs text-red-600">{dateError}</p>
+            <p
+              role="alert"
+              className="studio-performance-notice bg-accent-wash text-accent-ink"
+            >
+              {dateError}
+            </p>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                Total {metricConfig.engagementLabel}
-              </p>
-              <p className="text-2xl font-black text-[var(--text-main)]">
-                {periodEngagements === null
-                  ? "N/A"
-                  : periodEngagements.toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                This period
-              </p>
-            </div>
-
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                Total {metricConfig.viewsLabel}
-              </p>
-              <p className="text-2xl font-black text-[var(--text-main)]">
-                {periodViews === null ? "N/A" : periodViews.toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                This period
-              </p>
-            </div>
-
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                {metricConfig.followsLabel}
-              </p>
-              <p className="text-2xl font-black text-[var(--text-main)]">
-                {totalFollows.toLocaleString()}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                This period
-              </p>
-            </div>
-
-            <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1">
-                Engagement Rate
-              </p>
-              <p className="text-2xl font-black text-[var(--text-main)]">
-                {engagementRate === null
-                  ? "Not available"
-                  : `${engagementRate}%`}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                {metricConfig.engagementLabel} divided by{" "}
-                {engagementRateDenominatorLabel.toLowerCase()}
-              </p>
-            </div>
+          <div
+            className="studio-performance-kpis"
+            aria-label="Performance metrics"
+          >
+            <PerformanceMetric
+              icon={Heart}
+              label={`Total ${metricConfig.engagementLabel}`}
+              value={valueLabel(periodEngagements)}
+            />
+            <PerformanceMetric
+              icon={Eye}
+              label={`Total ${metricConfig.viewsLabel}`}
+              value={valueLabel(periodViews)}
+            />
+            <PerformanceMetric
+              icon={UserPlus}
+              label={metricConfig.followsLabel}
+              value={valueLabel(totalFollows)}
+            />
+            <PerformanceMetric
+              icon={Zap}
+              label="Engagement rate"
+              value={engagementRate === null ? "—" : `${engagementRate}%`}
+              hint={`${metricConfig.engagementLabel} divided by ${engagementRateDenominatorLabel.toLowerCase()}`}
+            />
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-              Daily {metricConfig.engagementLabel}
-            </h3>
-            <p className="text-xs text-[var(--text-muted)] mb-4">
-              Daily performance trend for the selected range
-            </p>
-
-            {effectiveChartData.some(
-              (row: Record<string, unknown>) =>
-                row[metricConfig.engagementKey] !== undefined &&
-                row[metricConfig.engagementKey] !== null,
-            ) ? (
-              <div className="min-w-0 h-[220px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={effectiveChartData}
-                    margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis
-                      dataKey="date"
-                      tick={{ fontSize: 10 }}
-                      tickFormatter={formatChartDate}
-                      minTickGap={28}
-                    />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip
-                      labelFormatter={(label) =>
-                        formatDisplayDate(String(label))
-                      }
-                    />
-                    <Legend
-                      wrapperStyle={{
-                        width: "100%",
-                        fontSize: "11px",
-                      }}
-                    />
-                    <Bar
-                      dataKey={metricConfig.engagementKey}
-                      fill="#FF5851"
-                      name={metricConfig.engagementLabel}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                <p className="text-xs text-[var(--text-muted)]">No data yet</p>
-              </div>
-            )}
-          </div>
-
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
-              Daily {metricConfig.viewsLabel}
-            </h3>
-            <p className="text-xs text-[var(--text-muted)] mb-4">
-              Daily trend for the selected range
-            </p>
-
-            {effectiveChartData.some(
-              (row: Record<string, unknown>) =>
-                row[metricConfig.viewsKey] !== undefined &&
-                row[metricConfig.viewsKey] !== null,
-            ) ? (
-              <div className="min-w-0 h-[220px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={effectiveChartData}
-                    margin={{ top: 4, right: 4, left: -8, bottom: 8 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis
-                      dataKey="date"
-                      tick={{ fontSize: 10 }}
-                      tickFormatter={formatChartDate}
-                      minTickGap={28}
-                    />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip
-                      labelFormatter={(label) =>
-                        formatDisplayDate(String(label))
-                      }
-                    />
-                    <Legend
-                      wrapperStyle={{
-                        width: "100%",
-                        fontSize: "11px",
-                      }}
-                    />
-                    <Line
-                      type="linear"
-                      dataKey={metricConfig.viewsKey}
-                      stroke="#A882DD"
-                      strokeWidth={2}
-                      dot={false}
-                      connectNulls={false}
-                      name={metricConfig.viewsLabel}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="h-48 flex items-center justify-center bg-[var(--app-bg)] rounded-lg">
-                <p className="text-xs text-[var(--text-muted)]">No data yet</p>
-              </div>
-            )}
+          <div
+            className="studio-performance-trends"
+            data-dense={effectiveChartData.length > 90}
+          >
+            <PerformanceTrend
+              data={effectiveChartData}
+              dataKey={metricConfig.engagementKey}
+              label={metricConfig.engagementLabel}
+              kind="engagements"
+              formatTick={formatChartDate}
+              formatDate={formatDisplayDate}
+            />
+            <PerformanceTrend
+              data={effectiveChartData}
+              dataKey={metricConfig.viewsKey}
+              label={metricConfig.viewsLabel}
+              kind="visibility"
+              formatTick={formatChartDate}
+              formatDate={formatDisplayDate}
+            />
           </div>
         </div>
       </main>
     </div>
   );
 }
+
 export default function PerformancePage() {
   return (
     <Suspense fallback={<PerformanceSkeleton />}>

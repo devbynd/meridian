@@ -4,7 +4,7 @@ import { AlertTriangle, RefreshCcw, Trash2, Unplug, X } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import Sidebar from "@/components/sidebar";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import ConnectionsSkeleton from "@/components/skeletons/ConnectionsSkeleton";
 
 type ConnectedAsset = {
@@ -119,15 +119,15 @@ function statusBadgeClass(
 ) {
   switch (effectiveConnectionStatus(status, credentialStatus)) {
     case "active":
-      return "bg-green-500/10 text-green-500";
+      return "bg-good/10 text-good";
     case "expiring_soon":
-      return "bg-amber-500/10 text-amber-600";
+      return "bg-warning/10 text-warning";
     case "reconnect_required":
-      return "bg-red-500/10 text-red-500";
+      return "bg-accent-wash text-accent-ink";
     case "revoked":
-      return "bg-red-500/10 text-red-500";
+      return "bg-accent-wash text-accent-ink";
     default:
-      return "bg-slate-500/10 text-slate-500";
+      return "bg-outline/10 text-muted";
   }
 }
 
@@ -138,7 +138,7 @@ export default function ConnectionsPage() {
   const clientId = searchParams.get("clientId");
   const [connections, setConnections] = useState<MetaConnection[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
 
   const [gaPropertyId, setGaPropertyId] = useState("");
   const [gaPropertyName, setGaPropertyName] = useState("");
@@ -851,19 +851,19 @@ export default function ConnectionsPage() {
           ? "Refreshing soon"
           : "Active";
   const tokenHealthColor = !clientId || metaAssets.length === 0
-    ? "bg-slate-400"
+    ? "bg-outline"
     : reconnectRequired
-    ? "bg-red-400"
+    ? "bg-action"
     : expiringSoon
-      ? "bg-amber-400"
-      : "bg-green-400";
+      ? "bg-warning"
+      : "bg-good";
 
   if (status === "loading" || loading) {
     return <ConnectionsSkeleton />;
   }
 
   return (
-    <div className="flex min-h-screen bg-[var(--app-bg)]">
+    <div className="flex min-h-screen bg-canvas">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
@@ -877,13 +877,8 @@ export default function ConnectionsPage() {
         <div className="p-4 sm:p-6">
           <div className="mb-6">
             <div>
-              <h1 className="text-lg font-black text-[var(--text-main)]">
-                Dashboard /{" "}
-                <span className="text-[var(--text-muted)] font-normal">
-                  Connections
-                </span>
-              </h1>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              <h1 className="studio-heading break-words">Connections</h1>
+              <p className="text-xs text-muted mt-0.5">
                 Manage analytics properties, advertising accounts, and Meta
                 token health
               </p>
@@ -891,45 +886,45 @@ export default function ConnectionsPage() {
           </div>
 
           {/* Token Health */}
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <div className="studio-tile shadow-sm p-5 mb-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
-              <h3 className="text-sm font-black text-[var(--text-main)]">
+              <h3 className="text-sm font-black text-ink">
                 Token Health
               </h3>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex items-center gap-3 p-3 bg-[var(--app-bg)] rounded-lg">
+              <div className="flex items-center gap-3 p-3 bg-canvas rounded-lg">
                 <div className={`w-2 h-2 rounded-full ${tokenHealthColor}`}></div>
                 <div>
-                  <p className="text-xs font-semibold text-[var(--text-main)]">
+                  <p className="text-xs font-semibold text-ink">
                     Status
                   </p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="text-xs text-muted">
                     {tokenHealthLabel}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 p-3 bg-[var(--app-bg)] rounded-lg">
-                <div className="w-2 h-2 rounded-full bg-blue-400"></div>
+              <div className="flex items-center gap-3 p-3 bg-canvas rounded-lg">
+                <div className="w-2 h-2 rounded-full bg-info"></div>
                 <div>
-                  <p className="text-xs font-semibold text-[var(--text-main)]">
+                  <p className="text-xs font-semibold text-ink">
                     Expires At
                   </p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="text-xs text-muted">
                     {tokenExpiry
                       ? new Date(tokenExpiry).toLocaleDateString()
                       : "No expiry set"}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 p-3 bg-[var(--app-bg)] rounded-lg">
-                <div className="w-2 h-2 rounded-full bg-purple-400"></div>
+              <div className="flex items-center gap-3 p-3 bg-canvas rounded-lg">
+                <div className="w-2 h-2 rounded-full bg-info"></div>
                 <div>
-                  <p className="text-xs font-semibold text-[var(--text-main)]">
+                  <p className="text-xs font-semibold text-ink">
                     Last Refreshed
                   </p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="text-xs text-muted">
                     {tokenLastRefreshed
                       ? new Date(tokenLastRefreshed).toLocaleDateString()
                       : "Never"}
@@ -939,26 +934,26 @@ export default function ConnectionsPage() {
             </div>
 
             <div className="mt-3">
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="text-xs text-muted">
                 Token refresh is handled automatically. Reconnect through this
                 page only if Meta requires new authorization.
               </p>
             </div>
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+          <div className="studio-tile shadow-sm p-5 mb-6">
+            <h3 className="text-sm font-black text-ink mb-1">
               Google Analytics 4
             </h3>
 
-            <p className="text-xs text-[var(--text-muted)] mb-4">
+            <p className="text-xs text-muted mb-4">
               Connect a GA4 property to track website traffic and AI referral
               sources.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   GA4 Property ID
                 </label>
                 <input
@@ -966,12 +961,12 @@ export default function ConnectionsPage() {
                   value={gaPropertyId}
                   onChange={(e) => setGaPropertyId(e.target.value)}
                   placeholder="Example: 123456789"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   Property Name
                 </label>
                 <input
@@ -979,7 +974,7 @@ export default function ConnectionsPage() {
                   value={gaPropertyName}
                   onChange={(e) => setGaPropertyName(e.target.value)}
                   placeholder="Example: BYND Website"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
             </div>
@@ -987,30 +982,30 @@ export default function ConnectionsPage() {
             <button
               onClick={saveGaProperty}
               disabled={gaLoading}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+              className="px-4 py-2 rounded-full text-xs font-semibold bg-action text-on-action hover:bg-action-hover transition disabled:opacity-50"
             >
               {gaLoading ? "Saving..." : "Save GA4 Property"}
             </button>
 
             {gaMessage && (
-              <p className="text-xs text-[var(--text-muted)] mt-3">
+              <p className="text-xs text-muted mt-3">
                 {gaMessage}
               </p>
             )}
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
-            <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+          <div className="studio-tile shadow-sm p-5 mb-6">
+            <h3 className="text-sm font-black text-ink mb-1">
               Meta Ads
             </h3>
 
-            <p className="text-xs text-[var(--text-muted)] mb-4">
+            <p className="text-xs text-muted mb-4">
               Connect an ad account to track spend, reach, and clicks.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   Ad Account ID
                 </label>
                 <input
@@ -1018,12 +1013,12 @@ export default function ConnectionsPage() {
                   value={adAccountId}
                   onChange={(e) => setAdAccountId(e.target.value)}
                   placeholder="Example: act_1234567890"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   Account Name
                 </label>
                 <input
@@ -1031,7 +1026,7 @@ export default function ConnectionsPage() {
                   value={adAccountName}
                   onChange={(e) => setAdAccountName(e.target.value)}
                   placeholder="Example: BYND Ads Account"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
             </div>
@@ -1039,26 +1034,26 @@ export default function ConnectionsPage() {
             <button
               onClick={saveAdAccount}
               disabled={adsLoading}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+              className="px-4 py-2 rounded-full text-xs font-semibold bg-action text-on-action hover:bg-action-hover transition disabled:opacity-50"
             >
               {adsLoading ? "Saving..." : "Save Ad Account"}
             </button>
 
             {adsMessage && (
-              <p className="text-xs text-[var(--text-muted)] mt-3">
+              <p className="text-xs text-muted mt-3">
                 {adsMessage}
               </p>
             )}
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <div className="studio-tile shadow-sm p-5 mb-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+                <h3 className="text-sm font-black text-ink mb-1">
                   Google Ads
                 </h3>
 
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-muted">
                   Authorize Google first, then save the client account used to
                   load campaign spend, clicks, and conversions.
                 </p>
@@ -1067,13 +1062,13 @@ export default function ConnectionsPage() {
               <span
                 className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
                   googleAdsOAuth.connected
-                    ? "bg-green-500/10 text-green-600"
-                    : "bg-amber-500/10 text-amber-700"
+                    ? "bg-good/10 text-good"
+                    : "bg-warning/10 text-warning"
                 }`}
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    googleAdsOAuth.connected ? "bg-green-500" : "bg-amber-500"
+                    googleAdsOAuth.connected ? "bg-good" : "bg-warning"
                   }`}
                 />
                 {googleAdsOAuth.connected
@@ -1083,7 +1078,7 @@ export default function ConnectionsPage() {
             </div>
 
             {googleAdsOAuth.googleEmail && (
-              <p className="mt-3 text-xs text-[var(--text-muted)]">
+              <p className="mt-3 text-xs text-muted">
                 Connected as {googleAdsOAuth.googleEmail}
               </p>
             )}
@@ -1092,7 +1087,7 @@ export default function ConnectionsPage() {
               type="button"
               onClick={connectGoogleAds}
               disabled={!clientId || googleOAuthStarting}
-              className="mt-4 px-4 py-2 rounded-full text-xs font-semibold border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white transition disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-4 px-4 py-2 rounded-full text-xs font-semibold border border-coral text-accent-ink hover:bg-action hover:text-on-action transition disabled:cursor-not-allowed disabled:opacity-50"
             >
               {googleOAuthStarting
                 ? "Opening Google..."
@@ -1101,11 +1096,11 @@ export default function ConnectionsPage() {
                   : "Connect Google Ads"}
             </button>
 
-            <div className="my-4 border-t border-[var(--border-soft)]" />
+            <div className="my-4 border-t border-edge" />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   Customer ID
                 </label>
                 <input
@@ -1113,12 +1108,12 @@ export default function ConnectionsPage() {
                   value={googleCustomerId}
                   onChange={(e) => setGoogleCustomerId(e.target.value)}
                   placeholder="Example: 123-456-7890"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   Account Name
                 </label>
                 <input
@@ -1126,14 +1121,14 @@ export default function ConnectionsPage() {
                   value={googleAccountName}
                   onChange={(e) => setGoogleAccountName(e.target.value)}
                   placeholder="Example: Client Google Ads"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   Manager Account ID
-                  <span className="ml-1 font-normal text-[var(--text-muted)]">
+                  <span className="ml-1 font-normal text-muted">
                     (optional)
                   </span>
                 </label>
@@ -1142,7 +1137,7 @@ export default function ConnectionsPage() {
                   value={googleManagerCustomerId}
                   onChange={(e) => setGoogleManagerCustomerId(e.target.value)}
                   placeholder="Example: 987-654-3210"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
             </div>
@@ -1150,7 +1145,7 @@ export default function ConnectionsPage() {
             <button
               onClick={saveGoogleAdsAccount}
               disabled={googleAdsLoading || !googleAdsOAuth.connected}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+              className="px-4 py-2 rounded-full text-xs font-semibold bg-action text-on-action hover:bg-action-hover transition disabled:opacity-50"
             >
               {googleAdsLoading ? "Saving..." : "Save Google Ads Account"}
             </button>
@@ -1159,8 +1154,8 @@ export default function ConnectionsPage() {
               <p
                 className={`text-xs mt-3 ${
                   googleAdsMessage.includes("successfully")
-                    ? "text-green-600"
-                    : "text-[var(--primary)]"
+                    ? "text-good"
+                    : "text-accent-ink"
                 }`}
               >
                 {googleAdsMessage}
@@ -1168,43 +1163,43 @@ export default function ConnectionsPage() {
             )}
           </div>
 
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
+          <div className="studio-tile shadow-sm p-5 mb-6">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h3 className="text-sm font-black text-[var(--text-main)] mb-1">
+                <h3 className="text-sm font-black text-ink mb-1">
                   TikTok Ads
                 </h3>
-                <p className="text-xs text-[var(--text-muted)] mb-4">
+                <p className="text-xs text-muted mb-4">
                   Connect the advertiser account used to sync TikTok campaign
                   delivery, video views, and conversions.
                 </p>
               </div>
               {tikTokAdsAccount?.status === "active" && (
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-green-500/10 px-2.5 py-1 text-[10px] font-semibold text-green-600">
-                  <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-good/10 px-2.5 py-1 text-[10px] font-semibold text-good">
+                  <span className="h-1.5 w-1.5 rounded-full bg-good" />
                   Connected
                 </span>
               )}
             </div>
 
             <div className="mb-4 flex flex-wrap items-end gap-2">
-              <button type="button" disabled={!clientId} onClick={() => window.location.assign(`/api/tiktok-ads/oauth/start?clientId=${encodeURIComponent(clientId || "")}`)} className="rounded-lg bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              <button type="button" disabled={!clientId} onClick={() => window.location.assign(`/api/tiktok-ads/oauth/start?clientId=${encodeURIComponent(clientId || "")}`)} className="rounded-lg bg-action px-4 py-2 text-xs font-semibold text-on-action disabled:opacity-50">
                 Connect TikTok Ads
               </button>
               {tikTokAdvertisers.length > 0 && <>
-                <label className="text-xs font-semibold text-[var(--text-main)]">Advertiser account
-                  <select value={tikTokSelection} onChange={(event) => setTikTokSelection(event.target.value)} className="mt-1 block rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-3 py-2 text-xs">
+                <label className="text-xs font-semibold text-ink">Advertiser account
+                  <select value={tikTokSelection} onChange={(event) => setTikTokSelection(event.target.value)} className="mt-1 block rounded-lg border border-edge bg-canvas px-3 py-2 text-xs">
                     <option value="">Select an account</option>
                     {tikTokAdvertisers.map((advertiser) => <option key={advertiser.id} value={advertiser.id}>{advertiser.name ? `${advertiser.name} (${advertiser.id})` : advertiser.id}</option>)}
                   </select>
                 </label>
-                <button type="button" disabled={!tikTokSelection || tikTokAdsLoading} onClick={() => void connectTikTokAdvertiser()} className="rounded-lg border border-[var(--border-soft)] px-4 py-2 text-xs font-semibold disabled:opacity-50">Save Account</button>
+                <button type="button" disabled={!tikTokSelection || tikTokAdsLoading} onClick={() => void connectTikTokAdvertiser()} className="rounded-lg border border-edge px-4 py-2 text-xs font-semibold disabled:opacity-50">Save Account</button>
               </>}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   Advertiser ID
                 </label>
                 <input
@@ -1213,14 +1208,14 @@ export default function ConnectionsPage() {
                   value={tikTokAdvertiserId}
                   onChange={(e) => setTikTokAdvertiserId(e.target.value)}
                   placeholder="Example: 7123456789012345678"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   Account Name
-                  <span className="ml-1 font-normal text-[var(--text-muted)]">
+                  <span className="ml-1 font-normal text-muted">
                     (optional)
                   </span>
                 </label>
@@ -1229,15 +1224,15 @@ export default function ConnectionsPage() {
                   value={tikTokAccountName}
                   onChange={(e) => setTikTokAccountName(e.target.value)}
                   placeholder="Example: Client TikTok Ads"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[var(--text-main)] mb-1 block">
+                <label className="text-xs font-semibold text-ink mb-1 block">
                   API Access Token
                   {tikTokAdsAccount && (
-                    <span className="ml-1 font-normal text-[var(--text-muted)]">
+                    <span className="ml-1 font-normal text-muted">
                       (leave blank to keep current token)
                     </span>
                   )}
@@ -1252,7 +1247,7 @@ export default function ConnectionsPage() {
                       : "Paste TikTok API access token"
                   }
                   autoComplete="new-password"
-                  className="w-full border border-[var(--border-soft)] bg-[var(--app-bg)] text-[var(--text-main)] rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                  className="w-full border border-edge bg-canvas text-ink rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-coral"
                 />
               </div>
             </div>
@@ -1260,7 +1255,7 @@ export default function ConnectionsPage() {
             <button
               onClick={saveTikTokAdsAccount}
               disabled={tikTokAdsLoading}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition disabled:opacity-50"
+              className="px-4 py-2 rounded-full text-xs font-semibold bg-action text-on-action hover:bg-action-hover transition disabled:opacity-50"
             >
               {tikTokAdsLoading
                 ? "Saving..."
@@ -1273,8 +1268,8 @@ export default function ConnectionsPage() {
               <p
                 className={`text-xs mt-3 ${
                   tikTokAdsMessage.includes("successfully")
-                    ? "text-green-600"
-                    : "text-[var(--primary)]"
+                    ? "text-good"
+                    : "text-accent-ink"
                 }`}
               >
                 {tikTokAdsMessage}
@@ -1283,30 +1278,30 @@ export default function ConnectionsPage() {
           </div>
 
           {connectionMessage && (
-            <div className="mb-6 rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-3 text-xs text-[var(--text-main)] shadow-sm">
+            <div className="mb-6 rounded-lg border border-edge bg-tile px-4 py-3 text-xs text-ink shadow-sm">
               {connectionMessage}
             </div>
           )}
 
           {/* Connected Assets */}
-          <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm">
-            <div className="px-5 py-4 border-b border-[var(--border-soft)] flex justify-between items-center">
-              <h3 className="text-sm font-black text-[var(--text-main)]">
+          <div className="studio-tile shadow-sm">
+            <div className="px-5 py-4 border-b border-edge flex justify-between items-center">
+              <h3 className="text-sm font-black text-ink">
                 Connected Assets
               </h3>
-              <span className="text-xs text-[var(--text-muted)]">
+              <span className="text-xs text-muted">
                 {connectedAssets.length} assets
               </span>
             </div>
             {!clientId ? (
               <div className="px-5 py-12 text-center">
-                <p className="text-[var(--text-muted)] text-sm">
+                <p className="text-muted text-sm">
                   Select a client to manage its connected assets.
                 </p>
               </div>
             ) : connectedAssets.length === 0 ? (
               <div className="px-5 py-12 text-center">
-                <p className="text-[var(--text-muted)] text-sm">
+                <p className="text-muted text-sm">
                   No connected assets yet.
                 </p>
               </div>
@@ -1319,27 +1314,27 @@ export default function ConnectionsPage() {
                   const needsReconnect = effectiveStatus === "reconnect_required";
                   const actionLoading = connectionActionId === conn.id;
                   return (
-                    <article key={conn.id} className="rounded-xl border border-[var(--border-soft)] bg-[var(--app-bg)] p-4">
+                    <article key={conn.id} className="rounded-xl border border-edge bg-canvas p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h4 className="truncate text-sm font-semibold text-[var(--text-main)]">{conn.assetName}</h4>
-                          <p className="mt-1 text-xs text-[var(--text-muted)]">{platformLabel(conn.platform)}</p>
+                          <h4 className="truncate text-sm font-semibold text-ink">{conn.assetName}</h4>
+                          <p className="mt-1 text-xs text-muted">{platformLabel(conn.platform)}</p>
                         </div>
                         <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${statusBadgeClass(conn.status, conn.credentialStatus)}`}>
                           {statusLabel(conn.status, conn.credentialStatus)}
                         </span>
                       </div>
-                      {conn.reconnectReason && <p className="mt-3 text-xs text-[var(--text-muted)]">{conn.reconnectReason}</p>}
-                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--border-soft)] pt-3">
-                        <span className="text-[10px] text-[var(--text-muted)]">
+                      {conn.reconnectReason && <p className="mt-3 text-xs text-muted">{conn.reconnectReason}</p>}
+                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-edge pt-3">
+                        <span className="text-[10px] text-muted">
                           Connected {new Date(conn.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}
                         </span>
                         {isActive && !needsReconnect ? (
-                          <button type="button" onClick={() => void openDisconnectModal(conn)} className="inline-flex items-center gap-1.5 rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600">
+                          <button type="button" onClick={() => void openDisconnectModal(conn)} className="inline-flex items-center gap-1.5 rounded-full border border-edge px-3 py-1.5 text-xs font-semibold text-accent-ink">
                             <Unplug className="h-3.5 w-3.5" /> Disconnect
                           </button>
                         ) : (
-                          <button type="button" disabled={actionLoading} onClick={() => void reconnectAsset(conn)} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-main)] disabled:opacity-50">
+                          <button type="button" disabled={actionLoading} onClick={() => void reconnectAsset(conn)} className="inline-flex items-center gap-1.5 rounded-full border border-edge px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50">
                             <RefreshCcw className={`h-3.5 w-3.5 ${actionLoading ? "animate-spin" : ""}`} />
                             {actionLoading ? "Reconnecting..." : "Reconnect"}
                           </button>
@@ -1352,20 +1347,20 @@ export default function ConnectionsPage() {
               <div className="hidden overflow-x-auto lg:block">
                 <table className="min-w-[720px] w-full table-fixed">
                   <thead>
-                    <tr className="border-b border-[var(--border-soft)]">
-                      <th className="w-[30%] text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                    <tr className="border-b border-edge">
+                      <th className="w-[30%] text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Asset
                       </th>
-                      <th className="w-[18%] text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="w-[18%] text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Platform
                       </th>
-                      <th className="w-[17%] text-left px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="w-[17%] text-left px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Status
                       </th>
-                      <th className="w-[20%] text-right px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="w-[20%] text-right px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Connected
                       </th>
-                      <th className="w-[15%] text-right px-5 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase">
+                      <th className="w-[15%] text-right px-5 py-3 text-xs font-semibold text-muted uppercase">
                         Actions
                       </th>
                     </tr>
@@ -1385,12 +1380,12 @@ export default function ConnectionsPage() {
                       return (
                         <tr
                           key={conn.id}
-                          className="border-b border-[var(--border-soft)] bg-[var(--card-bg)] last:border-0"
+                          className="border-b border-edge bg-tile last:border-0"
                         >
-                          <td className="px-5 py-3 text-sm font-medium text-[var(--text-main)]">
+                          <td className="px-5 py-3 text-sm font-medium text-ink">
                             {conn.assetName}
                           </td>
-                          <td className="px-5 py-3 text-sm text-[var(--text-muted)]">
+                          <td className="px-5 py-3 text-sm text-muted">
                             {platformLabel(conn.platform)}
                           </td>
                           <td className="px-5 py-3">
@@ -1403,12 +1398,12 @@ export default function ConnectionsPage() {
                               {statusLabel(conn.status, conn.credentialStatus)}
                             </span>
                             {conn.reconnectReason && (
-                              <p className="mt-1 max-w-[220px] text-xs text-[var(--text-muted)]">
+                              <p className="mt-1 max-w-[220px] text-xs text-muted">
                                 {conn.reconnectReason}
                               </p>
                             )}
                           </td>
-                          <td className="px-5 py-3 text-right text-xs text-[var(--text-muted)]">
+                          <td className="px-5 py-3 text-right text-xs text-muted">
                             {new Date(conn.createdAt).toLocaleDateString(
                               "en-US",
                               {
@@ -1423,7 +1418,7 @@ export default function ConnectionsPage() {
                               <button
                                 type="button"
                                 onClick={() => void openDisconnectModal(conn)}
-                                className="inline-flex items-center justify-end gap-1.5 rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                className="inline-flex items-center justify-end gap-1.5 rounded-full border border-edge px-3 py-1.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-wash"
                               >
                                 <Unplug className="h-3.5 w-3.5" />
                                 Disconnect
@@ -1433,7 +1428,7 @@ export default function ConnectionsPage() {
                                 type="button"
                                 disabled={actionLoading}
                                 onClick={() => void reconnectAsset(conn)}
-                                className="inline-flex items-center justify-end gap-1.5 rounded-full border border-[var(--border-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+                                className="inline-flex items-center justify-end gap-1.5 rounded-full border border-edge px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <RefreshCcw
                                   className={`h-3.5 w-3.5 ${
@@ -1464,19 +1459,19 @@ export default function ConnectionsPage() {
                   closeDisconnectModal();
                 }
               }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-veil p-4"
             >
-              <div className="w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] shadow-xl">
-                <div className="flex items-start justify-between gap-4 border-b border-[var(--border-soft)] px-5 py-4">
+              <div className="w-full max-w-lg overflow-hidden rounded-xl border border-edge bg-tile shadow-xl">
+                <div className="flex items-start justify-between gap-4 border-b border-edge px-5 py-4">
                   <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-600">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-wash text-accent-ink">
                       <AlertTriangle className="h-4 w-4" />
                     </span>
                     <div>
-                      <h2 className="text-sm font-black text-[var(--text-main)]">
+                      <h2 className="text-sm font-black text-ink">
                         Disconnect {disconnectAsset.assetName}
                       </h2>
-                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                      <p className="mt-1 text-xs text-muted">
                         {platformLabel(disconnectAsset.platform)}
                       </p>
                     </div>
@@ -1486,14 +1481,14 @@ export default function ConnectionsPage() {
                     aria-label="Close disconnect dialog"
                     disabled={disconnecting}
                     onClick={() => closeDisconnectModal()}
-                    className="rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--app-bg)] hover:text-[var(--text-main)] disabled:opacity-50"
+                    className="rounded-lg p-1.5 text-muted transition hover:bg-canvas hover:text-ink disabled:opacity-50"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
                 <div className="space-y-4 px-5 py-4">
-                  <p className="text-sm leading-6 text-[var(--text-main)]">
+                  <p className="text-sm leading-6 text-ink">
                     This will stop syncing new data for{" "}
                     <span className="font-semibold">
                       {disconnectAsset.assetName}
@@ -1504,8 +1499,8 @@ export default function ConnectionsPage() {
                   </p>
 
                   {isAdPlatform(disconnectAsset.platform) && (
-                    <div className="rounded-lg border border-[var(--border-soft)] bg-[var(--app-bg)] px-4 py-3">
-                      <p className="text-xs text-[var(--text-muted)]">
+                    <div className="rounded-lg border border-edge bg-canvas px-4 py-3">
+                      <p className="text-xs text-muted">
                         {loadingCampaignCount
                           ? "Checking active campaigns..."
                           : `This account has ${(activeCampaignCount || 0).toLocaleString()} active campaigns currently reporting.`}
@@ -1513,7 +1508,7 @@ export default function ConnectionsPage() {
                     </div>
                   )}
 
-                  <label className="flex items-start gap-2 rounded-lg border border-[var(--border-soft)] px-3 py-3 text-xs text-[var(--text-main)]">
+                  <label className="flex items-start gap-2 rounded-lg border border-edge px-3 py-3 text-xs text-ink">
                     <input
                       type="checkbox"
                       checked={permanentRevoke}
@@ -1522,11 +1517,11 @@ export default function ConnectionsPage() {
                         setPermanentRevoke(event.target.checked);
                         setRevokeConfirmation("");
                       }}
-                      className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
+                      className="mt-0.5 h-4 w-4 accent-coral"
                     />
                     <span>
                       Permanently revoke API credentials instead
-                      <span className="mt-1 block text-[var(--text-muted)]">
+                      <span className="mt-1 block text-muted">
                         Use this only when the client wants access fully
                         removed. Reconnect may require a fresh authorization or
                         token.
@@ -1536,7 +1531,7 @@ export default function ConnectionsPage() {
 
                   {permanentRevoke && (
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-[var(--text-main)]">
+                      <label className="mb-1 block text-xs font-semibold text-ink">
                         Type DISCONNECT to confirm permanent revoke
                       </label>
                       <input
@@ -1546,18 +1541,18 @@ export default function ConnectionsPage() {
                         onChange={(event) =>
                           setRevokeConfirmation(event.target.value)
                         }
-                        className="w-full rounded-lg border border-red-200 bg-[var(--app-bg)] px-3 py-2 text-xs text-[var(--text-main)] outline-none focus:ring-2 focus:ring-red-200 disabled:opacity-50"
+                        className="w-full rounded-lg border border-edge bg-canvas px-3 py-2 text-xs text-ink outline-none focus:ring-2 focus:ring-edge disabled:opacity-50"
                       />
                     </div>
                   )}
                 </div>
 
-                <div className="flex flex-col-reverse gap-2 border-t border-[var(--border-soft)] bg-[var(--app-bg)] px-5 py-4 sm:flex-row sm:justify-end">
+                <div className="flex flex-col-reverse gap-2 border-t border-edge bg-canvas px-5 py-4 sm:flex-row sm:justify-end">
                   <button
                     type="button"
                     disabled={disconnecting}
                     onClick={() => closeDisconnectModal()}
-                    className="rounded-lg border border-[var(--border-soft)] bg-[var(--card-bg)] px-4 py-2 text-xs font-semibold text-[var(--text-main)] transition hover:bg-[var(--app-bg)] disabled:opacity-50"
+                    className="rounded-lg border border-edge bg-tile px-4 py-2 text-xs font-semibold text-ink transition hover:bg-canvas disabled:opacity-50"
                   >
                     Cancel
                   </button>
@@ -1569,7 +1564,7 @@ export default function ConnectionsPage() {
                       (permanentRevoke && revokeConfirmation !== "DISCONNECT")
                     }
                     onClick={() => void confirmDisconnect()}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-action-hover px-4 py-2 text-xs font-semibold text-on-action transition hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {permanentRevoke ? (
                       <Trash2 className="h-3.5 w-3.5" />

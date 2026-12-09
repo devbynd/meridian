@@ -48,11 +48,7 @@ export default function AnalyticsViewTabs({
 
   return (
     <div className="mb-6 overflow-x-auto">
-      <div
-        role="tablist"
-        aria-label="Analytics data view"
-        className="inline-flex min-w-full sm:min-w-0 rounded-xl border border-[var(--border-soft)] bg-[var(--card-bg)] p-1 shadow-sm"
-      >
+      <div role="tablist" aria-label="Analytics data view" className="studio-segments">
         {VIEWS.map((view) => {
           const selected = view.id === active;
 
@@ -63,11 +59,7 @@ export default function AnalyticsViewTabs({
               role="tab"
               aria-selected={selected}
               onClick={() => openView(view)}
-              className={`flex-1 sm:flex-none rounded-lg px-5 py-2 text-xs font-semibold transition ${
-                selected
-                  ? "bg-[var(--primary)] text-white shadow-sm"
-                  : "text-[var(--text-muted)] hover:bg-[var(--app-bg)] hover:text-[var(--text-main)]"
-              }`}
+              className="flex-1 sm:flex-none transition"
             >
               {view.label}
             </button>

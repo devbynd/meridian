@@ -320,19 +320,19 @@ function TrafficAcquisitionReportContent() {
 
   if (status === "loading" || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 text-sm text-slate-500">
+      <div className="flex min-h-screen items-center justify-center bg-sunken text-sm text-muted">
         Preparing report...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 px-4 py-8 text-slate-950 sm:px-8">
+    <div className="min-h-screen bg-sunken px-4 py-8 text-ink sm:px-8">
       <div className="no-export mx-auto mb-4 flex max-w-6xl items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => window.close()}
-          className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+          className="rounded-full border border-edge bg-tile px-4 py-2 text-xs font-semibold text-ink"
         >
           Close
         </button>
@@ -340,27 +340,27 @@ function TrafficAcquisitionReportContent() {
           type="button"
           onClick={downloadPdf}
           disabled={exporting || !!error}
-          className="rounded-full bg-red-500 px-5 py-2 text-xs font-semibold text-white disabled:opacity-50"
+          className="rounded-full bg-action px-5 py-2 text-xs font-semibold text-on-action disabled:opacity-50"
         >
           {exporting ? "Creating PDF..." : "Download PDF"}
         </button>
       </div>
 
       {error ? (
-        <div className="mx-auto max-w-6xl rounded-xl border border-red-200 bg-white p-8 text-sm text-red-700">
+        <div className="mx-auto max-w-6xl rounded-xl border border-edge bg-tile p-8 text-sm text-accent-ink">
           {error}
         </div>
       ) : (
-        <div ref={reportRef} className="mx-auto max-w-6xl bg-white p-8 sm:p-10">
-          <header className="mb-8 border-b border-slate-200 pb-6" data-pdf-section>
-            <p className="text-sm font-black tracking-[0.18em] text-red-500">
+        <div ref={reportRef} className="mx-auto max-w-6xl bg-tile p-8 sm:p-10">
+          <header className="mb-8 border-b border-edge pb-6" data-pdf-section>
+            <p className="text-sm font-black tracking-[0.18em] text-accent-ink">
               MERIDIAN
             </p>
             <h1 className="mt-2 text-3xl font-black">Traffic Acquisition Report</h1>
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-muted">
               {formatDate(start)} to {formatDate(end)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted">
               Traffic: {trafficType === "all" ? "All" : trafficType} · Source:{" "}
               {source === "all" ? "All" : source} · Medium:{" "}
               {medium === "all" ? "All" : medium}
@@ -372,8 +372,8 @@ function TrafficAcquisitionReportContent() {
               <h2 className="mb-4 text-lg font-black">Summary</h2>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
                 {kpis.map((kpi) => (
-                  <div key={kpi.id} className="rounded-xl border border-slate-200 p-5">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div key={kpi.id} className="rounded-xl border border-edge p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted">
                       {kpi.label}
                     </p>
                     <p className="mt-2 text-2xl font-black">{kpi.value}</p>
@@ -386,14 +386,14 @@ function TrafficAcquisitionReportContent() {
           {selectedItems.has("trafficTrend") && (
             <section className="mb-10" data-pdf-section>
               <h2 className="text-lg font-black">Traffic Trend</h2>
-              <p className="mb-5 mt-1 text-xs text-slate-500">
+              <p className="mb-5 mt-1 text-xs text-muted">
                 Daily {trendLabels[trendMetric].toLowerCase()}
               </p>
               {chartData.length > 0 ? (
                 <div className="h-[360px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={chartData} margin={{ top: 10, right: 24, left: 8, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--studio-edge)" />
                       <XAxis dataKey="date" tickFormatter={(value) => formatDate(String(value), false)} tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip
@@ -403,12 +403,12 @@ function TrafficAcquisitionReportContent() {
                           trendLabels[trendMetric],
                         ]}
                       />
-                      <Line type="monotone" dataKey={trendMetric} stroke="#ef4444" strokeWidth={2.5} dot={false} connectNulls={false} />
+                      <Line type="monotone" dataKey={trendMetric} stroke="var(--studio-accent)" strokeWidth={2.5} dot={false} connectNulls={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="rounded-xl bg-slate-50 py-16 text-center text-sm text-slate-400">
+                <div className="rounded-xl bg-canvas py-16 text-center text-sm text-muted">
                   No trend data for this selection.
                 </div>
               )}
@@ -418,9 +418,9 @@ function TrafficAcquisitionReportContent() {
           {selectedItems.has("topSources") && (
             <section className="mb-10" data-pdf-section>
               <h2 className="mb-4 text-lg font-black">Top Sources</h2>
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="overflow-hidden rounded-xl border border-edge">
                 <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500">
+                  <thead className="bg-canvas text-xs text-muted">
                     <tr>
                       <th className="px-4 py-3 text-left">Source</th>
                       <th className="px-4 py-3 text-right">Sessions</th>
@@ -431,7 +431,7 @@ function TrafficAcquisitionReportContent() {
                   </thead>
                   <tbody>
                     {topSources.slice(0, 8).map((row) => (
-                      <tr key={row.source} className="border-t border-slate-200">
+                      <tr key={row.source} className="border-t border-edge">
                         <td className="px-4 py-3 font-semibold">{row.source}</td>
                         <td className="px-4 py-3 text-right">{row.sessions.toLocaleString()}</td>
                         <td className="px-4 py-3 text-right">{row.users.toLocaleString()}</td>
@@ -452,9 +452,9 @@ function TrafficAcquisitionReportContent() {
           {selectedItems.has("topLandingPages") && (
             <section className="mb-6" data-pdf-section>
               <h2 className="mb-4 text-lg font-black">Top Landing Pages</h2>
-              <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="overflow-hidden rounded-xl border border-edge">
                 <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500">
+                  <thead className="bg-canvas text-xs text-muted">
                     <tr>
                       <th className="px-4 py-3 text-left">Landing Page</th>
                       <th className="px-4 py-3 text-right">Sessions</th>
@@ -465,7 +465,7 @@ function TrafficAcquisitionReportContent() {
                   </thead>
                   <tbody>
                     {topLandingPages.slice(0, 8).map((row) => (
-                      <tr key={row.landingPage} className="border-t border-slate-200">
+                      <tr key={row.landingPage} className="border-t border-edge">
                         <td className="max-w-[360px] truncate px-4 py-3 font-semibold">{row.landingPage}</td>
                         <td className="px-4 py-3 text-right">{row.sessions.toLocaleString()}</td>
                         <td className="px-4 py-3 text-right">{row.users.toLocaleString()}</td>

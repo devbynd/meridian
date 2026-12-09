@@ -16,18 +16,18 @@ export default function InsightsSummary({
   if (!items.length) return null;
 
   return (
-    <div className="bg-[var(--card-bg)] rounded-xl border border-[var(--border-soft)] shadow-sm p-5 mb-6">
-      <h3 className="text-sm font-black text-[var(--text-main)] mb-4">{title}</h3>
+    <div className="bg-tile rounded-xl border border-edge shadow-sm p-5 mb-6">
+      <h3 className="text-sm font-black text-ink mb-4">{title}</h3>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
 
         {items.map((item) => (
           <div key={item.label}>
-            <p className="text-[var(--text-muted)] text-xs mb-1">{item.label}</p>
-            <p className="font-semibold text-[var(--text-main)]">{item.value}</p>
+            <p className="text-muted text-xs mb-1">{item.label}</p>
+            <p className="font-semibold text-ink">{item.value}</p>
 
             {item.subtext && (
-              <p className="text-xs text-[var(--text-muted)]">{item.subtext}</p>
+              <p className="text-xs text-muted">{item.subtext}</p>
             )}
           </div>
         ))}
