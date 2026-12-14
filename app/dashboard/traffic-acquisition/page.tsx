@@ -360,12 +360,22 @@ function TrafficPageContent() {
     });
   };
 
+  const requestedStart = searchParams.get("start");
+  const requestedEnd = searchParams.get("end");
+  const validRequestedRange = Boolean(
+    requestedStart && requestedEnd &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedStart) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedEnd) &&
+    requestedStart <= requestedEnd &&
+    formatDateLocal(parseDateLocal(requestedStart)) === requestedStart &&
+    formatDateLocal(parseDateLocal(requestedEnd)) === requestedEnd,
+  );
   const [startDate, setStartDate] = useState(
-    formatDateLocal(
+    (validRequestedRange && requestedStart) || formatDateLocal(
       new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     ),
   );
-  const [endDate, setEndDate] = useState(formatDateLocal(new Date()));
+  const [endDate, setEndDate] = useState((validRequestedRange && requestedEnd) || formatDateLocal(new Date()));
 
   const formatDuration = (seconds: number) => {
     const roundedSeconds = Math.round(seconds);
@@ -384,7 +394,7 @@ function TrafficPageContent() {
 
   const [datePreset, setDatePreset] = useState<
     "last7" | "last30" | "thisMonth" | "custom"
-  >("thisMonth");
+  >(validRequestedRange ? "custom" : "thisMonth");
   const [dateError, setDateError] = useState("");
 
   useEffect(() => {

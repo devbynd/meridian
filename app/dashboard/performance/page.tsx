@@ -249,6 +249,7 @@ function PerformancePageContent() {
   useEffect(() => {
     if (status !== "authenticated" || !clientId) return;
 
+    let active = true;
     setLoading(true);
     setLoadError("");
     setEarliestAvailableDate(null);
@@ -296,6 +297,7 @@ function PerformancePageContent() {
             return data;
           }),
         );
+        if (!active) return;
         const [pageRes, metricsData, periodTotals] = payloads;
         setAvailablePlatforms((prev) =>
           pageRes?.availablePlatforms?.length
@@ -322,6 +324,7 @@ function PerformancePageContent() {
         setLoading(false);
       })
       .catch((error) => {
+        if (!active) return;
         setChartData([]);
         setCoverageByMetric({});
         setAvailabilityByMetric({});
@@ -335,6 +338,7 @@ function PerformancePageContent() {
         );
         setLoading(false);
       });
+    return () => { active = false; };
   }, [
     status,
     clientId,
@@ -593,9 +597,8 @@ function PerformancePageContent() {
     />
   );
 
-  if (status === "loading" || loading) return <PerformanceSkeleton />;
 
-  if (!clientId) {
+  if (!clientId && status !== "loading") {
     return (
       <div className="flex min-h-screen bg-canvas">
         <Sidebar
@@ -806,6 +809,7 @@ function PerformancePageContent() {
                 availablePlatforms.includes("facebook")) && (
                 <button
                   onClick={() => {
+                    if (platform !== "facebook") setLoading(true);
                     setPlatform("facebook");
                     updatePerformanceUrl({ nextPlatform: "facebook" });
                   }}
@@ -820,6 +824,7 @@ function PerformancePageContent() {
                 availablePlatforms.includes("instagram")) && (
                 <button
                   onClick={() => {
+                    if (platform !== "instagram") setLoading(true);
                     setPlatform("instagram");
                     updatePerformanceUrl({ nextPlatform: "instagram" });
                   }}
@@ -831,6 +836,9 @@ function PerformancePageContent() {
               )}
             </div>
           </header>
+
+          {status === "loading" || loading ? <PerformanceSkeleton contentOnly /> : (
+          <>
 
           {loadError && (
             <div
@@ -921,6 +929,8 @@ function PerformancePageContent() {
               formatDate={formatDisplayDate}
             />
           </div>
+          </>
+          )}
         </div>
       </main>
     </div>

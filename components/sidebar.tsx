@@ -18,6 +18,7 @@ import {
   Check,
   Search,
   LayoutDashboard,
+  PanelsTopLeft,
   BarChart3,
   Users,
   Link2,
@@ -160,6 +161,7 @@ export default function Sidebar({
     activePaths?: string[];
     children?: NavChild[];
   }> = [
+    { label: "Client Overview", href: "/dashboard/client-overview", icon: PanelsTopLeft },
     {
       label: "Analytics",
       href: "/dashboard",
@@ -426,7 +428,7 @@ export default function Sidebar({
               {filteredClients.map((client) => (
                 <Link
                   key={client.id}
-                  href={`/dashboard?clientId=${client.id}`}
+                  href={`/dashboard/client-overview?clientId=${client.id}`}
                   onClick={() => closePicker()}
                   className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm ${client.id === activeClientId ? "bg-accent-wash text-accent-ink" : "hover:bg-sunken"}`}
                 >
@@ -563,19 +565,18 @@ export default function Sidebar({
             );
           })}
         </nav>
-        <div className="studio-rail-footer">
           <button
             type="button"
             onClick={onToggle}
-            className="studio-rail-item studio-desktop-item"
+            className="studio-rail-collapse studio-desktop-item"
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!isCollapsed}
             aria-controls="studio-rail-navigation"
           >
             {isCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
-            <span className="studio-rail-label">Collapse sidebar</span>
           </button>
+        <div className="studio-rail-footer">
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: "/login" })}

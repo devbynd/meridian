@@ -1,6 +1,7 @@
 "use client";
 
 import Skeleton from "react-loading-skeleton";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 
 type AdsSkeletonProps = {
   platform: "Meta Ads" | "Google Ads" | "TikTok Ads";
@@ -10,18 +11,13 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
   const isTikTok = platform === "TikTok Ads";
   const isGoogle = platform === "Google Ads";
 
-  return (
-    <div className="min-h-screen bg-canvas lg:flex">
-      <div className="hidden w-[70px] shrink-0 border-r border-edge bg-tile p-4 min-[1201px]:block">
-        <Skeleton height={42} width={34} />
-        <div className="mt-10 space-y-5">
-          {[...Array(7)].map((_, index) => (
-            <Skeleton key={index} height={18} width={34} />
-          ))}
-        </div>
-      </div>
+  const [collapsed, setCollapsed] = useSidebarCollapse();
 
-      <main className="min-w-0 flex-1 p-4 sm:p-6">
+  return (
+    <div className="flex min-h-screen min-w-0 bg-canvas">
+      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((previous) => !previous)} />
+
+      <main className="min-w-0 flex-1"><div className="studio-page">
         <header className="mb-6 flex flex-col gap-4 min-[1201px]:flex-row min-[1201px]:items-start min-[1201px]:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <Skeleton className="shrink-0" height={40} width={40} borderRadius={8} />
@@ -105,6 +101,7 @@ export default function AdsSkeleton({ platform }: AdsSkeletonProps) {
             ))}
           </div>
         </section>
+        </div>
       </main>
     </div>
   );

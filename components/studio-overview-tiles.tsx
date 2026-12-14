@@ -94,8 +94,8 @@ export function OverviewAcquisition({
   const conversions = traffic?.summary?.conversions ?? null;
   const stages = [
     { name: reachLabel, value: reach },
-    { name: "Reported ad clicks", value: reported.length ? clicks : null },
-    { name: "Site sessions", value: sessions },
+    { name: "Ad clicks - all ad sources", value: reported.length ? clicks : null },
+    { name: "Site sessions - GA4", value: sessions },
     { name: "Conversions · GA4", value: conversions },
   ];
 
@@ -171,6 +171,7 @@ export function OverviewAcquisition({
             Funnel
           </h2>
         </header>
+        <p className="mt-2 text-xs text-muted">Figures are reported by different sources and are not a tracked conversion path.</p>
         <ol className="studio-funnel-stages">
           {stages.map(({ name, value }) => (
             <li key={name}>
@@ -234,7 +235,7 @@ export function OverviewAudience({
       <header className="studio-overview-card-header">
         <h2 id="overview-audience-title">
           <Users size={16} />
-          Audience{followers !== null && ` · ${studioNumber.format(followers)}`}
+          {platform === "instagram" ? "Instagram" : "Facebook"} {"\u00b7"} Audience{followers !== null && ` · ${studioNumber.format(followers)}`}
         </h2>
       </header>
       {ages.length > 0 ? (

@@ -70,6 +70,7 @@ export async function getPagePosts(pageId: string, accessToken?: string, after?:
   "message",
   "created_time",
   "picture",
+  "permalink_url",
   "reactions.limit(0).summary(true)",
   "comments.limit(0).summary(true)",
   "shares",

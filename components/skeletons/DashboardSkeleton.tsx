@@ -1,20 +1,16 @@
 "use client";
 
 import Skeleton from "react-loading-skeleton";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 
-export default function DashboardSkeleton() {
-  return (
-    <div className="studio-loading" role="status" aria-label="Loading dashboard">
-      <div className="studio-loading-rail" aria-hidden="true" />
-      <div>
-        <div className="studio-loading-topbar" aria-hidden="true">
-          <Skeleton width={132} height={32} />
-        </div>
-        <div className="studio-page">
-          <Skeleton height={35} width={160} />
-          <div className="mt-5">
-            <Skeleton height={35} width={230} />
-          </div>
+export default function DashboardSkeleton({ contentOnly = false }: { contentOnly?: boolean }) {
+  const [collapsed, setCollapsed] = useSidebarCollapse();
+  const content = (
+        <div role="status" aria-label="Loading dashboard" className={contentOnly ? "" : "studio-page"}>
+          {!contentOnly && (<>
+            <Skeleton height={35} width={160} />
+            <div className="mt-5"><Skeleton height={35} width={230} /></div>
+          </>)}
           <div className="mt-4 grid gap-4 xl:grid-cols-12">
             <div className="studio-tile min-w-0 p-5 xl:col-span-8">
               <Skeleton width={120} />
@@ -40,7 +36,13 @@ export default function DashboardSkeleton() {
             ))}
           </div>
         </div>
-      </div>
+  );
+
+  if (contentOnly) return content;
+  return (
+    <div className="flex min-h-screen min-w-0 bg-canvas">
+      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((previous) => !previous)} />
+      <main className="min-w-0 flex-1">{content}</main>
     </div>
   );
 }

@@ -1,15 +1,14 @@
 "use client";
 
 import Skeleton from "react-loading-skeleton";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 
 export default function ClientsSkeleton() {
+  const [collapsed, setCollapsed] = useSidebarCollapse();
   return (
-    <div className="studio-loading" role="status" aria-label="Loading clients">
-      <div className="studio-loading-rail" aria-hidden="true" />
-      <div>
-        <div className="studio-loading-topbar" aria-hidden="true">
-          <Skeleton width={132} height={32} />
-        </div>
+    <div className="flex min-h-screen min-w-0 bg-canvas" role="status" aria-label="Loading clients">
+      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((previous) => !previous)} />
+      <main className="min-w-0 flex-1">
         <div className="studio-page">
           <Skeleton height={35} width={160} />
           <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(235px,1fr)_minmax(0,2.15fr)]">
@@ -32,7 +31,7 @@ export default function ClientsSkeleton() {
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

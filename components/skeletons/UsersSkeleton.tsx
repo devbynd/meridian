@@ -1,18 +1,16 @@
 "use client";
 
 import Skeleton from "react-loading-skeleton";
+import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 
 export default function UsersSkeleton() {
-  return (
-    <div className="min-h-screen bg-canvas lg:flex">
-      <div className="hidden w-[70px] shrink-0 border-r border-edge bg-tile p-4 min-[1201px]:block">
-        <Skeleton height={42} width={34} />
-        <div className="mt-10 space-y-5">
-          {[...Array(7)].map((_, i) => <Skeleton key={i} height={18} width={34} />)}
-        </div>
-      </div>
+  const [collapsed, setCollapsed] = useSidebarCollapse();
 
-      <main className="min-w-0 flex-1 p-4 sm:p-6">
+  return (
+    <div className="flex min-h-screen min-w-0 bg-canvas">
+      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((previous) => !previous)} />
+
+      <main className="min-w-0 flex-1"><div className="studio-page">
         <div className="flex items-start justify-between gap-4">
           <div>
             <Skeleton height={24} width={190} />
@@ -46,6 +44,7 @@ export default function UsersSkeleton() {
             </div>
           ))}
           </div>
+        </div>
         </div>
       </main>
     </div>

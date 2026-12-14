@@ -324,10 +324,10 @@ function AudiencePageContent() {
               ? parseResponse(periodTotalsRes).catch(() => null)
               : Promise.resolve(null),
           ]);
+        if (cancelled) return;
+
         setPageData(pagePayload?.page || null);
         setInstagramPeriodTotals(periodTotals);
-
-        if (cancelled) return;
 
         setAvailablePlatforms((prev) =>
           pagePayload?.availablePlatforms?.length
@@ -536,7 +536,6 @@ function AudiencePageContent() {
     />
   );
 
-  if (status === "loading" || loading) return <AudienceSkeleton />;
 
   if (!clientId) {
     return (
@@ -770,7 +769,7 @@ function AudiencePageContent() {
                 <button
                   type="button"
                   aria-pressed={platform === "facebook"}
-                  onClick={() => setPlatform("facebook")}
+                  onClick={() => { if (platform !== "facebook") setLoading(true); setPlatform("facebook"); }}
                 >
                   Facebook
                 </button>
@@ -780,13 +779,16 @@ function AudiencePageContent() {
                 <button
                   type="button"
                   aria-pressed={platform === "instagram"}
-                  onClick={() => setPlatform("instagram")}
+                  onClick={() => { if (platform !== "instagram") setLoading(true); setPlatform("instagram"); }}
                 >
                   Instagram
                 </button>
               )}
             </div>
           </header>
+
+          {status === "loading" || loading ? <AudienceSkeleton contentOnly /> : (
+          <>
 
           {loadError && (
             <p
@@ -1037,6 +1039,8 @@ function AudiencePageContent() {
                 )}
               </section>
             </section>
+          )}
+          </>
           )}
         </div>
       </main>

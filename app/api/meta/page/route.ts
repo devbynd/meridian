@@ -205,6 +205,44 @@ export async function GET(request: Request) {
       );
     }
 
+    const videoId = searchParams.get("videoId");
+    if (videoId !== null) {
+      if (!/^\d{1,30}$/.test(videoId)) {
+        return new Response(null, { status: 400 });
+      }
+      // Signed media URLs can expire between listing a post and opening it.
+      const instagram = platform === "instagram";
+      const fields = instagram ? "owner,media_type,media_url" : "from,source";
+      const mediaResponse = await fetch(
+        `${BASE_URL}/${videoId}?fields=${fields}`,
+        { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" },
+      );
+      const media = await mediaResponse.json();
+      const ownerId = instagram ? media.owner?.id : media.from?.id;
+      const mediaUrl = instagram ? media.media_url : media.source;
+      if (!mediaResponse.ok || ownerId !== asset.assetId || (instagram && media.media_type !== "VIDEO") || !mediaUrl) {
+        return new Response(null, { status: 404 });
+      }
+      const source = new URL(mediaUrl);
+      if (source.protocol !== "https:" || !/(^|\.)(cdninstagram\.com|fbcdn\.net)$/.test(source.hostname)) {
+        return new Response(null, { status: 502 });
+      }
+      const range = request.headers.get("range");
+      const video = await fetch(source, {
+        headers: range ? { Range: range } : {},
+        cache: "no-store",
+        redirect: "error",
+        signal: request.signal,
+      });
+      const headers = new Headers({ "Cache-Control": "private, no-store" });
+      for (const name of ["content-type", "content-range", "content-length", "accept-ranges"]) {
+        const value = video.headers.get(name);
+        if (value) headers.set(name, value);
+      }
+      if (!video.ok && video.status !== 416) return new Response(null, { status: 502 });
+      return new Response(video.body, { status: video.status, headers });
+    }
+
     if (postsOnly) {
       if (!after || after.length > 2048) return Response.json({ error: "A valid post cursor is required." }, { status: 400 });
       const result = platform === "instagram"

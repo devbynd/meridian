@@ -2,7 +2,7 @@
 
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
 import { useSession } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   AreaChart,
@@ -12,6 +12,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  ReferenceLine,
 } from "recharts";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import FacebookPostCard, { postEngagement } from "@/components/FacebookPostCard";
@@ -47,10 +48,13 @@ function OverviewChange({ value }: { value: number }) {
   return <span className={value < 0 ? "studio-trend-negative" : "studio-trend-positive"}>{value < 0 ? "\u25bc" : "\u25b2"} {Math.abs(value).toFixed(1)}%</span>;
 }
 
-function OverviewMetric({ icon: Icon, label, value, values, note, color }: { icon: LucideIcon; label: string; value: string; values: (number | null)[]; note?: string; color?: string }) {
+function OverviewMetric({ icon: Icon, label, value, values, note, color, href }: { icon: LucideIcon; label: string; value: string; values: (number | null)[]; note?: string; color?: string; href?: string }) {
   return (
     <section className="studio-tile studio-overview-metric">
-      <h2><Icon size={16} />{label}</h2>
+      <header className="studio-overview-card-header w-full">
+        <h2><Icon size={16} />{label}</h2>
+        {href && <Link className="studio-tile-link" href={href}>Traffic acquisition <ArrowUpRight size={13} /></Link>}
+      </header>
       <strong>{value}</strong>
       {note && <span className="studio-trend-positive">{note}</span>}
       <StudioSparkline values={values} color={color} />
@@ -172,6 +176,7 @@ function DashboardPageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const isClientOverview = usePathname() === "/dashboard/client-overview";
 
   const clientId = searchParams.get("clientId");
   const requestedPlatform = searchParams.get("platform");
@@ -230,6 +235,8 @@ function DashboardPageContent() {
   >("thisMonth");
   const [selectedPost, setSelectedPost] = useState<any>(null);
   const [platform, setPlatform] = useState<Platform>(initialPlatform);
+  const [selectedSocialMetric, setSelectedSocialMetric] = useState(0);
+  const [selectedSocialDate, setSelectedSocialDate] = useState<string | null>(null);
   const postsContext = `${clientId}:${platform}:${appliedStartDate}:${appliedEndDate}`;
   const postsContextRef = useRef(postsContext);
   postsContextRef.current = postsContext;
@@ -371,6 +378,7 @@ function DashboardPageContent() {
     setLoadingMorePosts(false);
     setMorePostsError("");
 
+    let active = true;
     const pageParams = new URLSearchParams({
       clientId,
       platform,
@@ -406,6 +414,7 @@ function DashboardPageContent() {
 
     Promise.all(requests)
       .then((results) => {
+        if (!active) return;
         const [pageRes, metricsRes, igTotalsRes] = results;
 
         setPageData(pageRes?.page || null);
@@ -478,6 +487,7 @@ function DashboardPageContent() {
         setLoading(false);
       })
       .catch((error) => {
+        if (!active) return;
         setPageData(null);
         setPosts([]);
         setPeriodPostCount(null);
@@ -499,6 +509,7 @@ function DashboardPageContent() {
         console.error("Failed to load dashboard data:", error);
         setLoading(false);
       });
+    return () => { active = false; };
   }, [
     status,
     clientId,
@@ -714,9 +725,6 @@ function DashboardPageContent() {
         </main>
       </div>
     );
-  }
-  if (status === "loading" || loading) {
-    return <DashboardSkeleton />;
   }
   const handleSync = async () => {
     setSyncing(true);
@@ -1090,6 +1098,10 @@ function DashboardPageContent() {
   const previousTotal = heroData.reduce((sum: number, row: { previous: number | null }) => sum + (row.previous ?? 0), 0);
   const completeComparison = compare && heroData.length === comparisonLength / dayLength && heroData.every((row: { value: number | null; previous: number | null }) => row.value !== null && row.previous !== null);
   const visibilityChange = !isInstagram && completeComparison && visibilityTotal !== null && previousTotal > 0 ? (visibilityTotal - previousTotal) / previousTotal * 100 : null;
+  const peakVisibility = heroData.reduce<(typeof heroData)[number] | null>(
+    (peak, point) => point.value !== null && point.value > (peak?.value ?? 0) ? point : peak,
+    null,
+  );
   const engagementSeries = engagementChartData.map((row: DailyPoint) => metricPoint(row, engagementKey));
   const engagementTotal = isInstagram ? metricPoint(instagramPeriodTotals ?? undefined, "accountsEngaged") : engagementSeries.some((value: number | null) => value !== null) ? engagementSeries.reduce((sum: number, value: number | null) => sum + (value ?? 0), 0) : null;
   const rateSeries = engagementChartData.map((row: DailyPoint) => {
@@ -1099,6 +1111,38 @@ function DashboardPageContent() {
   });
   const engagementRate = visibilityTotal && engagementTotal !== null && (!isInstagram || instagramPeriodTotals) ? engagementTotal / visibilityTotal * 100 : null;
   const followerSeries = followerChartData.map((row: DailyPoint) => metricPoint(row, followersKey));
+  const socialCharts: { label: string; icon: LucideIcon; total: number | null; data: { date: string; value: number | null }[] }[] = [
+    {
+      label: isInstagram ? "Accounts reached" : "Page views",
+      icon: Eye,
+      total: visibilityTotal,
+      data: heroData,
+    },
+    {
+      label: isInstagram ? "Accounts engaged" : "Post engagements",
+      icon: Heart,
+      total: engagementTotal,
+      data: engagementChartData.map((row: DailyPoint) => ({
+        date: String(row.date),
+        value: metricPoint(row, engagementKey),
+      })),
+    },
+    {
+      label: "New followers",
+      icon: Users,
+      total: followerChartData.length ? followerPeriodTotal : null,
+      data: followerChartData.map((row: DailyPoint) => ({
+        date: String(row.date),
+        value: metricPoint(row, followersKey),
+      })),
+    },
+  ];
+  const selectedChart = socialCharts[selectedSocialMetric];
+  const chartPeak = selectedChart.data.reduce<(typeof selectedChart.data)[number] | null>(
+    (peak, point) => point.value !== null && (peak === null || point.value > peak.value!) ? point : peak,
+    null,
+  );
+  const selectedDay = selectedChart.data.find((point) => point.date === selectedSocialDate && point.value !== null) ?? chartPeak;
   const sortedPosts = postSort === "engagement" ? [...posts].sort((first, second) => postEngagement(second) - postEngagement(first)) : posts;
   const displayPosts = sortedPosts.slice(0, visiblePosts);
 
@@ -1239,7 +1283,7 @@ function DashboardPageContent() {
 
       <button type="button" onClick={() => setShowReportModal(true)} className="studio-primary">
         <Download size={15} />
-        Export report
+        {isClientOverview ? "Export social report" : "Export report"}
       </button>
     </>
   );
@@ -1259,12 +1303,12 @@ function DashboardPageContent() {
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
-        headerTabs={viewTabs}
+        headerTabs={isClientOverview ? undefined : viewTabs}
         headerActions={toolbarActions}
       />
       <main className="min-w-0 flex-1">
         <div className="studio-page studio-overview-page">
-          <h1 className="sr-only">Overview</h1>
+          <h1 className="sr-only">{isClientOverview ? "Client overview" : "Social analytics overview"}</h1>
           <div className="studio-compact-toolbar">
             <button
               type="button"
@@ -1273,7 +1317,7 @@ function DashboardPageContent() {
             >
               <Menu size={18} />
             </button>
-            {viewTabs}
+            {!isClientOverview && viewTabs}
             <div className="flex flex-wrap gap-2">{toolbarActions}</div>
           </div>
 
@@ -1306,22 +1350,17 @@ function DashboardPageContent() {
             </p>
           )}
 
-          <div ref={reportRef} className="studio-overview-grid">
-            <section
-              className="studio-tile studio-overview-hero"
-              aria-labelledby="visibility-title"
-            >
-              <header className="studio-overview-card-header">
-                <h2 id="visibility-title">
-                  <Eye size={16} />
-                  {isInstagram ? "Total reach · organic" : "Page views · Facebook"}
-                </h2>
-                <div className="studio-segments" aria-label="Social platform">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-ink">{isClientOverview ? "Social performance" : "Social analytics"}</h2>
+              <p className="mt-1 text-xs text-muted">{`Showing ${platformLabel} metrics, content, and audience.`}</p>
+            </div>
+                            <div className="studio-segments" aria-label="Social platform">
                   {(availablePlatforms.length === 0 || availablePlatforms.includes("facebook")) && (
                     <button
                       type="button"
                       aria-pressed={!isInstagram}
-                      onClick={() => setPlatform("facebook")}
+                      onClick={() => { if (platform !== "facebook") { setLoading(true); setPlatform("facebook"); } }}
                     >
                       Facebook
                     </button>
@@ -1331,16 +1370,31 @@ function DashboardPageContent() {
                     <button
                       type="button"
                       aria-pressed={isInstagram}
-                      onClick={() => setPlatform("instagram")}
+                      onClick={() => { if (platform !== "instagram") { setLoading(true); setPlatform("instagram"); } }}
                     >
                       Instagram
                     </button>
                   )}
                 </div>
+          </div>
+          {status === "loading" || loading ? <DashboardSkeleton contentOnly /> : (
+          <div ref={reportRef} className="studio-overview-grid studio-social-overview-grid" data-client-overview={isClientOverview}>
+            {isClientOverview ? (
+              <>
+            <section
+              className="studio-tile studio-overview-hero"
+              aria-labelledby="visibility-title"
+            >
+              <header className="studio-overview-card-header">
+                <h2 id="visibility-title">
+                  <Eye size={16} />
+                  {isInstagram ? "Total reach \u00b7 organic" : "Page views \u00b7 Facebook"}
+                </h2>
+
               </header>
               <div className="studio-overview-hero-numbers">
                 <strong>
-                  {visibilityTotal === null ? "—" : studioCompact.format(visibilityTotal)}
+                  {visibilityTotal === null ? "\u2014" : studioCompact.format(visibilityTotal)}
                 </strong>
                 {visibilityChange !== null ? (
                   <>
@@ -1433,63 +1487,56 @@ function DashboardPageContent() {
                     : undefined
                 }
               />
-              <OverviewMetric
-                icon={Globe}
-                label="Website sessions · GA4"
-                value={traffic?.summary ? studioNumber.format(traffic.summary.sessions) : "—"}
-                values={traffic?.dailyTrend?.map((row) => row.sessions) ?? []}
-                color="var(--studio-spark-info)"
-              />
             </div>
 
-            {clientId && (
-              <OverviewAcquisition
-                clientId={clientId}
-                start={displayedStartDate}
-                end={displayedEndDate}
-                reachLabel={isInstagram ? "Organic reach" : "Facebook page views"}
-                reach={visibilityTotal}
-                traffic={traffic}
-              />
+
+
+
+
+
+              </>
+            ) : (
+              <>
+                <section className="studio-tile studio-social-chart-panel" aria-label={`${platformLabel} daily trends`}>
+                  <div className="studio-social-chart-metrics" role="group" aria-labelledby="social-chart-metrics-label">
+                    <p id="social-chart-metrics-label" className="studio-social-chart-metrics-label">Select a metric</p>
+                    {socialCharts.map(({ label, total }, index) => (
+                      <button key={label} type="button" aria-pressed={selectedSocialMetric === index} onClick={() => { setSelectedSocialMetric(index); setSelectedSocialDate(null); }}>
+                        <span>{label}</span>
+                        <strong>{total === null ? "\u2014" : studioNumber.format(total)}</strong>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="studio-social-chart-detail">
+                    <header className="studio-social-chart-heading">
+                      <h2>{selectedDay ? `${formatDisplayDate(selectedDay.date)}${selectedDay === chartPeak && selectedSocialDate === null ? ` · Most ${selectedChart.label.toLowerCase()}` : ""}` : selectedChart.label}</h2>
+                      {selectedDay && <p>{socialCharts.map(({ label, data }) => {
+                        const value = data.find((point) => point.date === selectedDay.date)?.value;
+                        return `${label}: ${value == null ? "\u2014" : studioNumber.format(value)}`;
+                      }).join(" · ")}</p>}
+                    </header>
+                    {selectedDay ? (
+                      <div className="studio-social-chart-plot">
+                        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 620, height: 200 }}>
+                          <AreaChart data={selectedChart.data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }} onClick={(state) => { if (typeof state?.activeLabel === "string") setSelectedSocialDate(state.activeLabel); }}>
+                            <defs><linearGradient id="social-chart-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--studio-accent)" stopOpacity={0.22} /><stop offset="1" stopColor="var(--studio-accent)" stopOpacity={0.02} /></linearGradient></defs>
+                            <CartesianGrid vertical={false} stroke="var(--studio-edge)" />
+                            <XAxis dataKey="date" tickFormatter={formatChartDate} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={24} />
+                            <YAxis hide domain={[0, "auto"]} />
+                            <Tooltip labelFormatter={(value) => formatDisplayDate(String(value))} />
+                            <ReferenceLine x={selectedDay.date} stroke="var(--studio-muted)" strokeDasharray="3 3" />
+                            <Area type="monotone" dataKey="value" name={selectedChart.label} stroke="var(--studio-accent)" strokeWidth={2.5} fill="url(#social-chart-fill)" connectNulls={false} isAnimationActive={false} />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    ) : <p className="studio-social-chart-empty">No daily data for this period.</p>}
+                    <p className="studio-social-chart-hint">Click a day on the chart to see its numbers.</p>
+                  </div>
+                </section>
+              </>
             )}
 
-            <section className="studio-tile studio-overview-brief" aria-labelledby="monthly-brief">
-              <header className="studio-overview-card-header">
-                <h2 id="monthly-brief">
-                  <Sparkles size={16} />
-                  Monthly brief
-                </h2>
-              </header>
-              {insights ? (
-                <>
-                  <p>
-                    <strong>{totalPostsForPeriod.toLocaleString()} posts</strong> published in the
-                    selected period.
-                  </p>
-                  <ul>
-                    <li>
-                      <ArrowUpRight size={14} />
-                      {insights.growth.toLocaleString()} new followers
-                    </li>
-                    <li>
-                      <Activity size={14} />
-                      Engagement trend · {insights.engagementTrend}
-                    </li>
-                  </ul>
-                </>
-              ) : (
-                <p>No activity to summarize for this period.</p>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowReportModal(true)}
-                className="studio-primary studio-accent-action"
-              >
-                Open report options
-              </button>
-            </section>
-
-            <section
+            {!isClientOverview && <section
               className="studio-tile studio-overview-content"
               aria-labelledby="recent-content"
             >
@@ -1544,9 +1591,45 @@ function DashboardPageContent() {
                   {loadingMorePosts ? "Loading…" : "See more posts"}
                 </button>
               )}
-            </section>
+            </section>}
 
-            {clientId && (
+            {!isClientOverview && clientId && (
+              <div className="studio-social-overview-sidebar">
+                <section className="studio-tile studio-social-metric-card" aria-labelledby="social-period-summary">
+                  <header className="studio-overview-card-header">
+                    <h2 id="social-period-summary"><Activity size={16} />Period highlights</h2>
+                  </header>
+                  <dl className="mt-3 divide-y divide-edge text-sm">
+                    <div className="flex flex-wrap justify-between gap-x-3 py-2.5">
+                      <dt className="text-muted">
+                        {!isInstagram && periodPostCount !== null ? "Posts published" : "Posts loaded in this period"}
+                      </dt>
+                      <dd className="font-semibold tabular-nums">{studioNumber.format(totalPostsForPeriod)}</dd>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-x-3 py-2.5">
+                      <dt className="text-muted">Engagement trend</dt>
+                      <dd className="font-semibold first-letter:uppercase">{insights?.engagementTrend ?? "Insufficient data"}</dd>
+                    </div>
+                    <div className="flex flex-wrap justify-between gap-x-3 pt-2.5">
+                      <dt className="text-muted">{isInstagram ? "Peak daily reach" : "Peak daily page views"}</dt>
+                      <dd className="font-semibold tabular-nums">
+                        {peakVisibility?.value != null
+                          ? `${studioNumber.format(peakVisibility.value)} on ${formatDisplayDate(peakVisibility.date)}`
+                          : "\u2014"}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+                <OverviewAudience
+                  clientId={clientId}
+                  platform={platform}
+                  followers={pageData ? totalFollowers : null}
+                  audienceHref={`/dashboard/audience?${analyticsQuery}`}
+                />
+              </div>
+            )}
+
+            {isClientOverview && clientId && (
               <OverviewAudience
                 clientId={clientId}
                 platform={platform}
@@ -1554,10 +1637,81 @@ function DashboardPageContent() {
                 audienceHref={`/dashboard/audience?${analyticsQuery}`}
               />
             )}
+
+
+                      {isClientOverview && <section className="studio-tile studio-overview-brief" aria-labelledby="monthly-brief">
+              <header className="studio-overview-card-header">
+                <h2 id="monthly-brief">
+                  <Sparkles size={16} />
+                  {platformLabel} {"\u00b7"} Monthly brief
+                </h2>
+              </header>
+              {insights ? (
+                <>
+                  <p>
+                    <strong>{totalPostsForPeriod.toLocaleString()} posts</strong> published in the
+                    selected period.
+                  </p>
+                  <ul>
+                    <li>
+                      <ArrowUpRight size={14} />
+                      {insights.growth.toLocaleString()} new followers
+                    </li>
+                    <li>
+                      <Activity size={14} />
+                      Engagement trend · {insights.engagementTrend}
+                    </li>
+                  </ul>
+                </>
+              ) : (
+                <p>No activity to summarize for this period.</p>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowReportModal(true)}
+                className="studio-primary studio-accent-action"
+              >
+                Open report options
+              </button>
+            </section>}
           </div>
+          )}
+          {isClientOverview && status === "authenticated" && (
+            <section aria-labelledby="cross-channel-heading" className="mt-6">
+              <header className="mb-4">
+                <h2 id="cross-channel-heading" className="text-base font-semibold text-ink">Website and paid media</h2>
+                <p className="mt-1 text-xs text-muted">Website and advertising data from all connected sources.</p>
+              </header>
+              <div className="studio-overview-grid studio-cross-channel-grid">
+                <OverviewMetric
+                  icon={Globe}
+                  label="Website sessions - GA4"
+                  href={clientId ? `/dashboard/traffic-acquisition?${studioParams(clientId, displayedStartDate, displayedEndDate)}` : undefined}
+                  value={traffic?.summary ? studioNumber.format(traffic.summary.sessions) : "\u2014"}
+                  values={traffic?.dailyTrend?.map((row) => row.sessions) ?? []}
+                  color="var(--studio-spark-info)"
+                />
+
+
+
+            {isClientOverview && clientId && (
+              <OverviewAcquisition
+                clientId={clientId}
+                start={displayedStartDate}
+                end={displayedEndDate}
+                reachLabel={isInstagram ? "Instagram organic reach" : "Facebook page views"}
+                reach={loading ? null : visibilityTotal}
+                traffic={traffic}
+              />
+            )}
+
+              </div>
+            </section>
+          )}
 
           {selectedPost && (
             <PostModal
+              videoContext={clientId ? { clientId, platform } : undefined}
               post={selectedPost}
               pageData={pageData}
               isOpen={!!selectedPost}
