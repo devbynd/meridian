@@ -44,19 +44,23 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const denied = await authorizeClient(id);
-  if (denied) return denied;
-
   const body = await request.json().catch(() => null);
+  if (body?.status !== undefined) {
+    if (!(await requireAdmin())) {
+      return Response.json({ error: "Only admins can change client status" }, { status: 403 });
+    }
+    if (body.status !== "active" && body.status !== "archived") {
+      return Response.json({ error: "Invalid client status" }, { status: 400 });
+    }
+  } else {
+    const denied = await authorizeClient(id);
+    if (denied) return denied;
+  }
   const name = typeof body?.name === "string" ? body.name.trim() : undefined;
   const status = typeof body?.status === "string" ? body.status : undefined;
 
   if (name !== undefined && !name) {
     return Response.json({ error: "Client name is required" }, { status: 400 });
-  }
-
-  if (status !== undefined && (!status.trim() || status.length > 32)) {
-    return Response.json({ error: "Invalid client status" }, { status: 400 });
   }
 
   const existing = await prisma.client.findUnique({ where: { id } });

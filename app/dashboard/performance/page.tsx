@@ -1,4 +1,5 @@
 "use client";
+import { ratePresentation } from "@/lib/meta/engagement-rate";
 import PerformanceSkeleton from "@/components/skeletons/PerformanceSkeleton";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AnalyticsViewTabs from "@/components/analytics-view-tabs";
@@ -167,6 +168,7 @@ function PerformancePageContent() {
       ? requestedEnd
       : formatDateLocal(new Date());
 
+  const [engagementRate, setEngagementRate] = useState<number | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
   const [coverageByMetric, setCoverageByMetric] = useState<
@@ -260,7 +262,7 @@ function PerformancePageContent() {
       fetch(`/api/meta/page?clientId=${clientId}&platform=${platform}`),
 
       fetch(
-        `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${appliedStartDate}&end=${appliedEndDate}`,
+        `/api/meta/metrics?includeRate=1&clientId=${clientId}&platform=${platform}&start=${appliedStartDate}&end=${appliedEndDate}`,
       ),
     ];
 
@@ -312,6 +314,8 @@ function PerformancePageContent() {
           (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
         );
 
+        const rate = (platform === "instagram" ? periodTotals : metricsData)?.engagementRate;
+        setEngagementRate(typeof rate === "number" ? rate : null);
         setChartData(sorted);
         setCoverageByMetric(metricsData.coverageByMetric || {});
         setAvailabilityByMetric(metricsData.availabilityByMetric || {});
@@ -326,6 +330,7 @@ function PerformancePageContent() {
       .catch((error) => {
         if (!active) return;
         setChartData([]);
+        setEngagementRate(null);
         setCoverageByMetric({});
         setAvailabilityByMetric({});
         setEarliestAvailableDate(null);
@@ -502,22 +507,6 @@ function PerformancePageContent() {
     0,
   );
 
-  const hasReachData = effectiveChartData.some(
-    (d: Record<string, unknown>) =>
-      metricConfig.reachKeys.some(
-        (key) => d[key] !== undefined && d[key] !== null,
-      ),
-  );
-  const totalReach = effectiveChartData.reduce(
-    (sum: number, d: Record<string, unknown>) => {
-      const value = metricConfig.reachKeys
-        .map((key) => d[key])
-        .find((item) => item !== undefined && item !== null);
-      return sum + Number(value || 0);
-    },
-    0,
-  );
-
   const followRows = effectiveChartData.filter(
     (d: Record<string, unknown>) =>
       d[metricConfig.followsKey] !== undefined &&
@@ -543,27 +532,7 @@ function PerformancePageContent() {
         ? Number(instagramPeriodTotals.reach || 0)
         : null
       : totalViews;
-  const periodReach =
-    platform === "instagram"
-      ? instagramPeriodTotals
-        ? Number(instagramPeriodTotals.reach || 0)
-        : null
-      : hasReachData
-        ? totalReach
-        : null;
-  const engagementRateDenominator =
-    platform === "instagram" ? periodReach : periodViews;
-  const engagementRateDenominatorLabel =
-    platform === "instagram" ? metricConfig.reachLabel : metricConfig.viewsLabel;
-  const engagementRate =
-    engagementRateDenominator !== null &&
-    periodEngagements !== null &&
-    engagementRateDenominator > 0
-      ? ((periodEngagements / engagementRateDenominator) * 100).toFixed(2)
-      : engagementRateDenominator === 0
-        ? "0.00"
-        : null;
-
+  const rateInfo = ratePresentation(platform, engagementRate, effectiveChartData);
   const primaryCoverage =
     coverageByMetric[metricConfig.engagementKey] ||
     coverageByMetric[metricConfig.viewsKey] ||
@@ -902,9 +871,9 @@ function PerformancePageContent() {
             />
             <PerformanceMetric
               icon={Zap}
-              label="Engagement rate"
-              value={engagementRate === null ? "—" : `${engagementRate}%`}
-              hint={`${metricConfig.engagementLabel} divided by ${engagementRateDenominatorLabel.toLowerCase()}`}
+              label={rateInfo.label}
+              value={rateInfo.value}
+              hint={rateInfo.hint}
             />
           </div>
 

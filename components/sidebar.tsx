@@ -61,6 +61,7 @@ export function useSidebarCollapse() {
 }
 
 interface SidebarProps {
+  workspaces?: { id: string; name: string }[];
   collapsed: boolean;
   onToggle: () => void;
   mobileOpen?: boolean;
@@ -71,6 +72,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({
+  workspaces,
   collapsed,
   onToggle,
   mobileOpen,
@@ -92,7 +94,8 @@ export default function Sidebar({
   const searchParams = useSearchParams();
 
   const activeClientId = searchParams.get("clientId");
-  const [clients, setClients] = useState<any[]>([]);
+  const [loadedClients, setClients] = useState<any[]>([]);
+  const clients = workspaces ?? loadedClients;
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [adsOpen, setAdsOpen] = useState(
     pathname === "/dashboard/ads" || pathname.startsWith("/dashboard/ads/"),
@@ -136,11 +139,12 @@ export default function Sidebar({
   }, [isCompactViewport, isMobileOpen]);
 
   useEffect(() => {
+    if (workspaces) return;
     fetch("/api/clients")
       .then((res) => res.json())
       .then((data) => setClients(data.clients || []))
       .catch(() => setClients([]));
-  }, []);
+  }, [workspaces]);
 
   useEffect(() => {
     if (pathname === "/dashboard/ads" || pathname.startsWith("/dashboard/ads/")) {

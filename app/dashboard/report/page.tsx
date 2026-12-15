@@ -1,4 +1,5 @@
 "use client";
+import { ratePresentation } from "@/lib/meta/engagement-rate";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +143,7 @@ function ReportPageContent() {
 
   const [pageData, setPageData] = useState<PageData | null>(null);
   const [posts, setPosts] = useState<PostDatum[]>([]);
+  const [engagementRate, setEngagementRate] = useState<number | null>(null);
   const [chartData, setChartData] = useState<MetricDatum[]>([]);
   const [ageGenderData, setAgeGenderData] = useState<AudienceDatum[]>([]);
   const [topCitiesData, setTopCitiesData] = useState<AudienceDatum[]>([]);
@@ -164,6 +166,7 @@ function ReportPageContent() {
     };
 
     const metricsParams = new URLSearchParams({
+      includeRate: "1",
       clientId,
       platform,
     });
@@ -206,6 +209,8 @@ function ReportPageContent() {
         setPosts(
           Array.isArray(pageRes.posts) ? (pageRes.posts as PostDatum[]) : [],
         );
+        const rate = (platform === "instagram" ? igTotalsRes : metricsRes)?.engagementRate;
+        setEngagementRate(typeof rate === "number" ? rate : null);
         setChartData(sortedMetrics as MetricDatum[]);
         setAgeGenderData(
           Array.isArray(audienceRes.ageGenderBreakdown)
@@ -226,6 +231,7 @@ function ReportPageContent() {
         setPageData(null);
         setPosts([]);
         setChartData([]);
+        setEngagementRate(null);
         setAgeGenderData([]);
         setTopCitiesData([]);
         setInstagramPeriodTotals(null);
@@ -494,9 +500,7 @@ function ReportPageContent() {
         : posts.length;
 
   const dashboardViews = totalViews;
-
-  const engagementRate =
-    totalViews > 0 ? ((totalEngagements / totalViews) * 100).toFixed(1) : "0";
+  const rateInfo = ratePresentation(platform, engagementRate, effectiveChartData);
 
   const latestAudienceFollowers = totalFollowers;
   const totalNewFollows = followerPeriodTotal;
@@ -789,9 +793,9 @@ function ReportPageContent() {
               )}
               {isIncluded("performance.engagementRate") && (
                 <MetricCard
-                  label="Engagement Rate"
-                  subtext={`${performanceConfig.engagementLabel} divided by ${performanceConfig.viewsLabel}`}
-                  value={`${engagementRate}%`}
+                  label={rateInfo.label}
+                  subtext={rateInfo.hint}
+                  value={rateInfo.value}
                 />
               )}
             </div>

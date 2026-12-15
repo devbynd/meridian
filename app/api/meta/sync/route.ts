@@ -694,6 +694,7 @@ export async function POST(request: Request) {
       where: {
         clientId,
         platform,
+        client: { status: "active" },
         status: "active",
       },
       orderBy: { createdAt: "desc" },

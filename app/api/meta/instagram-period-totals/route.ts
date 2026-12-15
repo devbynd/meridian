@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { rateByReach } from "@/lib/meta/engagement-rate";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 
@@ -17,6 +18,7 @@ type MetaInsightsResponse = {
 };
 
 type DailyInstagramMetric = {
+  total_interactions?: number | null;
   date: string;
   accounts_engaged: number | null;
   reach: number | null;
@@ -57,6 +59,7 @@ function readNumericValue(value: unknown) {
     typeof value === "object" && value !== null && "value" in value
       ? (value as { value?: unknown }).value
       : value;
+  if (rawValue == null || rawValue === "") return null;
   const numberValue = Number(rawValue);
   return Number.isFinite(numberValue) ? numberValue : null;
 }
@@ -116,9 +119,10 @@ async function fetchEngagementReach(
   accessToken: string,
   since: string,
   until: string,
-) {
+  includeInteractions = true,
+): Promise<{ accountsEngaged: number | null; reach: number | null; interactions: number | null; error: string | null }> {
   const params = new URLSearchParams({
-    metric: "accounts_engaged,reach",
+    metric: includeInteractions ? "accounts_engaged,reach,total_interactions" : "accounts_engaged,reach",
     metric_type: "total_value",
     period: "day",
     since,
@@ -133,7 +137,11 @@ async function fetchEngagementReach(
   const data = (await response.json()) as MetaInsightsResponse;
 
   if (!response.ok || data.error) {
+    if (includeInteractions && response.status === 400) {
+      return fetchEngagementReach(assetId, accessToken, since, until, false);
+    }
     return {
+      interactions: null,
       accountsEngaged: null,
       reach: null,
       error:
@@ -143,7 +151,7 @@ async function fetchEngagementReach(
     };
   }
 
-  const findValue = (metricName: "accounts_engaged" | "reach") => {
+  const findValue = (metricName: "accounts_engaged" | "reach" | "total_interactions") => {
     const insight = (data.data || []).find(
       (item) => item.name === metricName,
     );
@@ -152,6 +160,7 @@ async function fetchEngagementReach(
 
   return {
     accountsEngaged: findValue("accounts_engaged"),
+    interactions: findValue("total_interactions"),
     reach: findValue("reach"),
     error: null,
   };
@@ -194,6 +203,7 @@ async function loadDailyMetrics(
 
         return {
           date: day,
+          total_interactions: engagementReach.interactions,
           accounts_engaged:
             engagementReach.accountsEngaged === null
               ? null
@@ -495,6 +505,7 @@ export async function GET(request: Request) {
       followerAvailable: followerCount !== null,
       dailyMetrics,
       source: "live",
+      engagementRate: rateByReach(periodTotals.interactions, periodTotals.reach),
       dataRange: { start, end: formatDate(effectiveEnd) },
       dataThrough: formatDate(effectiveEnd),
       warnings: Array.from(warningSet),

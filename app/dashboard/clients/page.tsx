@@ -5,6 +5,8 @@ import ClientsSkeleton from "@/components/skeletons/ClientsSkeleton";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  Archive,
+  ArchiveRestore,
   ArrowUpRight,
   Building2,
   ChevronLeft,
@@ -92,7 +94,9 @@ function ClientsPageContent() {
   const [error, setError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   const [searchQuery, setSearchQuery] = useState("");
-  const [clientFilter, setClientFilter] = useState<"all" | "active" | "paused" | "issues">("all");
+  const [clientFilter, setClientFilter] = useState<"all" | "active" | "paused" | "issues" | "archived">("all");
+  const [changingStatus, setChangingStatus] = useState(false);
+  const [notice, setNotice] = useState("");
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_CLIENT_PAGE_SIZE);
@@ -101,6 +105,12 @@ function ClientsPageContent() {
   const [editClientName, setEditClientName] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const editor = useRef<HTMLDialogElement>(null);
+  const archiveDialog = useRef<HTMLDialogElement>(null);
+  const [archiveTarget, setArchiveTarget] = useState<{ id: string; name: string } | null>(null);
+
+  useEffect(() => {
+    if (archiveTarget) archiveDialog.current?.showModal();
+  }, [archiveTarget]);
 
   useEffect(() => {
     const dialog = editor.current;
@@ -127,25 +137,28 @@ function ClientsPageContent() {
     if (status === "authenticated") {
       fetchClients();
     }
-  }, [status]);
+  }, [status, isAdmin]);
 
   const fetchClients = async () => {
-    const res = await fetch("/api/clients");
+    const res = await fetch(isAdmin ? "/api/clients?includeArchived=1" : "/api/clients");
     const data = await res.json();
     setClients(data.clients || []);
     setLoading(false);
   };
 
-  const matchingClients = clients.filter((client) =>
-    client.name.toLowerCase().includes(searchQuery.toLowerCase()),
-  );
+  const visibleClients = clients.filter((client) => client.status !== "archived");
+  const matchesSearch = (client: { name: string }) =>
+    client.name.toLowerCase().includes(searchQuery.toLowerCase());
+  const matchingClients = visibleClients.filter(matchesSearch);
+  const archivedClients = clients.filter((client) => client.status === "archived" && matchesSearch(client));
   const counts = {
     all: matchingClients.length,
+    archived: archivedClients.length,
     active: matchingClients.filter((client) => client.status === "active").length,
     paused: matchingClients.filter((client) => client.status === "paused").length,
     issues: matchingClients.filter((client) => clientHealth(client.assets).issue).length,
   };
-  const filteredClients = matchingClients.filter(
+  const filteredClients = clientFilter === "archived" ? archivedClients : matchingClients.filter(
     (client) =>
       clientFilter === "all" ||
       (clientFilter === "issues"
@@ -223,7 +236,6 @@ function ClientsPageContent() {
         },
         body: JSON.stringify({
           name: editClientName,
-          status: editingClient.status,
         }),
       });
 
@@ -241,6 +253,34 @@ function ClientsPageContent() {
       setSavingEdit(false);
     }
   };
+  const changeArchiveStatus = async (client: { id: string; name: string }, archive: boolean) => {
+    if (!isAdmin || changingStatus) return;
+
+    setChangingStatus(true);
+    setError("");
+    setNotice("");
+    const nextStatus = archive ? "archived" : "active";
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) throw new Error("Unable to update client status. Please try again.");
+      setClients((previous) => previous.map((item) =>
+        item.id === client.id ? { ...item, status: nextStatus } : item,
+      ));
+      setNotice(archive
+        ? `${client.name} archived. Select Archived to restore this client.`
+        : `${client.name} restored. Syncing is enabled again.`);
+      if (archive && connectedClientId === client.id) router.replace("/dashboard/clients");
+    } catch {
+      setError("Unable to update client status. Please try again.");
+    } finally {
+      setChangingStatus(false);
+    }
+  };
+
   const handleDeleteClient = async (id: string) => {
     const confirmed = confirm(
       "This will permanently delete this client and all related data. Continue?",
@@ -298,7 +338,7 @@ function ClientsPageContent() {
     currentClients.find((client) => client.id === selectedClientId) ??
     currentClients.find((client) => client.id === connectedClientId) ??
     currentClients[0];
-  const extraSources = useClientSources(selectedClient?.id);
+  const extraSources = useClientSources(clientFilter === "archived" ? undefined : selectedClient?.id);
   const sources: ClientSource[] = [...(selectedClient?.assets ?? []), ...extraSources];
   const expiredSources = sources.filter((source) => sourceHealth(source) === "expired");
   const hasFacebook = sources.some((source) => source.platform === "facebook");
@@ -322,11 +362,12 @@ function ClientsPageContent() {
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar
+        workspaces={visibleClients}
         collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed((previous) => !previous)}
         headerTitle={
           <h1 className="studio-home-title">
-            Clients <span>{clients.length}</span>
+            Clients <span>{visibleClients.length}</span>
           </h1>
         }
         headerActions={addClientButton}
@@ -335,9 +376,9 @@ function ClientsPageContent() {
         <div className="studio-page studio-clients-page">
           <div className="studio-compact-toolbar justify-end">{addClientButton}</div>
 
-          {successMessage && (
+          {(notice || successMessage) && (
             <p role="status" className="mb-4 rounded-xl bg-good-wash px-4 py-3 text-sm text-good">
-              {successMessage}
+              {notice || successMessage}
             </p>
           )}
           {error && (
@@ -391,9 +432,10 @@ function ClientsPageContent() {
                       ["active", "Active"],
                       ["paused", "Paused"],
                       ["issues", "Issues"],
+                      ["archived", "Archived"],
                     ] as const
                   )
-                    .filter(([key]) => key !== "paused" || counts.paused > 0)
+                    .filter(([key]) => key === "archived" ? isAdmin : key !== "paused" || counts.paused > 0)
                     .map(([key, label]) => (
                       <button
                         type="button"
@@ -401,6 +443,7 @@ function ClientsPageContent() {
                         aria-pressed={clientFilter === key}
                         onClick={() => {
                           setClientFilter(key);
+                          setNotice("");
                           setPage(1);
                         }}
                       >
@@ -425,7 +468,9 @@ function ClientsPageContent() {
               </div>
               <ul className="studio-client-list">
                 {currentClients.map((client) => {
-                  const health = clientHealth(client.assets);
+                  const health = client.status === "archived"
+                    ? { label: "Archived", color: "bg-outline" }
+                    : clientHealth(client.assets);
                   return (
                     <li key={client.id}>
                       <button
@@ -521,7 +566,21 @@ function ClientsPageContent() {
               )}
             </section>
 
-            {selectedClient ? (
+            {selectedClient && isAdmin && selectedClient.status === "archived" ? (
+              <section className="studio-tile studio-client-profile self-start">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <h2 className="break-words font-semibold">{selectedClient.name}</h2>
+                    <p className="mt-1 text-sm text-muted">Archived. History is saved and syncing is off.</p>
+                  </div>
+                  <button type="button" className="studio-secondary" disabled={changingStatus}
+                    onClick={() => void changeArchiveStatus(selectedClient, false)}>
+                    <ArchiveRestore size={15} />
+                    Restore client
+                  </button>
+                </div>
+              </section>
+            ) : selectedClient ? (
               <div className="studio-client-detail">
                 <section
                   className="studio-tile studio-client-profile"
@@ -669,12 +728,28 @@ function ClientsPageContent() {
                     </h3>
                     <div className="studio-client-danger-action">
                       <div>
+                        <strong>Archive client</strong>
+                        <p>Hides the client from lists and stops syncing. You can restore the client and its history anytime.</p>
+                      </div>
+                      <button
+                        type="button"
+                        className="studio-secondary"
+                        disabled={changingStatus}
+                        onClick={() => setArchiveTarget(selectedClient)}
+                      >
+                        <Archive size={15} />
+                        Archive
+                      </button>
+                    </div>
+                    <div className="studio-client-danger-action">
+                      <div>
                         <strong>Delete permanently</strong>
                         <p>Erases the client and its history. You’ll be asked to confirm.</p>
                       </div>
                       <button
                         type="button"
-                        className="studio-secondary"
+                        className="studio-secondary studio-client-delete"
+                        disabled={changingStatus}
                         onClick={() => void handleDeleteClient(selectedClient.id)}
                       >
                         <Trash2 size={15} />
@@ -694,6 +769,44 @@ function ClientsPageContent() {
               </div>
             )}
           </div>
+
+          <dialog
+            ref={archiveDialog}
+            className="studio-edit-dialog"
+            aria-labelledby="archive-client-title"
+            aria-describedby="archive-client-description"
+            onClose={() => setArchiveTarget(null)}
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-sunken">
+                <Archive size={19} aria-hidden="true" />
+              </span>
+              <h2 id="archive-client-title" className="min-w-0 break-words text-xl font-semibold tracking-tight">
+                Archive {archiveTarget?.name}?
+              </h2>
+            </div>
+            <p id="archive-client-description" className="mt-4 text-sm leading-relaxed text-muted">
+              This client will disappear from workspace lists and stop syncing. You can restore
+              the client and its history anytime from <strong>All Clients → Archived</strong>.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-edge pt-4">
+              <button type="button" className="studio-secondary" onClick={() => archiveDialog.current?.close()}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="studio-primary"
+                disabled={!archiveTarget || changingStatus}
+                onClick={() => {
+                  if (!archiveTarget) return;
+                  archiveDialog.current?.close();
+                  void changeArchiveStatus(archiveTarget, true);
+                }}
+              >
+                Archive client
+              </button>
+            </div>
+          </dialog>
 
           <dialog
             ref={editor}

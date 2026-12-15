@@ -47,7 +47,7 @@ export async function PUT(
 
   if (Array.isArray(clientIds)) {
     await prisma.userClient.deleteMany({
-      where: { userId: id },
+      where: { userId: id, client: { status: { not: "archived" } } },
     });
 
     await prisma.userClient.createMany({

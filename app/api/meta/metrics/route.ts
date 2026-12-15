@@ -1,10 +1,49 @@
 import { Prisma } from "@prisma/client";
+import { dailyFacebookRate, rateByReach } from "@/lib/meta/engagement-rate";
 import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 
 
 const SUPPORTED_PLATFORMS = new Set(["facebook", "instagram"]);
+
+async function facebookPeriodRate(assetId: string, rows: Record<string, string | number>[]) {
+  if (rows.length === 1) return dailyFacebookRate(rows[0]);
+  // Meta supplies rolling unique viewer counts. Summing days would double-count viewers.
+  const period = rows.length === 7 ? "week" : rows.length === 28 ? "days_28" : null;
+  if (!period) return null;
+  let engagements = 0;
+  for (const row of rows) {
+    const count = row.page_post_engagements;
+    if (typeof count !== "number" || count < 0) return null;
+    engagements += count;
+  }
+
+  const token = await prisma.metaToken.findUnique({ where: { assetId }, select: { pageToken: true } });
+  if (!token?.pageToken) return null;
+  const lastDay = String(rows[rows.length - 1].date);
+  const end = new Date(lastDay);
+  end.setUTCDate(end.getUTCDate() + 1);
+  const endExclusive = end.toISOString().slice(0, 10);
+  end.setUTCDate(end.getUTCDate() + 1);
+  const metric = "page_total_media_view_unique";
+  const params = new URLSearchParams({ metric, period, since: lastDay, until: end.toISOString().slice(0, 10) });
+  try {
+    const response = await fetch(`https://graph.facebook.com/v25.0/${assetId}/insights?${params}`, {
+      headers: { Authorization: `Bearer ${token.pageToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return null;
+    const insight = (await response.json()).data?.[0];
+    if (insight?.name !== metric || insight.period !== period) return null;
+    const point = insight.values?.find((item: { end_time?: string }) =>
+      item.end_time?.slice(0, 10) === endExclusive);
+    return rateByReach(engagements, point?.value);
+  } catch {
+    return null;
+  }
+}
 
 function parseDate(value: string, endOfDay = false) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -208,6 +247,9 @@ export async function GET(request: Request) {
 
     return Response.json({
       metrics: dailyMetrics,
+      engagementRate: platform === "facebook" && start && end && searchParams.has("includeRate")
+        ? await facebookPeriodRate(asset.assetId, dailyMetrics)
+        : null,
       availableFrom: firstMetric?.date.toISOString().slice(0, 10) || null,
       availableTo: lastMetric?.date.toISOString().slice(0, 10) || null,
       availableMetrics: Object.keys(coverageByMetric).sort(),

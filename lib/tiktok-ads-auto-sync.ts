@@ -28,7 +28,7 @@ async function earliestCampaign(advertiserId: string, token: string) {
 }
 
 async function syncAccount(accountId: string) {
-  const account = await prisma.tikTokAdsAccount.findFirst({ where: { id: accountId, status: "active", connectionMode: "api" } });
+  const account = await prisma.tikTokAdsAccount.findFirst({ where: { id: accountId, status: "active", client: { status: "active" }, connectionMode: "api" } });
   if (!account?.encryptedToken) return;
   const end = day(new Date(Date.now() - DAY));
   const recentStart = day(new Date(date(end).getTime() - 29 * DAY));
@@ -44,7 +44,7 @@ async function syncAccount(accountId: string) {
   let cursor = previousStart && /^\d{4}-\d{2}-\d{2}$/.test(previousStart) ? day(new Date(date(previousStart).getTime() - DAY)) : day(new Date(date(recentStart).getTime() - DAY));
   const deadline = Date.now() + 35_000;
   for (let batch = 0; batch < 4 && cursor >= earliest && Date.now() < deadline; batch++) {
-    const active = await prisma.tikTokAdsAccount.findFirst({ where: { id: account.id, status: "active", connectionMode: "api" }, select: { id: true } });
+    const active = await prisma.tikTokAdsAccount.findFirst({ where: { id: account.id, status: "active", client: { status: "active" }, connectionMode: "api" }, select: { id: true } });
     if (!active) return;
     const start = day(new Date(Math.max(date(earliest).getTime(), date(cursor).getTime() - 29 * DAY)));
     await syncTikTokRange(account, start, cursor, `${BACKFILL}${start}:${cursor}`);
@@ -53,7 +53,7 @@ async function syncAccount(accountId: string) {
 }
 
 export async function autoSyncTikTokAccount(accountId: string) {
-  const active = await prisma.tikTokAdsAccount.findFirst({ where: { id: accountId, status: "active", connectionMode: "api", encryptedToken: { not: null } }, select: { id: true } });
+  const active = await prisma.tikTokAdsAccount.findFirst({ where: { id: accountId, status: "active", client: { status: "active" }, connectionMode: "api", encryptedToken: { not: null } }, select: { id: true } });
   if (!active) return;
   const running = await prisma.tikTokAdsSyncLog.findFirst({ where: { tiktokAdsAccountId: accountId, status: "running", message: "Automatic TikTok sync in progress", startedAt: { gte: new Date(Date.now() - 10 * 60_000) } }, select: { id: true } });
   if (running) return;

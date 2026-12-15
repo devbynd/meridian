@@ -28,7 +28,7 @@ function hydrateClientsWithTokens(clients: any[], tokens: TokenStatus[]) {
   }));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const user = await getCurrentUser();
 
@@ -40,7 +40,8 @@ export async function GET() {
 
     if (user.role === "admin") {
       clients = await prisma.client.findMany({
-        where: { status: "active" },
+        where: { status: new URL(request.url).searchParams.get("includeArchived") === "1"
+          ? { in: ["active", "archived"] } : "active" },
         include: { assets: true },
         orderBy: { createdAt: "desc" },
       });

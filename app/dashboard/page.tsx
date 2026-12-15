@@ -1,4 +1,5 @@
 "use client";
+import { ratePresentation } from "@/lib/meta/engagement-rate";
 
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
 import { useSession } from "next-auth/react";
@@ -48,7 +49,7 @@ function OverviewChange({ value }: { value: number }) {
   return <span className={value < 0 ? "studio-trend-negative" : "studio-trend-positive"}>{value < 0 ? "\u25bc" : "\u25b2"} {Math.abs(value).toFixed(1)}%</span>;
 }
 
-function OverviewMetric({ icon: Icon, label, value, values, note, color, href }: { icon: LucideIcon; label: string; value: string; values: (number | null)[]; note?: string; color?: string; href?: string }) {
+function OverviewMetric({ icon: Icon, label, value, values, note, hint, color, href }: { icon: LucideIcon; label: string; value: string; values: (number | null)[]; note?: string; hint?: string; color?: string; href?: string }) {
   return (
     <section className="studio-tile studio-overview-metric">
       <header className="studio-overview-card-header w-full">
@@ -56,6 +57,7 @@ function OverviewMetric({ icon: Icon, label, value, values, note, color, href }:
         {href && <Link className="studio-tile-link" href={href}>Traffic acquisition <ArrowUpRight size={13} /></Link>}
       </header>
       <strong>{value}</strong>
+      {hint && <span className="text-xs text-muted">{hint}</span>}
       {note && <span className="studio-trend-positive">{note}</span>}
       <StudioSparkline values={values} color={color} />
     </section>
@@ -112,7 +114,7 @@ const REPORT_OPTION_GROUPS: ReportOptionGroup[] = [
       },
       { id: "performance.totalViews", label: "Total Page Views / Reach" },
       { id: "performance.newFollows", label: "New Follows" },
-      { id: "performance.engagementRate", label: "Engagement Rate" },
+      { id: "performance.engagementRate", label: "Engagement rate" },
       {
         id: "performance.engagementChart",
         label: "Daily Engagements Chart",
@@ -209,6 +211,7 @@ function DashboardPageContent() {
   const [connectionIssueAction, setConnectionIssueAction] = useState("");
   const [dateError, setDateError] = useState("");
   const [dataVersion, setDataVersion] = useState(0);
+  const [engagementRate, setEngagementRate] = useState<number | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
   const [coverageByMetric, setCoverageByMetric] = useState<
     Record<string, MetricCoverage>
@@ -388,6 +391,7 @@ function DashboardPageContent() {
     const pageUrl = `/api/meta/page?${pageParams.toString()}`;
 
     const metricsParams = new URLSearchParams({
+      includeRate: "1",
       clientId,
       platform,
     });
@@ -433,6 +437,8 @@ function DashboardPageContent() {
           );
           return supported.length ? supported : prev;
         });
+        const rate = (platform === "instagram" ? igTotalsRes : metricsRes)?.engagementRate;
+        setEngagementRate(typeof rate === "number" ? rate : null);
         setChartData(
           [...(metricsRes?.metrics || [])].sort(
             (a, b) =>
@@ -493,6 +499,7 @@ function DashboardPageContent() {
         setPeriodPostCount(null);
         setPeriodPostCountComplete(false);
         setChartData([]);
+        setEngagementRate(null);
         setCoverageByMetric({});
         setAvailabilityByMetric({});
         setEarliestAvailableDate(null);
@@ -1104,12 +1111,7 @@ function DashboardPageContent() {
   );
   const engagementSeries = engagementChartData.map((row: DailyPoint) => metricPoint(row, engagementKey));
   const engagementTotal = isInstagram ? metricPoint(instagramPeriodTotals ?? undefined, "accountsEngaged") : engagementSeries.some((value: number | null) => value !== null) ? engagementSeries.reduce((sum: number, value: number | null) => sum + (value ?? 0), 0) : null;
-  const rateSeries = engagementChartData.map((row: DailyPoint) => {
-    const views = metricPoint(row, viewsKey);
-    const engagements = metricPoint(row, engagementKey);
-    return views && engagements !== null ? engagements / views * 100 : null;
-  });
-  const engagementRate = visibilityTotal && engagementTotal !== null && (!isInstagram || instagramPeriodTotals) ? engagementTotal / visibilityTotal * 100 : null;
+  const rateInfo = ratePresentation(platform, engagementRate, effectiveChartData);
   const followerSeries = followerChartData.map((row: DailyPoint) => metricPoint(row, followersKey));
   const socialCharts: { label: string; icon: LucideIcon; total: number | null; data: { date: string; value: number | null }[] }[] = [
     {
@@ -1465,15 +1467,16 @@ function DashboardPageContent() {
             <div className="studio-overview-kpis" aria-label="Key metrics">
               <OverviewMetric
                 icon={Heart}
-                label="Engagements"
+                label={isInstagram ? "Accounts engaged" : "Post engagements"}
                 value={engagementTotal === null ? "—" : studioNumber.format(engagementTotal)}
                 values={engagementSeries}
               />
               <OverviewMetric
                 icon={Zap}
-                label="Engagement rate"
-                value={engagementRate === null ? "—" : `${studioNumber.format(engagementRate)}%`}
-                values={rateSeries}
+                label={rateInfo.label}
+                value={rateInfo.value}
+                hint={rateInfo.hint}
+                values={rateInfo.series}
                 color="var(--studio-accent-ink)"
               />
               <OverviewMetric
@@ -1839,7 +1842,7 @@ function DashboardPageContent() {
                               }}
                               className="h-4 w-4 accent-coral"
                             />
-                            {option.label}
+                            {option.id === "performance.engagementRate" ? rateInfo.label : option.label}
                           </label>
                         ))}
                       </div>

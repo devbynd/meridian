@@ -32,18 +32,16 @@ export async function canAccessClient(clientId: string) {
   const user = await getCurrentUser();
 
   if (!user) return false;
-  if (user.role === "admin") return true;
-
-  const access = await prisma.userClient.findUnique({
+  const client = await prisma.client.findFirst({
     where: {
-      userId_clientId: {
-        userId: user.id,
-        clientId,
-      },
+      id: clientId,
+      status: { not: "archived" },
+      ...(user.role === "admin" ? {} : { users: { some: { userId: user.id } } }),
     },
+    select: { id: true },
   });
 
-  return Boolean(access);
+  return Boolean(client);
 }
 
 function safeEqual(provided: string, expected: string) {

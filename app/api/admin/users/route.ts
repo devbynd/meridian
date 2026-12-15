@@ -32,6 +32,7 @@ export async function GET() {
       role: true,
       createdAt: true,
       clients: {
+        where: { client: { status: { not: "archived" } } },
         include: {
           client: true,
         },
