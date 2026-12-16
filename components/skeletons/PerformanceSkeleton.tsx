@@ -30,7 +30,7 @@ export default function PerformanceSkeleton({ contentOnly = false }: { contentOn
               </div>
             ))}
           </div>
-          <div className="studio-performance-trends" data-dense="false">
+          <div className="studio-performance-trends">
             {Array.from({ length: 2 }, (_, index) => (
               <div key={index} className="studio-tile studio-performance-trend">
                 <header>
@@ -41,6 +41,20 @@ export default function PerformanceSkeleton({ contentOnly = false }: { contentOn
                 </div>
               </div>
             ))}
+          </div>
+          <div className="studio-performance-content">
+            <div className="studio-tile studio-overview-content">
+              <Skeleton width={145} height={18} />
+              <div className="studio-content-strip" aria-hidden="true">
+                {Array.from({ length: 4 }, (_, index) => (
+                  <Skeleton key={index} className="aspect-square" borderRadius={15} />
+                ))}
+              </div>
+            </div>
+            <div className="studio-tile studio-content-insights">
+              <Skeleton width={125} height={18} />
+              <Skeleton count={4} height={14} className="mt-4" />
+            </div>
           </div>
         </div>
   );

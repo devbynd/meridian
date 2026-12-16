@@ -96,11 +96,16 @@ function AdsPageContent() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
-  const [startDate, setStartDate] = useState(initialRange.start);
-  const [endDate, setEndDate] = useState(initialRange.end);
-  const [appliedStart, setAppliedStart] = useState(initialRange.start);
-  const [appliedEnd, setAppliedEnd] = useState(initialRange.end);
-  const [datePreset, setDatePreset] = useState("30");
+  const requestedStart = searchParams.get("start");
+  const requestedEnd = searchParams.get("end");
+  const requestedRange = requestedStart && requestedEnd &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedStart) && /^\d{4}-\d{2}-\d{2}$/.test(requestedEnd)
+    ? { start: requestedStart, end: requestedEnd } : null;
+  const [startDate, setStartDate] = useState(requestedRange?.start ?? initialRange.start);
+  const [endDate, setEndDate] = useState(requestedRange?.end ?? initialRange.end);
+  const [appliedStart, setAppliedStart] = useState(requestedRange?.start ?? initialRange.start);
+  const [appliedEnd, setAppliedEnd] = useState(requestedRange?.end ?? initialRange.end);
+  const [datePreset, setDatePreset] = useState(requestedRange ? "custom" : "allTime");
   const [availableRange, setAvailableRange] = useState<{ start: string; end: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -114,6 +119,9 @@ function AdsPageContent() {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
 
+  const rangeStart = datePreset === "allTime" ? availableRange?.start ?? appliedStart : appliedStart;
+  const rangeEnd = datePreset === "allTime" ? availableRange?.end ?? appliedEnd : appliedEnd;
+
   const loadCampaigns = useCallback(async () => {
     if (status !== "authenticated" || !clientId) {
       setLoading(false);
@@ -124,7 +132,11 @@ function AdsPageContent() {
     setError("");
 
     try {
-      const params = new URLSearchParams({ clientId, start: appliedStart, end: appliedEnd });
+      const params = new URLSearchParams({ clientId });
+      if (datePreset !== "allTime") {
+        params.set("start", appliedStart);
+        params.set("end", appliedEnd);
+      }
 
       const response = await fetch(
         `/api/meta/ads-breakdown?${params.toString()}`,
@@ -140,7 +152,12 @@ function AdsPageContent() {
       setSummary(data.summary || EMPTY_SUMMARY);
       setCurrency(data.currency || "USD");
       setLastUpdated(data.lastSyncedAt || null);
-      setAvailableRange(data.availableStart && data.availableEnd ? { start: data.availableStart, end: data.availableEnd } : null);
+      const bounds = data.availableStart && data.availableEnd ? { start: data.availableStart, end: data.availableEnd } : null;
+      setAvailableRange(bounds);
+      if (datePreset === "allTime" && bounds) {
+        setStartDate(bounds.start);
+        setEndDate(bounds.end);
+      }
     } catch (requestError) {
       setAvailableRange(null);
       setCampaigns([]);
@@ -153,7 +170,7 @@ function AdsPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, appliedStart, appliedEnd]);
+  }, [status, clientId, appliedStart, appliedEnd, datePreset]);
 
   useEffect(() => {
     void loadCampaigns();
@@ -182,8 +199,8 @@ function AdsPageContent() {
         body: JSON.stringify({
           clientId,
           platform: "ads",
-          start: appliedStart,
-          end: appliedEnd,
+          start: rangeStart,
+          end: rangeEnd,
         }),
       });
       const data = await response.json();
@@ -207,7 +224,7 @@ function AdsPageContent() {
   };
 
   const openCampaign = (campaignId: string) => {
-    const params = new URLSearchParams({ clientId: clientId || "", start: appliedStart, end: appliedEnd });
+    const params = new URLSearchParams({ clientId: clientId || "", start: rangeStart, end: rangeEnd });
 
     router.push(
       `${pathname}/${encodeURIComponent(campaignId)}?${params.toString()}`,
@@ -273,7 +290,7 @@ function AdsPageContent() {
             ? "Custom dates"
             : `Last ${datePreset} days`
       }
-      rangeDescription={`${formatDate(appliedStart)} to ${formatDate(appliedEnd)}`}
+      rangeDescription={`${formatDate(rangeStart)} to ${formatDate(rangeEnd)}`}
       start={startDate}
       end={endDate}
       onStartChange={(value) => {
@@ -348,11 +365,11 @@ function AdsPageContent() {
               <h1 className="studio-heading">Meta Ads</h1>
               {clientId && (
                 <p className="mt-1.5 text-sm text-muted">
-                  <time dateTime={appliedStart}>
-                    {formatDate(appliedStart)}
+                  <time dateTime={rangeStart}>
+                    {formatDate(rangeStart)}
                   </time>
                   {" – "}
-                  <time dateTime={appliedEnd}>{formatDate(appliedEnd)}</time>
+                  <time dateTime={rangeEnd}>{formatDate(rangeEnd)}</time>
                 </p>
               )}
             </div>

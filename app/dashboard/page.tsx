@@ -3,7 +3,7 @@ import { ratePresentation } from "@/lib/meta/engagement-rate";
 
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
 import { useSession } from "next-auth/react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   AreaChart,
@@ -13,20 +13,17 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  ReferenceLine,
 } from "recharts";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
-import FacebookPostCard, { postEngagement } from "@/components/FacebookPostCard";
+import { useTopContent } from "@/components/studio-top-content";
 import { StudioSparkline } from "@/components/studio-sparkline";
 import { OverviewAcquisition, OverviewAudience } from "@/components/studio-overview-tiles";
 import { studioCompact, studioNumber, studioParams, useStudioResource, type StudioTraffic } from "@/components/studio-readouts";
-import PostModal from "@/components/PostModal";
-import AnalyticsViewTabs from "@/components/analytics-view-tabs";
 import { useRef } from "react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import Link from "next/link";
-import { Activity, ArrowUpRight, CalendarDays, Download, Eye, Globe, Heart, Menu, Play, RefreshCw, Sparkles, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, Download, Eye, Globe, Heart, Menu, RefreshCw, Sparkles, Users, Zap, type LucideIcon } from "lucide-react";
 
 type Platform = "facebook" | "instagram";
 
@@ -178,12 +175,13 @@ function DashboardPageContent() {
   const { status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const isClientOverview = usePathname() === "/dashboard/client-overview";
 
   const clientId = searchParams.get("clientId");
   const requestedPlatform = searchParams.get("platform");
   const requestedStart = searchParams.get("start");
   const requestedEnd = searchParams.get("end");
+  const hasRequestedRange = Boolean(requestedStart && requestedEnd &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedStart) && /^\d{4}-\d{2}-\d{2}$/.test(requestedEnd));
   const initialPlatform: Platform =
     requestedPlatform === "instagram" ? "instagram" : "facebook";
   const initialStartDate =
@@ -196,15 +194,6 @@ function DashboardPageContent() {
     requestedEnd && /^\d{4}-\d{2}-\d{2}$/.test(requestedEnd)
       ? requestedEnd
       : formatDateLocal(new Date());
-  const [pageData, setPageData] = useState<any>(null);
-  const [posts, setPosts] = useState<any[]>([]);
-  const [visiblePosts, setVisiblePosts] = useState(12);
-  const [postSort, setPostSort] = useState<"engagement" | "recent">("engagement");
-  const [postsNextCursor, setPostsNextCursor] = useState<string | null>(null);
-  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
-  const [morePostsError, setMorePostsError] = useState("");
-  const [periodPostCount, setPeriodPostCount] = useState<number | null>(null);
-  const [periodPostCountComplete, setPeriodPostCountComplete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [connectionIssue, setConnectionIssue] = useState("");
@@ -235,14 +224,10 @@ function DashboardPageContent() {
   const [appliedEndDate, setAppliedEndDate] = useState(endDate);
   const [datePreset, setDatePreset] = useState<
     "last7" | "last30" | "thisMonth" | "allTime" | "custom"
-  >("thisMonth");
-  const [selectedPost, setSelectedPost] = useState<any>(null);
+  >(hasRequestedRange ? "custom" : "allTime");
   const [platform, setPlatform] = useState<Platform>(initialPlatform);
-  const [selectedSocialMetric, setSelectedSocialMetric] = useState(0);
-  const [selectedSocialDate, setSelectedSocialDate] = useState<string | null>(null);
-  const postsContext = `${clientId}:${platform}:${appliedStartDate}:${appliedEndDate}`;
-  const postsContextRef = useRef(postsContext);
-  postsContextRef.current = postsContext;
+  const { pageData, periodPostCount, loadedCount, setFeed, content, postModal } =
+    useTopContent(clientId, platform, appliedStartDate, appliedEndDate);
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [selectedReportItems, setSelectedReportItems] = useState<Set<string>>(
@@ -376,11 +361,6 @@ function DashboardPageContent() {
     setLatestAvailableDate(null);
     setConnectionIssue("");
     setConnectionIssueAction("");
-    setVisiblePosts(12);
-    setPostsNextCursor(null);
-    setLoadingMorePosts(false);
-    setMorePostsError("");
-
     let active = true;
     const pageParams = new URLSearchParams({
       clientId,
@@ -421,15 +401,18 @@ function DashboardPageContent() {
         if (!active) return;
         const [pageRes, metricsRes, igTotalsRes] = results;
 
-        setPageData(pageRes?.page || null);
-        setPosts(Array.isArray(pageRes?.posts) ? pageRes.posts : []);
-        setPostsNextCursor(typeof pageRes?.nextCursor === "string" ? pageRes.nextCursor : null);
-        setPeriodPostCount(
-          typeof pageRes?.periodPostCount === "number"
-            ? pageRes.periodPostCount
-            : null,
-        );
-        setPeriodPostCountComplete(pageRes?.periodPostCountComplete === true);
+        const storedRange = datePreset === "allTime" ? { availableFrom: metricsRes?.availableFrom, availableTo: metricsRes?.availableTo } : null;
+        const storedStart = storedRange?.availableFrom;
+        const storedEnd = storedRange?.availableTo;
+        if (storedStart && storedEnd && (storedStart !== appliedStartDate || storedEnd !== appliedEndDate)) {
+          setStartDate(storedStart);
+          setEndDate(storedEnd);
+          setAppliedStartDate(storedStart);
+          setAppliedEndDate(storedEnd);
+          return;
+        }
+
+        setFeed(pageRes);
         setAvailablePlatforms((prev) => {
           const supported = (pageRes?.availablePlatforms || []).filter(
             (value: string): value is Platform =>
@@ -494,10 +477,7 @@ function DashboardPageContent() {
       })
       .catch((error) => {
         if (!active) return;
-        setPageData(null);
-        setPosts([]);
-        setPeriodPostCount(null);
-        setPeriodPostCountComplete(false);
+        setFeed(null);
         setChartData([]);
         setEngagementRate(null);
         setCoverageByMetric({});
@@ -523,39 +503,13 @@ function DashboardPageContent() {
     platform,
     appliedStartDate,
     appliedEndDate,
+    datePreset,
     dataVersion,
+    setFeed,
   ]);
 
   const isInstagram = platform === "instagram";
 
-  const loadMorePosts = async () => {
-    if (!clientId || loadingMorePosts) return;
-    const nextVisible = visiblePosts + 12;
-    if (posts.length >= nextVisible || !postsNextCursor) {
-      setVisiblePosts(nextVisible);
-      return;
-    }
-    const requestContext = postsContext;
-    setLoadingMorePosts(true);
-    setMorePostsError("");
-    try {
-      const params = new URLSearchParams({ clientId, platform, postsOnly: "1", after: postsNextCursor });
-      const response = await fetch(`/api/meta/page?${params}`, { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok || result.error) throw new Error(result.error || "Unable to load more posts.");
-      if (postsContextRef.current !== requestContext) return;
-      setPosts((current) => {
-        const ids = new Set(current.map((post) => post.id));
-        return [...current, ...(Array.isArray(result.posts) ? result.posts.filter((post: { id: string }) => !ids.has(post.id)) : [])];
-      });
-      setPostsNextCursor(typeof result.nextCursor === "string" && result.nextCursor !== postsNextCursor ? result.nextCursor : null);
-      setVisiblePosts(nextVisible);
-    } catch (error) {
-      if (postsContextRef.current === requestContext) setMorePostsError(error instanceof Error ? error.message : "Unable to load more posts.");
-    } finally {
-      if (postsContextRef.current === requestContext) setLoadingMorePosts(false);
-    }
-  };
   const engagementKey = isInstagram
     ? "accounts_engaged"
     : "page_post_engagements";
@@ -724,7 +678,7 @@ function DashboardPageContent() {
             </div>
 
             <section className="studio-tile max-w-2xl p-6 sm:p-8">
-              <h1 className="studio-heading">Overview</h1>
+              <h1 className="studio-heading">Client Overview</h1>
               <p className="mt-3 text-sm text-muted">Select a workspace from the top bar to view its analytics.</p>
               <Link href="/dashboard/clients" className="studio-primary mt-5">View all clients<ArrowUpRight size={16} /></Link>
             </section>
@@ -950,12 +904,6 @@ function DashboardPageContent() {
     }
   };
 
-  const selectedStart = appliedStartDate
-    ? parseDateLocal(appliedStartDate)
-    : null;
-  const selectedEnd = appliedEndDate ? parseDateLocal(appliedEndDate) : null;
-  if (selectedEnd) selectedEnd.setHours(23, 59, 59, 999);
-
   const availableReportOptionIds = REPORT_OPTION_GROUPS.flatMap((group) =>
     group.options
       .filter((option) => !option.instagramOnly || platform === "instagram")
@@ -981,25 +929,10 @@ function DashboardPageContent() {
         ),
   );
 
-  const filteredPostsCount =
-    selectedStart && selectedEnd
-      ? posts.filter((post) => {
-          const created = new Date(
-            post.created_time || post.timestamp || post.created_at || "",
-          );
-
-          return (
-            !isNaN(created.getTime()) &&
-            created >= selectedStart &&
-            created <= selectedEnd
-          );
-        }).length
-      : 0;
-
   const totalPostsForPeriod =
     platform === "facebook" && periodPostCount !== null
       ? periodPostCount
-      : filteredPostsCount;
+      : loadedCount;
 
 
   const handleExportPDF = async () => {
@@ -1093,7 +1026,11 @@ function DashboardPageContent() {
   };
   const periodLabel = `${formatChartDate(displayedStartDate)} \u2013 ${formatChartDate(displayedEndDate)}`;
   const presetLabel = datePreset === "last7" ? "Last 7 days" : datePreset === "last30" ? "Last 30 days" : datePreset === "thisMonth" ? "This month" : datePreset === "allTime" ? "All time" : periodLabel;
-  const analyticsQuery = new URLSearchParams({ clientId: clientId ?? "", platform, start: displayedStartDate, end: displayedEndDate });
+  const analyticsQuery = new URLSearchParams({ clientId: clientId ?? "", platform });
+  if (datePreset !== "allTime") {
+    analyticsQuery.set("start", displayedStartDate);
+    analyticsQuery.set("end", displayedEndDate);
+  }
   const visibilityTotal = isInstagram ? (instagramPeriodTotals || viewsCoverage ? instagramReachTotal : null) : viewsPeriodTotal;
   const previousByDate = new Map((previousMetrics?.metrics ?? []).map((row) => [String(row.date), metricPoint(row, viewsKey)]));
   const heroData: { date: string; value: number | null; previous: number | null }[] = engagementChartData.map((row: DailyPoint) => {
@@ -1105,49 +1042,10 @@ function DashboardPageContent() {
   const previousTotal = heroData.reduce((sum: number, row: { previous: number | null }) => sum + (row.previous ?? 0), 0);
   const completeComparison = compare && heroData.length === comparisonLength / dayLength && heroData.every((row: { value: number | null; previous: number | null }) => row.value !== null && row.previous !== null);
   const visibilityChange = !isInstagram && completeComparison && visibilityTotal !== null && previousTotal > 0 ? (visibilityTotal - previousTotal) / previousTotal * 100 : null;
-  const peakVisibility = heroData.reduce<(typeof heroData)[number] | null>(
-    (peak, point) => point.value !== null && point.value > (peak?.value ?? 0) ? point : peak,
-    null,
-  );
   const engagementSeries = engagementChartData.map((row: DailyPoint) => metricPoint(row, engagementKey));
   const engagementTotal = isInstagram ? metricPoint(instagramPeriodTotals ?? undefined, "accountsEngaged") : engagementSeries.some((value: number | null) => value !== null) ? engagementSeries.reduce((sum: number, value: number | null) => sum + (value ?? 0), 0) : null;
   const rateInfo = ratePresentation(platform, engagementRate, effectiveChartData);
   const followerSeries = followerChartData.map((row: DailyPoint) => metricPoint(row, followersKey));
-  const socialCharts: { label: string; icon: LucideIcon; total: number | null; data: { date: string; value: number | null }[] }[] = [
-    {
-      label: isInstagram ? "Accounts reached" : "Page views",
-      icon: Eye,
-      total: visibilityTotal,
-      data: heroData,
-    },
-    {
-      label: isInstagram ? "Accounts engaged" : "Post engagements",
-      icon: Heart,
-      total: engagementTotal,
-      data: engagementChartData.map((row: DailyPoint) => ({
-        date: String(row.date),
-        value: metricPoint(row, engagementKey),
-      })),
-    },
-    {
-      label: "New followers",
-      icon: Users,
-      total: followerChartData.length ? followerPeriodTotal : null,
-      data: followerChartData.map((row: DailyPoint) => ({
-        date: String(row.date),
-        value: metricPoint(row, followersKey),
-      })),
-    },
-  ];
-  const selectedChart = socialCharts[selectedSocialMetric];
-  const chartPeak = selectedChart.data.reduce<(typeof selectedChart.data)[number] | null>(
-    (peak, point) => point.value !== null && (peak === null || point.value > peak.value!) ? point : peak,
-    null,
-  );
-  const selectedDay = selectedChart.data.find((point) => point.date === selectedSocialDate && point.value !== null) ?? chartPeak;
-  const sortedPosts = postSort === "engagement" ? [...posts].sort((first, second) => postEngagement(second) - postEngagement(first)) : posts;
-  const displayPosts = sortedPosts.slice(0, visiblePosts);
-
   const toolbarActions = (
     <>
       <details className="studio-range-control">
@@ -1285,19 +1183,10 @@ function DashboardPageContent() {
 
       <button type="button" onClick={() => setShowReportModal(true)} className="studio-primary">
         <Download size={15} />
-        {isClientOverview ? "Export social report" : "Export report"}
+        Export social report
       </button>
     </>
   );
-  const viewTabs = (
-    <AnalyticsViewTabs
-      active="overview"
-      platform={platform}
-      start={displayedStartDate}
-      end={displayedEndDate}
-    />
-  );
-
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar
@@ -1305,12 +1194,11 @@ function DashboardPageContent() {
         onToggle={() => setSidebarCollapsed((prev) => !prev)}
         mobileOpen={mobileSidebarOpen}
         onMobileClose={() => setMobileSidebarOpen(false)}
-        headerTabs={isClientOverview ? undefined : viewTabs}
         headerActions={toolbarActions}
       />
       <main className="min-w-0 flex-1">
         <div className="studio-page studio-overview-page">
-          <h1 className="sr-only">{isClientOverview ? "Client overview" : "Social analytics overview"}</h1>
+          <h1 className="sr-only">Client overview</h1>
           <div className="studio-compact-toolbar">
             <button
               type="button"
@@ -1319,7 +1207,6 @@ function DashboardPageContent() {
             >
               <Menu size={18} />
             </button>
-            {!isClientOverview && viewTabs}
             <div className="flex flex-wrap gap-2">{toolbarActions}</div>
           </div>
 
@@ -1354,8 +1241,8 @@ function DashboardPageContent() {
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-ink">{isClientOverview ? "Social performance" : "Social analytics"}</h2>
-              <p className="mt-1 text-xs text-muted">{`Showing ${platformLabel} metrics, content, and audience.`}</p>
+              <h2 className="text-base font-semibold text-ink">Social performance</h2>
+              <p className="mt-1 text-xs text-muted">{isInstagram ? "Showing Instagram metrics, content, and audience." : "Showing Facebook metrics and content."}</p>
             </div>
                             <div className="studio-segments" aria-label="Social platform">
                   {(availablePlatforms.length === 0 || availablePlatforms.includes("facebook")) && (
@@ -1379,10 +1266,8 @@ function DashboardPageContent() {
                   )}
                 </div>
           </div>
-          {status === "loading" || loading ? <DashboardSkeleton contentOnly /> : (
-          <div ref={reportRef} className="studio-overview-grid studio-social-overview-grid" data-client-overview={isClientOverview}>
-            {isClientOverview ? (
-              <>
+          {status === "loading" || loading ? <DashboardSkeleton contentOnly showAudience={isInstagram} /> : (
+          <div ref={reportRef} className="studio-overview-grid studio-social-overview-grid">
             <section
               className="studio-tile studio-overview-hero"
               aria-labelledby="visibility-title"
@@ -1492,194 +1377,57 @@ function DashboardPageContent() {
               />
             </div>
 
+            <div className="studio-social-details">
+              {content}
 
-
-
-
-
-              </>
-            ) : (
-              <>
-                <section className="studio-tile studio-social-chart-panel" aria-label={`${platformLabel} daily trends`}>
-                  <div className="studio-social-chart-metrics" role="group" aria-labelledby="social-chart-metrics-label">
-                    <p id="social-chart-metrics-label" className="studio-social-chart-metrics-label">Select a metric</p>
-                    {socialCharts.map(({ label, total }, index) => (
-                      <button key={label} type="button" aria-pressed={selectedSocialMetric === index} onClick={() => { setSelectedSocialMetric(index); setSelectedSocialDate(null); }}>
-                        <span>{label}</span>
-                        <strong>{total === null ? "\u2014" : studioNumber.format(total)}</strong>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="studio-social-chart-detail">
-                    <header className="studio-social-chart-heading">
-                      <h2>{selectedDay ? `${formatDisplayDate(selectedDay.date)}${selectedDay === chartPeak && selectedSocialDate === null ? ` · Most ${selectedChart.label.toLowerCase()}` : ""}` : selectedChart.label}</h2>
-                      {selectedDay && <p>{socialCharts.map(({ label, data }) => {
-                        const value = data.find((point) => point.date === selectedDay.date)?.value;
-                        return `${label}: ${value == null ? "\u2014" : studioNumber.format(value)}`;
-                      }).join(" · ")}</p>}
-                    </header>
-                    {selectedDay ? (
-                      <div className="studio-social-chart-plot">
-                        <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 620, height: 200 }}>
-                          <AreaChart data={selectedChart.data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }} onClick={(state) => { if (typeof state?.activeLabel === "string") setSelectedSocialDate(state.activeLabel); }}>
-                            <defs><linearGradient id="social-chart-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--studio-accent)" stopOpacity={0.22} /><stop offset="1" stopColor="var(--studio-accent)" stopOpacity={0.02} /></linearGradient></defs>
-                            <CartesianGrid vertical={false} stroke="var(--studio-edge)" />
-                            <XAxis dataKey="date" tickFormatter={formatChartDate} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={24} />
-                            <YAxis hide domain={[0, "auto"]} />
-                            <Tooltip labelFormatter={(value) => formatDisplayDate(String(value))} />
-                            <ReferenceLine x={selectedDay.date} stroke="var(--studio-muted)" strokeDasharray="3 3" />
-                            <Area type="monotone" dataKey="value" name={selectedChart.label} stroke="var(--studio-accent)" strokeWidth={2.5} fill="url(#social-chart-fill)" connectNulls={false} isAnimationActive={false} />
-                          </AreaChart>
-                        </ResponsiveContainer>
-                      </div>
-                    ) : <p className="studio-social-chart-empty">No daily data for this period.</p>}
-                    <p className="studio-social-chart-hint">Click a day on the chart to see its numbers.</p>
-                  </div>
-                </section>
-              </>
-            )}
-
-            {!isClientOverview && <section
-              className="studio-tile studio-overview-content"
-              aria-labelledby="recent-content"
-            >
-              <header className="studio-overview-card-header">
-                <h2 id="recent-content">
-                  <Play size={16} />
-                  Top content
-                </h2>
-                <div className="studio-segments" aria-label="Sort posts">
-                  <button
-                    type="button"
-                    aria-pressed={postSort === "engagement"}
-                    onClick={() => setPostSort("engagement")}
-                  >
-                    Engagement
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={postSort === "recent"}
-                    onClick={() => setPostSort("recent")}
-                  >
-                    Recent
-                  </button>
-                </div>
-              </header>
-              {displayPosts.length > 0 ? (
-                <div className="studio-content-strip" tabIndex={0} aria-label="Loaded posts">
-                  {displayPosts.map((post, index) => (
-                    <FacebookPostCard
-                      key={post.id}
-                      post={post}
-                      index={index}
-                      onOpen={setSelectedPost}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="studio-overview-empty">No recent posts are available.</p>
-              )}
-              {morePostsError && (
-                <p role="alert" className="mt-3 text-sm text-accent-ink">
-                  {morePostsError}
-                </p>
-              )}
-              {(visiblePosts < posts.length || postsNextCursor) && (
-                <button
-                  type="button"
-                  onClick={() => void loadMorePosts()}
-                  disabled={loadingMorePosts}
-                  className="studio-secondary no-export mt-3"
-                >
-                  {loadingMorePosts ? "Loading…" : "See more posts"}
-                </button>
-              )}
-            </section>}
-
-            {!isClientOverview && clientId && (
-              <div className="studio-social-overview-sidebar">
-                <section className="studio-tile studio-social-metric-card" aria-labelledby="social-period-summary">
-                  <header className="studio-overview-card-header">
-                    <h2 id="social-period-summary"><Activity size={16} />Period highlights</h2>
-                  </header>
-                  <dl className="mt-3 divide-y divide-edge text-sm">
-                    <div className="flex flex-wrap justify-between gap-x-3 py-2.5">
-                      <dt className="text-muted">
-                        {!isInstagram && periodPostCount !== null ? "Posts published" : "Posts loaded in this period"}
-                      </dt>
-                      <dd className="font-semibold tabular-nums">{studioNumber.format(totalPostsForPeriod)}</dd>
-                    </div>
-                    <div className="flex flex-wrap justify-between gap-x-3 py-2.5">
-                      <dt className="text-muted">Engagement trend</dt>
-                      <dd className="font-semibold first-letter:uppercase">{insights?.engagementTrend ?? "Insufficient data"}</dd>
-                    </div>
-                    <div className="flex flex-wrap justify-between gap-x-3 pt-2.5">
-                      <dt className="text-muted">{isInstagram ? "Peak daily reach" : "Peak daily page views"}</dt>
-                      <dd className="font-semibold tabular-nums">
-                        {peakVisibility?.value != null
-                          ? `${studioNumber.format(peakVisibility.value)} on ${formatDisplayDate(peakVisibility.date)}`
-                          : "\u2014"}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
+              {isInstagram && clientId && (
                 <OverviewAudience
                   clientId={clientId}
                   platform={platform}
                   followers={pageData ? totalFollowers : null}
                   audienceHref={`/dashboard/audience?${analyticsQuery}`}
                 />
-              </div>
-            )}
-
-            {isClientOverview && clientId && (
-              <OverviewAudience
-                clientId={clientId}
-                platform={platform}
-                followers={pageData ? totalFollowers : null}
-                audienceHref={`/dashboard/audience?${analyticsQuery}`}
-              />
-            )}
-
-
-                      {isClientOverview && <section className="studio-tile studio-overview-brief" aria-labelledby="monthly-brief">
-              <header className="studio-overview-card-header">
-                <h2 id="monthly-brief">
-                  <Sparkles size={16} />
-                  {platformLabel} {"\u00b7"} Monthly brief
-                </h2>
-              </header>
-              {insights ? (
-                <>
-                  <p>
-                    <strong>{totalPostsForPeriod.toLocaleString()} posts</strong> published in the
-                    selected period.
-                  </p>
-                  <ul>
-                    <li>
-                      <ArrowUpRight size={14} />
-                      {insights.growth.toLocaleString()} new followers
-                    </li>
-                    <li>
-                      <Activity size={14} />
-                      Engagement trend · {insights.engagementTrend}
-                    </li>
-                  </ul>
-                </>
-              ) : (
-                <p>No activity to summarize for this period.</p>
               )}
-              <button
-                type="button"
-                onClick={() => setShowReportModal(true)}
-                className="studio-primary studio-accent-action"
-              >
-                Open report options
-              </button>
-            </section>}
+
+              <section className="studio-tile studio-overview-brief" aria-labelledby="monthly-brief">
+                <header className="studio-overview-card-header">
+                  <h2 id="monthly-brief">
+                    <Sparkles size={16} />
+                    {platformLabel} {"\u00b7"} Monthly brief
+                  </h2>
+                </header>
+                {insights ? (
+                  <>
+                    <p>
+                      <strong>{totalPostsForPeriod.toLocaleString()} {totalPostsForPeriod === 1 ? "post" : "posts"}</strong>{" "}
+                      {!isInstagram && periodPostCount !== null ? "published" : "loaded"} this period
+                    </p>
+                    <ul>
+                      <li>
+                        <ArrowUpRight size={14} />
+                        {insights.growth.toLocaleString()} new followers
+                      </li>
+                      <li>
+                        <Activity size={14} />
+                        Engagement trend · {insights.engagementTrend}
+                      </li>
+                    </ul>
+                  </>
+                ) : (
+                  <p>No activity to summarize for this period.</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(true)}
+                  className="studio-primary studio-accent-action"
+                >
+                  Open report options
+                </button>
+              </section>
+            </div>
           </div>
           )}
-          {isClientOverview && status === "authenticated" && (
+          {status === "authenticated" && (
             <section aria-labelledby="cross-channel-heading" className="mt-6">
               <header className="mb-4">
                 <h2 id="cross-channel-heading" className="text-base font-semibold text-ink">Website and paid media</h2>
@@ -1697,7 +1445,7 @@ function DashboardPageContent() {
 
 
 
-            {isClientOverview && clientId && (
+            {clientId && (
               <OverviewAcquisition
                 clientId={clientId}
                 start={displayedStartDate}
@@ -1712,15 +1460,7 @@ function DashboardPageContent() {
             </section>
           )}
 
-          {selectedPost && (
-            <PostModal
-              videoContext={clientId ? { clientId, platform } : undefined}
-              post={selectedPost}
-              pageData={pageData}
-              isOpen={!!selectedPost}
-              onClose={() => setSelectedPost(null)}
-            />
-          )}
+          {postModal}
         </div>
       </main>
 

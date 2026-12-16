@@ -1,5 +1,7 @@
 "use client";
 import { ratePresentation } from "@/lib/meta/engagement-rate";
+import { useTopContent } from "@/components/studio-top-content";
+import { postEngagement } from "@/components/FacebookPostCard";
 import PerformanceSkeleton from "@/components/skeletons/PerformanceSkeleton";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AnalyticsViewTabs from "@/components/analytics-view-tabs";
@@ -11,6 +13,8 @@ import {
   CalendarDays,
   Eye,
   Heart,
+  Layers,
+  Sparkles,
   UserPlus,
   Zap,
 } from "lucide-react";
@@ -43,6 +47,52 @@ function PerformanceMetric({
 
 type DailyPerformance = Record<string, unknown>;
 
+const dayMs = 86_400_000;
+
+function summarizePerformanceTrend(data: DailyPerformance[], dataKey: string) {
+  const days = data.flatMap(row => {
+    if (typeof row.date !== "string") return [];
+    const time = Date.parse(row.date.slice(0, 10));
+    if (!Number.isFinite(time)) return [];
+    return [{ time, value: row[dataKey] }];
+  }).sort((a, b) => a.time - b.time);
+  const first = days[0]?.time;
+  const last = days.at(-1)?.time;
+  const span = first === undefined || last === undefined ? 0 : (last - first) / dayMs + 1;
+  if (span <= 45 || first === undefined || last === undefined) {
+    return { points: data, interval: "Daily", average: false, dates: new Map<string, [string, string]>() };
+  }
+
+  const interval = span > 1095 ? "Quarterly" : span > 180 ? "Monthly" : "Weekly";
+  // Adding daily Instagram reach or accounts engaged would count the same accounts multiple times.
+  const average = dataKey === "reach" || dataKey === "accounts_engaged";
+  const dateKey = (time: number) => new Date(time).toISOString().slice(0, 10);
+  const dates = new Map<string, [string, string]>();
+  const points: DailyPerformance[] = [];
+  let index = 0;
+  for (let start = first; start <= last;) {
+    const date = new Date(start);
+    const month = date.getUTCMonth();
+    const next = interval === "Weekly"
+      ? start + (7 - (date.getUTCDay() + 6) % 7) * dayMs
+      : Date.UTC(date.getUTCFullYear(), interval === "Monthly" ? month + 1 : Math.floor(month / 3) * 3 + 3, 1);
+    let sum = 0;
+    let reportedDays = 0;
+    while (index < days.length && days[index].time < next) {
+      const { value } = days[index++];
+      if ((typeof value === "number" || (typeof value === "string" && value.trim())) && Number.isFinite(Number(value))) {
+        sum += Number(value);
+        reportedDays++;
+      }
+    }
+    const key = dateKey(start);
+    dates.set(key, [key, dateKey(Math.min(last, next - dayMs))]);
+    points.push({ date: key, [dataKey]: reportedDays === 0 ? null : average ? Math.round(sum / reportedDays) : sum });
+    start = next;
+  }
+  return { points, interval, average, dates };
+}
+
 function PerformanceTrend({
   data,
   dataKey,
@@ -60,7 +110,9 @@ function PerformanceTrend({
 }) {
   const isEngagement = kind === "engagements";
   const Icon = isEngagement ? Activity : Eye;
-  const hasValues = data.some((row) => row[dataKey] != null);
+  const trend = useMemo(() => summarizePerformanceTrend(data, dataKey), [data, dataKey]);
+  const hasValues = trend.points.some((row) => row[dataKey] != null);
+  const title = trend.average ? `${label} · Daily average` : `${trend.interval} ${label}`;
 
   return (
     <section
@@ -71,17 +123,25 @@ function PerformanceTrend({
       <header className="studio-overview-card-header">
         <h2 id={`performance-${kind}`}>
           <Icon size={17} />
-          Daily {label}
+          {title}
         </h2>
+        {trend.average && <span className="studio-trend-interval">{trend.interval} · Reported days</span>}
       </header>
       {hasValues ? (
         <StudioDailyChart
           className="studio-performance-chart"
-          data={data}
+          data={trend.points}
           dataKey={dataKey}
-          label={label}
-          formatTick={formatTick}
-          formatDate={formatDate}
+          label={trend.average ? "Avg. daily " + label.toLowerCase() : label}
+          formatTick={trend.interval === "Monthly" || trend.interval === "Quarterly"
+            ? date => parseDateLocal(date).toLocaleDateString("en-US", { month: "short", year: "2-digit" })
+            : formatTick}
+          formatDate={date => {
+            const range = trend.dates.get(date);
+            return range && range[0] !== range[1]
+              ? `${formatDate(range[0])} – ${formatDate(range[1])}`
+              : formatDate(date);
+          }}
         />
       ) : (
         <p className="studio-performance-chart-empty">
@@ -93,6 +153,70 @@ function PerformanceTrend({
 }
 
 type Platform = "facebook" | "instagram";
+
+function ContentInsights({ posts, daily, metric }: {
+  posts: ReturnType<typeof useTopContent>["periodPosts"];
+  daily: Record<string, unknown>[];
+  metric: string;
+}) {
+  const days = daily.flatMap(row => {
+    const value = row[metric];
+    if (typeof row.date !== "string" || value == null || value === "" || !Number.isFinite(Number(value))) return [];
+    return [{ date: row.date.slice(0, 10), value: Number(value) }];
+  });
+  const peak = days.reduce<typeof days[number] | undefined>(
+    (best, day) => !best || day.value > best.value ? day : best, undefined,
+  );
+  const hasActions = posts.length > 0 && posts.every(post =>
+    post.reactions?.summary?.total_count != null && post.comments?.summary?.total_count != null,
+  );
+  const formats = new Map<string, { count: number; actions: number }>();
+  let total = 0;
+  for (const post of posts) {
+    const type = (post.media_type || post.attachments?.data?.[0]?.type || "").toLowerCase();
+    const format = /video|reel/.test(type) ? "Video" : /carousel|album/.test(type) ? "Carousel"
+      : /photo|image/.test(type) ? "Photo" : "Other";
+    const group = formats.get(format) ?? { count: 0, actions: 0 };
+    group.count++;
+    const actions = hasActions ? postEngagement(post) : 0;
+    group.actions += actions;
+    total += actions;
+    formats.set(format, group);
+  }
+  const scores = Array.from(formats, ([name, group]) => ({
+    name, score: hasActions ? group.actions / group.count : group.count,
+  })).sort((a, b) => b.score - a.score);
+  const top = scores[0];
+  const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+  const rows = [
+    { icon: Layers, name: "Posts loaded", value: number.format(posts.length) },
+    { icon: Heart, name: hasActions ? "Avg. interactions per post" :
+        metric === "accounts_engaged" ? "Avg. daily accounts engaged" : "Avg. daily engagements",
+      value: hasActions ? number.format(total / posts.length) :
+        days.length ? number.format(days.reduce((sum, day) => sum + day.value, 0) / days.length) : "—" },
+    { icon: Activity, name: hasActions ? "Top format by avg. interactions" : "Most common format",
+      value: !top || !top.score ? "—" : top.score === scores[1]?.score ? "Tie" : top.name },
+    { icon: CalendarDays, name: "Peak engagement day",
+      value: peak && peak.value > 0 ? parseDateLocal(peak.date).toLocaleDateString("en-US", {
+        month: "short", day: "numeric", year: "numeric",
+      }) + " · " + number.format(peak.value) : "—" },
+  ];
+  return (
+    <section className="studio-tile studio-content-insights">
+      <header className="studio-overview-card-header">
+        <h2><Sparkles size={16} /> Content insights</h2>
+      </header>
+      <dl>
+        {rows.map(({ icon: Icon, name, value }) => (
+          <div key={name}>
+            <dt><Icon size={15} aria-hidden />{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 type MetricCoverage = {
   availableFrom: string;
   availableTo: string;
@@ -155,6 +279,8 @@ function PerformancePageContent() {
   const requestedPlatform = searchParams.get("platform");
   const requestedStart = searchParams.get("start");
   const requestedEnd = searchParams.get("end");
+  const hasRequestedRange = Boolean(requestedStart && requestedEnd &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedStart) && /^\d{4}-\d{2}-\d{2}$/.test(requestedEnd));
   const initialPlatform: Platform =
     requestedPlatform === "instagram" ? "instagram" : "facebook";
   const initialStartDate =
@@ -196,10 +322,13 @@ function PerformancePageContent() {
   const [endDate, setEndDate] = useState(initialEndDate);
   const [appliedStartDate, setAppliedStartDate] = useState(startDate);
   const [appliedEndDate, setAppliedEndDate] = useState(endDate);
+  const { setFeed, content, postModal, periodPosts } = useTopContent(
+    clientId, platform, appliedStartDate, appliedEndDate,
+  );
 
   const [datePreset, setDatePreset] = useState<
     "last7" | "last30" | "thisMonth" | "allTime" | "custom"
-  >("thisMonth");
+  >(hasRequestedRange ? "custom" : "allTime");
 
   const formatDisplayDate = (dateString: string) => {
     return parseDateLocal(dateString).toLocaleDateString("en-US", {
@@ -301,6 +430,23 @@ function PerformancePageContent() {
         );
         if (!active) return;
         const [pageRes, metricsData, periodTotals] = payloads;
+        const metricKeys = platform === "instagram"
+          ? ["accounts_engaged", "reach"]
+          : ["page_post_engagements", "page_views_total"];
+        const storedRange = datePreset === "allTime"
+          ? getSharedCoverage(metricsData.availabilityByMetric || {}, metricKeys) ?? metricsData
+          : null;
+        const storedStart = storedRange?.availableFrom;
+        const storedEnd = storedRange?.availableTo;
+        if (storedStart && storedEnd && (storedStart !== appliedStartDate || storedEnd !== appliedEndDate)) {
+          setStartDate(storedStart);
+          setEndDate(storedEnd);
+          setAppliedStartDate(storedStart);
+          setAppliedEndDate(storedEnd);
+          return;
+        }
+
+        setFeed(pageRes);
         setAvailablePlatforms((prev) =>
           pageRes?.availablePlatforms?.length
             ? pageRes.availablePlatforms.filter(
@@ -329,6 +475,7 @@ function PerformancePageContent() {
       })
       .catch((error) => {
         if (!active) return;
+        setFeed(null);
         setChartData([]);
         setEngagementRate(null);
         setCoverageByMetric({});
@@ -350,7 +497,9 @@ function PerformancePageContent() {
     platform,
     appliedStartDate,
     appliedEndDate,
+    datePreset,
     dataVersion,
+    setFeed,
   ]);
 
   useEffect(() => {
@@ -561,6 +710,7 @@ function PerformancePageContent() {
     <AnalyticsViewTabs
       active="performance"
       platform={platform}
+      allTime={isAllTime}
       start={displayedStartDate}
       end={displayedEndDate}
     />
@@ -597,8 +747,7 @@ function PerformancePageContent() {
         aria-label={`Date range, ${formatDisplayDate(displayedStartDate)} to ${formatDisplayDate(displayedEndDate)}`}
       >
         <CalendarDays size={16} />
-        {formatChartDate(displayedStartDate)} –{" "}
-        {formatChartDate(displayedEndDate)}
+        {isAllTime ? "All time" : `${formatChartDate(displayedStartDate)} – ${formatChartDate(displayedEndDate)}`}
       </summary>
       <div className="studio-tile studio-range-panel">
         <p className="text-sm font-semibold">Date range</p>
@@ -877,10 +1026,7 @@ function PerformancePageContent() {
             />
           </div>
 
-          <div
-            className="studio-performance-trends"
-            data-dense={effectiveChartData.length > 90}
-          >
+          <div className="studio-performance-trends">
             <PerformanceTrend
               data={effectiveChartData}
               dataKey={metricConfig.engagementKey}
@@ -898,6 +1044,11 @@ function PerformancePageContent() {
               formatDate={formatDisplayDate}
             />
           </div>
+          <div className="studio-performance-content">
+            {content}
+            <ContentInsights posts={periodPosts} daily={effectiveChartData} metric={metricConfig.engagementKey} />
+          </div>
+          {postModal}
           </>
           )}
         </div>

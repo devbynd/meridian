@@ -237,6 +237,10 @@ export function OverviewAudience({
           <Users size={16} />
           {platform === "instagram" ? "Instagram" : "Facebook"} {"\u00b7"} Audience{followers !== null && ` · ${studioNumber.format(followers)}`}
         </h2>
+        <Link className="studio-tile-link" href={audienceHref}>
+          Audience details
+          <ArrowUpRight size={13} />
+        </Link>
       </header>
       {ages.length > 0 ? (
         <div className="studio-demographics">
@@ -286,10 +290,6 @@ export function OverviewAudience({
           ))}
         </ul>
       )}
-      <Link className="studio-tile-link" href={audienceHref}>
-        Audience details
-        <ArrowUpRight size={13} />
-      </Link>
     </section>
   );
 }

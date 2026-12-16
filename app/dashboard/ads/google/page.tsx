@@ -134,11 +134,16 @@ function GoogleAdsPageContent() {
   const [customerId, setCustomerId] = useState("");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [startDate, setStartDate] = useState(initialRange.start);
-  const [endDate, setEndDate] = useState(initialRange.end);
-  const [appliedStart, setAppliedStart] = useState(initialRange.start);
-  const [appliedEnd, setAppliedEnd] = useState(initialRange.end);
-  const [datePreset, setDatePreset] = useState("30");
+  const requestedStart = searchParams.get("start");
+  const requestedEnd = searchParams.get("end");
+  const requestedRange = requestedStart && requestedEnd &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedStart) && /^\d{4}-\d{2}-\d{2}$/.test(requestedEnd)
+    ? { start: requestedStart, end: requestedEnd } : null;
+  const [startDate, setStartDate] = useState(requestedRange?.start ?? initialRange.start);
+  const [endDate, setEndDate] = useState(requestedRange?.end ?? initialRange.end);
+  const [appliedStart, setAppliedStart] = useState(requestedRange?.start ?? initialRange.start);
+  const [appliedEnd, setAppliedEnd] = useState(requestedRange?.end ?? initialRange.end);
+  const [datePreset, setDatePreset] = useState(requestedRange ? "custom" : "allTime");
   const [availableRange, setAvailableRange] = useState<{ start: string; end: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -148,6 +153,9 @@ function GoogleAdsPageContent() {
   useEffect(() => {
     if (status === "unauthenticated") router.push("/login");
   }, [status, router]);
+
+  const rangeStart = datePreset === "allTime" ? availableRange?.start ?? appliedStart : appliedStart;
+  const rangeEnd = datePreset === "allTime" ? availableRange?.end ?? appliedEnd : appliedEnd;
 
   const loadCampaigns = useCallback(async () => {
     if (status !== "authenticated" || !clientId) {
@@ -159,11 +167,11 @@ function GoogleAdsPageContent() {
     setError("");
 
     try {
-      const params = new URLSearchParams({
-        clientId,
-        start: appliedStart,
-        end: appliedEnd,
-      });
+      const params = new URLSearchParams({ clientId });
+      if (datePreset !== "allTime") {
+        params.set("start", appliedStart);
+        params.set("end", appliedEnd);
+      }
       const response = await fetch(
         `/api/google-ads/campaigns?${params.toString()}`,
         { cache: "no-store" },
@@ -181,7 +189,12 @@ function GoogleAdsPageContent() {
       setAccountName(data.account?.accountName || "");
       setCustomerId(data.account?.customerId || "");
       setLastUpdated(data.lastSyncedAt || null);
-      setAvailableRange(data.availableStart && data.availableEnd ? { start: data.availableStart, end: data.availableEnd } : null);
+      const bounds = data.availableStart && data.availableEnd ? { start: data.availableStart, end: data.availableEnd } : null;
+      setAvailableRange(bounds);
+      if (datePreset === "allTime" && bounds) {
+        setStartDate(bounds.start);
+        setEndDate(bounds.end);
+      }
     } catch (requestError) {
       setAvailableRange(null);
       setCampaigns([]);
@@ -194,7 +207,7 @@ function GoogleAdsPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, appliedStart, appliedEnd]);
+  }, [status, clientId, appliedStart, appliedEnd, datePreset]);
 
   useEffect(() => {
     void loadCampaigns();
@@ -251,8 +264,8 @@ function GoogleAdsPageContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           clientId,
-          start: appliedStart,
-          end: appliedEnd,
+          start: rangeStart,
+          end: rangeEnd,
         }),
       });
       const data = await response.json();
@@ -292,8 +305,8 @@ function GoogleAdsPageContent() {
   const openCampaign = (campaignId: string) => {
     const params = new URLSearchParams();
     if (clientId) params.set("clientId", clientId);
-    params.set("start", appliedStart);
-    params.set("end", appliedEnd);
+    params.set("start", rangeStart);
+    params.set("end", rangeEnd);
     router.push(
       `/dashboard/ads/google/${encodeURIComponent(campaignId)}?${params.toString()}`,
     );
@@ -320,16 +333,14 @@ function GoogleAdsPageContent() {
               ? "Custom dates"
               : `Last ${datePreset} days`
         }
-        rangeDescription={`${formatDisplayDate(appliedStart)} to ${formatDisplayDate(appliedEnd)}`}
+        rangeDescription={`${formatDisplayDate(rangeStart)} to ${formatDisplayDate(rangeEnd)}`}
         start={startDate}
         end={endDate}
         onStartChange={(date) => {
           setStartDate(date);
-          setDatePreset("custom");
         }}
         onEndChange={(date) => {
           setEndDate(date);
-          setDatePreset("custom");
         }}
       >
         {[7, 30, 90].map((days) => (
@@ -403,12 +414,12 @@ function GoogleAdsPageContent() {
                     {" · "}Customer ID {customerId || "—"}
                   </p>
                   <p className="mt-1 text-xs text-muted">
-                    <time dateTime={appliedStart}>
-                      {formatDisplayDate(appliedStart)}
+                    <time dateTime={rangeStart}>
+                      {formatDisplayDate(rangeStart)}
                     </time>
                     {" – "}
-                    <time dateTime={appliedEnd}>
-                      {formatDisplayDate(appliedEnd)}
+                    <time dateTime={rangeEnd}>
+                      {formatDisplayDate(rangeEnd)}
                     </time>
                   </p>
                 </>

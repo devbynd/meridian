@@ -165,13 +165,12 @@ export default function Sidebar({
     activePaths?: string[];
     children?: NavChild[];
   }> = [
-    { label: "Client Overview", href: "/dashboard/client-overview", icon: PanelsTopLeft },
+    { label: "Client Overview", href: "/dashboard/client-overview", icon: PanelsTopLeft, activePaths: ["/dashboard", "/dashboard/client-overview"] },
     {
       label: "Analytics",
-      href: "/dashboard",
+      href: "/dashboard/performance",
       icon: LayoutDashboard,
       activePaths: [
-        "/dashboard",
         "/dashboard/performance",
         "/dashboard/audience",
         "/dashboard/report",
@@ -473,7 +472,7 @@ export default function Sidebar({
       >
         <div className="studio-rail-brand">
           <Link
-            href={buildHref("/dashboard")}
+            href={buildHref("/dashboard/client-overview")}
             className="flex min-w-0 items-center gap-2.5 font-semibold tracking-tight"
             aria-label="Meridian dashboard"
           >

@@ -2,14 +2,13 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-type AnalyticsView = "overview" | "performance" | "audience";
+type AnalyticsView = "performance" | "audience";
 
 const VIEWS: Array<{
   id: AnalyticsView;
   label: string;
   path: string;
 }> = [
-  { id: "overview", label: "Overview", path: "/dashboard" },
   {
     id: "performance",
     label: "Performance",
@@ -21,11 +20,13 @@ const VIEWS: Array<{
 export default function AnalyticsViewTabs({
   active,
   platform,
+  allTime,
   start,
   end,
 }: {
   active: AnalyticsView;
   platform?: "facebook" | "instagram";
+  allTime?: boolean;
   start?: string;
   end?: string;
 }) {
@@ -39,8 +40,13 @@ export default function AnalyticsViewTabs({
     params.delete("view");
 
     if (platform) params.set("platform", platform);
-    if (start) params.set("start", start);
-    if (end) params.set("end", end);
+    if (allTime) {
+      params.delete("start");
+      params.delete("end");
+    } else {
+      if (start) params.set("start", start);
+      if (end) params.set("end", end);
+    }
 
     const query = params.toString();
     router.push(query ? `${view.path}?${query}` : view.path);

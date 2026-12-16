@@ -614,7 +614,7 @@ function ClientsPageContent() {
                         Edit
                       </button>
                       <Link
-                        href={`/dashboard?clientId=${selectedClient.id}`}
+                        href={`/dashboard/client-overview?clientId=${selectedClient.id}`}
                         className="studio-primary"
                       >
                         Open dashboard

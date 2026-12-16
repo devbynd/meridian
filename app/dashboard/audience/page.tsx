@@ -179,6 +179,8 @@ function AudiencePageContent() {
   const requestedPlatform = searchParams.get("platform");
   const requestedStart = searchParams.get("start");
   const requestedEnd = searchParams.get("end");
+  const hasRequestedRange = Boolean(requestedStart && requestedEnd &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedStart) && /^\d{4}-\d{2}-\d{2}$/.test(requestedEnd));
 
   const [chartData, setChartData] = useState<MetricDatum[]>([]);
   const [coverageByMetric, setCoverageByMetric] = useState<
@@ -235,7 +237,7 @@ function AudiencePageContent() {
 
   const [datePreset, setDatePreset] = useState<
     "last7" | "last30" | "thisMonth" | "allTime" | "custom"
-  >("thisMonth");
+  >(hasRequestedRange ? "custom" : "allTime");
 
   const formatDisplayDate = (dateString: string) => {
     const [year, month, day] = dateString.split("-").map(Number);
@@ -263,6 +265,7 @@ function AudiencePageContent() {
   useEffect(() => {
     let cancelled = false;
 
+    let changingRange = false;
     const loadAudienceData = async () => {
       if (status !== "authenticated") return;
 
@@ -326,6 +329,21 @@ function AudiencePageContent() {
           ]);
         if (cancelled) return;
 
+        const growthKey = platform === "instagram" ? "follower_count" : "page_daily_follows";
+        const storedRange = datePreset === "allTime"
+          ? metricsData.availabilityByMetric?.[growthKey] ?? metricsData
+          : null;
+        const storedStart = storedRange?.availableFrom;
+        const storedEnd = storedRange?.availableTo;
+        if (storedStart && storedEnd && (storedStart !== appliedStartDate || storedEnd !== appliedEndDate)) {
+          setStartDate(storedStart);
+          setEndDate(storedEnd);
+          setAppliedStartDate(storedStart);
+          setAppliedEndDate(storedEnd);
+          changingRange = true;
+          return;
+        }
+
         setPageData(pagePayload?.page || null);
         setInstagramPeriodTotals(periodTotals);
 
@@ -370,7 +388,7 @@ function AudiencePageContent() {
             : "Failed to load audience data.",
         );
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !changingRange) {
           setLoading(false);
         }
       }
@@ -381,7 +399,7 @@ function AudiencePageContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, clientId, platform, appliedStartDate, appliedEndDate]);
+  }, [status, clientId, platform, appliedStartDate, appliedEndDate, datePreset]);
 
   useEffect(() => {
     if (
@@ -531,6 +549,7 @@ function AudiencePageContent() {
     <AnalyticsViewTabs
       active="audience"
       platform={platform}
+      allTime={isAllTime}
       start={displayedStartDate}
       end={displayedEndDate}
     />
@@ -567,8 +586,7 @@ function AudiencePageContent() {
         aria-label={`Date range, ${formatDisplayDate(displayedStartDate)} to ${formatDisplayDate(displayedEndDate)}`}
       >
         <CalendarDays size={16} />
-        {formatChartDate(displayedStartDate)} ?{" "}
-        {formatChartDate(displayedEndDate)}
+        {isAllTime ? "All time" : `${formatChartDate(displayedStartDate)} – ${formatChartDate(displayedEndDate)}`}
       </summary>
       <div className="studio-tile studio-range-panel">
         <p className="text-sm font-semibold">Date range</p>
@@ -715,7 +733,7 @@ function AudiencePageContent() {
   );
 
   const ages = ageDistributionData.map(({ ageGroup, value }) => ({
-    name: (ageGroup || "Unknown").replace("-", "?"),
+    name: (ageGroup || "Unknown").replace("-", "\u2013"),
     value: Number(value) || 0,
   }));
   const ageTotal = ages.reduce((sum, { value }) => sum + value, 0);
@@ -750,14 +768,12 @@ function AudiencePageContent() {
               <h1 className="studio-heading">Audience</h1>
               <p className="mt-1.5 text-sm text-muted">
                 {platformLabel}
-                {isAllTime && allTimeGrowthCoverage
-                  ? " ? All available data"
-                  : ""}{" "}
-                ?{" "}
+                {isAllTime && allTimeGrowthCoverage && " \u00b7 All available data"}
+                {" \u00b7 "}
                 <time dateTime={displayedStartDate}>
                   {formatDisplayDate(displayedStartDate)}
                 </time>
-                {" ? "}
+                {" \u2013 "}
                 <time dateTime={displayedEndDate}>
                   {formatDisplayDate(displayedEndDate)}
                 </time>
@@ -934,7 +950,7 @@ function AudiencePageContent() {
                               aria-hidden="true"
                             />
                             <span>
-                              {name} ? {value.toLocaleString()}
+                              {name} &middot; {value.toLocaleString()}
                               {ageTotal > 0 &&
                                 ` (${Math.round((value / ageTotal) * 100)}%)`}
                             </span>
