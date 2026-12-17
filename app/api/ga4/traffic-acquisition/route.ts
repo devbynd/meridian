@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { BetaAnalyticsDataClient } from "@google-analytics/data";
+import { createGa4Client } from "@/lib/ga4-client";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 
-const analyticsDataClient = new BetaAnalyticsDataClient();
+const analyticsDataClient = createGa4Client();
 
 const TRAFFIC_TYPES = new Set([
   "all",

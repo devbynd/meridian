@@ -1,9 +1,9 @@
-import { BetaAnalyticsDataClient } from "@google-analytics/data";
+import { createGa4Client } from "@/lib/ga4-client";
 import { prisma } from "@/lib/prisma";
 import { canAccessClient, getCurrentUser } from "@/lib/auth/permissions";
 
 
-const analyticsDataClient = new BetaAnalyticsDataClient();
+const analyticsDataClient = createGa4Client();
 
 function isDate(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
