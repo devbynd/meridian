@@ -1046,6 +1046,44 @@ function DashboardPageContent() {
   const engagementTotal = isInstagram ? metricPoint(instagramPeriodTotals ?? undefined, "accountsEngaged") : engagementSeries.some((value: number | null) => value !== null) ? engagementSeries.reduce((sum: number, value: number | null) => sum + (value ?? 0), 0) : null;
   const rateInfo = ratePresentation(platform, engagementRate, effectiveChartData);
   const followerSeries = followerChartData.map((row: DailyPoint) => metricPoint(row, followersKey));
+  const monthlyBrief = (
+              <section className="studio-tile studio-overview-brief" aria-labelledby="monthly-brief">
+                <header className="studio-overview-card-header">
+                  <h2 id="monthly-brief">
+                    <Sparkles size={16} />
+                    {platformLabel} {"\u00b7"} Monthly brief
+                  </h2>
+                </header>
+                {insights ? (
+                  <>
+                    <p>
+                      <strong>{totalPostsForPeriod.toLocaleString()} {totalPostsForPeriod === 1 ? "post" : "posts"}</strong>{" "}
+                      {!isInstagram && periodPostCount !== null ? "published" : "loaded"} this period
+                    </p>
+                    <ul>
+                      <li>
+                        <ArrowUpRight size={14} />
+                        {insights.growth.toLocaleString()} new followers
+                      </li>
+                      <li>
+                        <Activity size={14} />
+                        Engagement trend · {insights.engagementTrend}
+                      </li>
+                    </ul>
+                  </>
+                ) : (
+                  <p>No activity to summarize for this period.</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowReportModal(true)}
+                  className="studio-primary studio-accent-action"
+                >
+                  Open report options
+                </button>
+              </section>
+  );
+
   const toolbarActions = (
     <>
       <details className="studio-range-control">
@@ -1375,65 +1413,6 @@ function DashboardPageContent() {
                     : undefined
                 }
               />
-            </div>
-
-            <div className="studio-social-details">
-              {content}
-
-              {isInstagram && clientId && (
-                <OverviewAudience
-                  clientId={clientId}
-                  platform={platform}
-                  followers={pageData ? totalFollowers : null}
-                  audienceHref={`/dashboard/audience?${analyticsQuery}`}
-                />
-              )}
-
-              <section className="studio-tile studio-overview-brief" aria-labelledby="monthly-brief">
-                <header className="studio-overview-card-header">
-                  <h2 id="monthly-brief">
-                    <Sparkles size={16} />
-                    {platformLabel} {"\u00b7"} Monthly brief
-                  </h2>
-                </header>
-                {insights ? (
-                  <>
-                    <p>
-                      <strong>{totalPostsForPeriod.toLocaleString()} {totalPostsForPeriod === 1 ? "post" : "posts"}</strong>{" "}
-                      {!isInstagram && periodPostCount !== null ? "published" : "loaded"} this period
-                    </p>
-                    <ul>
-                      <li>
-                        <ArrowUpRight size={14} />
-                        {insights.growth.toLocaleString()} new followers
-                      </li>
-                      <li>
-                        <Activity size={14} />
-                        Engagement trend · {insights.engagementTrend}
-                      </li>
-                    </ul>
-                  </>
-                ) : (
-                  <p>No activity to summarize for this period.</p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowReportModal(true)}
-                  className="studio-primary studio-accent-action"
-                >
-                  Open report options
-                </button>
-              </section>
-            </div>
-          </div>
-          )}
-          {status === "authenticated" && (
-            <section aria-labelledby="cross-channel-heading" className="mt-6">
-              <header className="mb-4">
-                <h2 id="cross-channel-heading" className="text-base font-semibold text-ink">Website and paid media</h2>
-                <p className="mt-1 text-xs text-muted">Website and advertising data from all connected sources.</p>
-              </header>
-              <div className="studio-overview-grid studio-cross-channel-grid">
                 <OverviewMetric
                   icon={Globe}
                   label="Website sessions - GA4"
@@ -1442,9 +1421,9 @@ function DashboardPageContent() {
                   values={traffic?.dailyTrend?.map((row) => row.sessions) ?? []}
                   color="var(--studio-spark-info)"
                 />
+            </div>
 
-
-
+            <div className={`studio-acquisition-row ${isInstagram ? "" : "studio-facebook-row"}`}>
             {clientId && (
               <OverviewAcquisition
                 clientId={clientId}
@@ -1455,9 +1434,25 @@ function DashboardPageContent() {
                 traffic={traffic}
               />
             )}
+              {isInstagram && monthlyBrief}
+            </div>
 
-              </div>
-            </section>
+            <div className="studio-social-details">
+              {content}
+              {!isInstagram && monthlyBrief}
+
+              {isInstagram && clientId && (
+                <OverviewAudience
+                  clientId={clientId}
+                  platform={platform}
+                  followers={pageData ? totalFollowers : null}
+                  audienceHref={`/dashboard/audience?${analyticsQuery}`}
+                />
+              )}
+
+
+            </div>
+          </div>
           )}
 
           {postModal}

@@ -18,13 +18,26 @@ export default function DashboardSkeleton({ contentOnly = false, showAudience = 
               <Skeleton className="mt-4" height={218} />
             </div>
             <div className="studio-overview-kpis">
-              {Array.from({ length: 3 }, (_, index) => (
+              {Array.from({ length: 4 }, (_, index) => (
                 <div key={index} className="studio-tile p-4">
                   <Skeleton height={30} width={30} />
                   <Skeleton className="mt-4" height={28} />
                   <Skeleton className="mt-2" />
                 </div>
               ))}
+            </div>
+            <div className={`studio-acquisition-row ${showAudience ? "" : "studio-facebook-row"}`}>
+              {Array.from({ length: 2 }, (_, index) => (
+                <div key={index} className="studio-tile p-5">
+                  <Skeleton width={120} />
+                  <Skeleton className="mt-4" count={4} />
+                </div>
+              ))}
+              {showAudience && <div className="studio-tile studio-overview-brief">
+                <Skeleton width={120} />
+                <Skeleton className="mt-4" count={3} />
+                <Skeleton className="mt-5" height={40} />
+              </div>}
             </div>
             <div className="studio-social-details">
               <div className="studio-tile studio-overview-content">
@@ -39,11 +52,11 @@ export default function DashboardSkeleton({ contentOnly = false, showAudience = 
                 <Skeleton width={120} />
                 <Skeleton circle height={170} width={170} />
               </div>}
-              <div className="studio-tile studio-overview-brief">
+              {!showAudience && <div className="studio-tile studio-overview-brief">
                 <Skeleton width={120} />
                 <Skeleton className="mt-4" count={3} />
                 <Skeleton className="mt-5" height={40} />
-              </div>
+              </div>}
             </div>
           </div>
         </div>
