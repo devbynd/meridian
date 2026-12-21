@@ -308,7 +308,7 @@ function TikTokCampaignList() {
               {clientId && connected && (
                 <p className="mt-1.5 text-sm text-muted">
                   <time dateTime={appliedStart}>{displayDate(appliedStart)}</time>
-                  {" ? "}
+                  {" to "}
                   <time dateTime={appliedEnd}>{displayDate(appliedEnd)}</time>
                 </p>
               )}
@@ -399,7 +399,7 @@ function TikTokCampaignList() {
                     </h2>
                     <p className="mt-1.5 text-xs text-muted" aria-live="polite">
                       {query.trim() ? `${filtered.length} of ${campaigns.length}` : filtered.length}{" "}
-                      {campaigns.length === 1 ? "campaign" : "campaigns"} ? Results reflect synced data.
+                      {campaigns.length === 1 ? "campaign" : "campaigns"}. Results reflect synced data.
                     </p>
                   </div>
                   <div className="relative w-full sm:max-w-xs">

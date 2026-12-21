@@ -106,6 +106,7 @@ function ClientsPageContent() {
   const [savingEdit, setSavingEdit] = useState(false);
   const editor = useRef<HTMLDialogElement>(null);
   const archiveDialog = useRef<HTMLDialogElement>(null);
+  const facebookConnectStarted = useRef(false);
   const [archiveTarget, setArchiveTarget] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
@@ -136,6 +137,13 @@ function ClientsPageContent() {
   useEffect(() => {
     if (status === "authenticated") {
       fetchClients();
+      const refreshAfterConnect = () => {
+        if (facebookConnectStarted.current) {
+          void fetchClients();
+        }
+      };
+      window.addEventListener("focus", refreshAfterConnect);
+      return () => window.removeEventListener("focus", refreshAfterConnect);
     }
   }, [status, isAdmin]);
 
@@ -341,6 +349,8 @@ function ClientsPageContent() {
   const extraSources = useClientSources(clientFilter === "archived" ? undefined : selectedClient?.id);
   const sources: ClientSource[] = [...(selectedClient?.assets ?? []), ...extraSources];
   const expiredSources = sources.filter((source) => sourceHealth(source) === "expired");
+  const reconnectFacebook = expiredSources.length === 1 && expiredSources[0].platform === "facebook";
+  const markFacebookConnectStarted = () => { facebookConnectStarted.current = true; };
   const hasFacebook = sources.some((source) => source.platform === "facebook");
 
   if (status === "loading" || loading) {
@@ -632,13 +642,16 @@ function ClientsPageContent() {
                       </p>
                       <a
                         href={
-                          expiredSources.length === 1 && expiredSources[0].platform === "facebook"
+                          reconnectFacebook
                             ? `/api/meta/connect?clientId=${selectedClient.id}`
                             : `/dashboard/connections?clientId=${selectedClient.id}`
                         }
                         className="studio-primary studio-accent-action"
+                        target={reconnectFacebook ? "_blank" : undefined}
+                        rel="noopener"
+                        onClick={reconnectFacebook ? markFacebookConnectStarted : undefined}
                       >
-                        {expiredSources.length === 1 && expiredSources[0].platform === "facebook"
+                        {reconnectFacebook
                           ? "Reconnect Facebook"
                           : "Reconnect sources"}
                         <ArrowUpRight size={14} />
@@ -697,8 +710,13 @@ function ClientsPageContent() {
                       <a
                         href={`/api/meta/connect?clientId=${selectedClient.id}`}
                         className="studio-secondary"
+                        target="_blank"
+                        rel="noopener"
+                        title="Open Facebook authorization in a new tab"
+                        onClick={markFacebookConnectStarted}
                       >
                         {hasFacebook ? "Reconnect Facebook" : "Connect Facebook"}
+                        <ArrowUpRight size={14} aria-hidden="true" />
                       </a>
                       <Link
                         href={`/dashboard/connections?clientId=${selectedClient.id}`}
