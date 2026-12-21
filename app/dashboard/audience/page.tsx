@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
 import AnalyticsViewTabs from "@/components/analytics-view-tabs";
+import TikTokOrganicAnalytics, { useTikTokConnection } from "@/components/tiktok-organic-analytics";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -177,6 +178,8 @@ function AudiencePageContent() {
 
   const clientId = searchParams.get("clientId");
   const requestedPlatform = searchParams.get("platform");
+  const showTikTok = requestedPlatform === "tiktok";
+  const tiktokConnection = useTikTokConnection(clientId)?.connection;
   const requestedStart = searchParams.get("start");
   const requestedEnd = searchParams.get("end");
   const hasRequestedRange = Boolean(requestedStart && requestedEnd &&
@@ -206,6 +209,18 @@ function AudiencePageContent() {
   );
   const [availablePlatforms, setAvailablePlatforms] = useState<Platform[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
+
+  function selectSocialPlatform(next: Platform | "tiktok") {
+    if (next !== "tiktok") {
+      if (platform !== next) setLoading(true);
+      setPlatform(next);
+    }
+    if (showTikTok || next === "tiktok") {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("platform", next);
+      router.replace(`/dashboard/audience?${params}`, { scroll: false });
+    }
+  }
 
   const formatDateLocal = (date: Date) => {
     const year = date.getFullYear();
@@ -267,7 +282,7 @@ function AudiencePageContent() {
 
     let changingRange = false;
     const loadAudienceData = async () => {
-      if (status !== "authenticated") return;
+      if (status !== "authenticated" || showTikTok) return;
 
       if (!clientId) {
         setLoading(false);
@@ -399,7 +414,7 @@ function AudiencePageContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, clientId, platform, appliedStartDate, appliedEndDate, datePreset]);
+  }, [status, clientId, platform, appliedStartDate, appliedEndDate, datePreset, showTikTok]);
 
   useEffect(() => {
     if (
@@ -548,7 +563,7 @@ function AudiencePageContent() {
   const viewTabs = (
     <AnalyticsViewTabs
       active="audience"
-      platform={platform}
+      platform={showTikTok ? "tiktok" : platform}
       allTime={isAllTime}
       start={displayedStartDate}
       end={displayedEndDate}
@@ -586,7 +601,7 @@ function AudiencePageContent() {
         aria-label={`Date range, ${formatDisplayDate(displayedStartDate)} to ${formatDisplayDate(displayedEndDate)}`}
       >
         <CalendarDays size={16} />
-        {isAllTime ? "All time" : `${formatChartDate(displayedStartDate)} – ${formatChartDate(displayedEndDate)}`}
+        {isAllTime ? (showTikTok ? "Latest 60 days" : "All time") : `${formatChartDate(displayedStartDate)} – ${formatChartDate(displayedEndDate)}`}
       </summary>
       <div className="studio-tile studio-range-panel">
         <p className="text-sm font-semibold">Date range</p>
@@ -689,8 +704,13 @@ function AudiencePageContent() {
           </button>
           <button
             type="button"
-            disabled={!allTimeGrowthCoverage}
+            disabled={!showTikTok && !allTimeGrowthCoverage}
             onClick={() => {
+              if (showTikTok) {
+                setDatePreset("allTime");
+                setDateError("");
+                return;
+              }
               if (!allTimeGrowthCoverage) return;
               const { availableFrom: startValue, availableTo: endValue } =
                 allTimeGrowthCoverage;
@@ -705,7 +725,7 @@ function AudiencePageContent() {
             aria-pressed={activePreset === "allTime"}
             className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
           >
-            All time
+            {showTikTok ? "Latest 60 days" : "All time"}
           </button>
           <button
             type="button"
@@ -767,7 +787,7 @@ function AudiencePageContent() {
             <div>
               <h1 className="studio-heading">Audience</h1>
               <p className="mt-1.5 text-sm text-muted">
-                {platformLabel}
+                {showTikTok ? "TikTok · Organic account" : <>{platformLabel}
                 {isAllTime && allTimeGrowthCoverage && " \u00b7 All available data"}
                 {" \u00b7 "}
                 <time dateTime={displayedStartDate}>
@@ -777,6 +797,7 @@ function AudiencePageContent() {
                 <time dateTime={displayedEndDate}>
                   {formatDisplayDate(displayedEndDate)}
                 </time>
+                </>}
               </p>
             </div>
             <div className="studio-segments" aria-label="Social platform">
@@ -784,8 +805,8 @@ function AudiencePageContent() {
                 availablePlatforms.includes("facebook")) && (
                 <button
                   type="button"
-                  aria-pressed={platform === "facebook"}
-                  onClick={() => { if (platform !== "facebook") setLoading(true); setPlatform("facebook"); }}
+                  aria-pressed={!showTikTok && platform === "facebook"}
+                  onClick={() => selectSocialPlatform("facebook")}
                 >
                   Facebook
                 </button>
@@ -794,16 +815,22 @@ function AudiencePageContent() {
                 availablePlatforms.includes("instagram")) && (
                 <button
                   type="button"
-                  aria-pressed={platform === "instagram"}
-                  onClick={() => { if (platform !== "instagram") setLoading(true); setPlatform("instagram"); }}
+                  aria-pressed={!showTikTok && platform === "instagram"}
+                  onClick={() => selectSocialPlatform("instagram")}
                 >
                   Instagram
                 </button>
               )}
+              {(showTikTok || tiktokConnection?.connected || tiktokConnection?.reconnect) && (
+                <button type="button" aria-pressed={showTikTok} onClick={() => selectSocialPlatform("tiktok")}>TikTok</button>
+              )}
             </div>
           </header>
 
-          {status === "loading" || loading ? <AudienceSkeleton contentOnly /> : (
+          {showTikTok && clientId ? (
+            <TikTokOrganicAnalytics clientId={clientId} view="audience"
+              start={isAllTime ? undefined : appliedStartDate} end={isAllTime ? undefined : appliedEndDate} />
+          ) : status === "loading" || loading ? <AudienceSkeleton contentOnly /> : (
           <>
 
           {loadError && (

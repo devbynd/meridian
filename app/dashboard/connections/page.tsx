@@ -16,6 +16,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import ConnectionsSkeleton from "@/components/skeletons/ConnectionsSkeleton";
+import { useTikTokConnection } from "@/components/tiktok-organic-analytics";
 
 type ConnectedAsset = {
   id: string;
@@ -71,6 +72,8 @@ function platformLabel(platform?: string) {
       return "Google Ads";
     case "tiktok_ads":
       return "TikTok Ads";
+    case "tiktok":
+      return "TikTok Analytics";
     case "ga4":
       return "Google Analytics 4";
     case "facebook":
@@ -149,6 +152,7 @@ function PlatformMark({ platform }: { platform: string }) {
     ads: "M",
     google_ads: "G",
     tiktok_ads: "T",
+    tiktok: "T",
     facebook: "f",
     instagram: "ig",
   };
@@ -262,6 +266,8 @@ function ConnectionsContent({
 }) {
   const { status } = useSession();
   const router = useRouter();
+  const organicStatus = useTikTokConnection(clientId);
+  const organicConnection = organicStatus?.connection;
   const [connections, setConnections] = useState<MetaConnection[]>([]);
   const [loading, setLoading] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
@@ -1364,6 +1370,33 @@ function ConnectionsContent({
                         : "Save TikTok Ads account"}
                   </button>
                   <ProviderMessage message={tikTokAdsMessage} />
+                </ProviderPanel>
+                <ProviderPanel platform="tiktok" description="View organic post performance and follower insights."
+                  status={organicConnection?.connected && (
+                    <ConnectionBadge tone="bg-good-wash text-good">Connected</ConnectionBadge>
+                  )}
+                >
+                  {searchParams.get("tiktokOrganic") === "error" && (
+                    <p role="alert" className="text-sm text-muted">TikTok could not complete the connection. Try again and allow account insights.</p>
+                  )}
+                  {organicConnection?.configured && clientId ? (
+                    <div className="flex flex-wrap gap-2">
+                      <a className={organicConnection.connected ? "studio-secondary" : "studio-primary"}
+                        href={`/api/tiktok/oauth/start?${new URLSearchParams({ clientId })}`}>
+                        <Link2 size={15} /> {organicConnection.connected || organicConnection.reconnect ? "Reconnect TikTok" : "Connect TikTok"}
+                      </a>
+                      {organicConnection.connected && (
+                        <a className="studio-primary" href={`/dashboard/performance?${new URLSearchParams({ clientId, platform: "tiktok" })}`}>
+                          View analytics
+                        </a>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted" role="status">
+                      {!clientId ? "Select a client to connect TikTok." : !organicStatus ? "Checking connection…" :
+                        organicConnection ? "TikTok Analytics needs to be configured for this website." : "Could not check the TikTok connection."}
+                    </p>
+                  )}
                 </ProviderPanel>
               </div>
             </>
