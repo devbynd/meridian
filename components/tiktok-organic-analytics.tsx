@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Activity, CalendarDays, Eye, Heart, Layers, Play, User } from "lucide-react";
+import FacebookPostCard from "@/components/FacebookPostCard";
+import { PerformanceContentInsights, PerformanceMetric, PerformanceTrend } from "@/components/studio-performance";
+import { PostStrip } from "@/components/studio-top-content";
 import { StudioDailyChart } from "@/components/studio-daily-chart";
 
 type Connection = { configured: boolean; connected: boolean; reconnect: boolean };
@@ -13,7 +17,7 @@ type DailyMetric = {
   shares: number | null;
   newFollowers: number | null;
 };
-type Post = { id: string; caption: string; views: number | null; likes: number | null; comments: number | null; shares: number | null };
+type Post = { id: string; caption: string; createdAt: number | null; thumbnail?: string; views: number | null; likes: number | null; comments: number | null; shares: number | null };
 type Analytics = {
   start: string;
   end: string;
@@ -120,78 +124,155 @@ export default function TikTokOrganicAnalytics({ clientId, view, start, end }: {
       </div>
     );
   }
-  const audience = view === "audience";
+  if (view === "performance") return <TikTokPerformance key={query} data={data} />;
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted">
         TikTok daily insights · {data.start} to {data.end} (UTC). Totals use days reported by TikTok.
       </p>
-      {audience ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Metric title="Current followers" value={data.followers} />
-            <Metric title="New followers in range" value={total(data.daily, "newFollowers")} />
-          </div>
-          <Trend daily={data.daily} metric="newFollowers" title="Daily new followers" />
-          <h2 className="text-sm font-semibold">Current follower demographics</h2>
-          {data.breakdowns.some(({ values }) => values.length) ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {data.breakdowns.filter(({ values }) => values.length).map(({ title, values }) => (
-                <section className="studio-tile p-5" key={title}>
-                  <h3 className="text-sm font-semibold">{title}</h3>
-                  <dl className="mt-3 divide-y divide-edge">
-                    {values.map(({ label, percentage }) => (
-                      <div key={label} className="flex justify-between gap-4 py-2 text-sm">
-                        <dt>{label}</dt>
-                        <dd>{(percentage * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-              ))}
-            </div>
-          ) : <p className="studio-tile p-5 text-sm text-muted">TikTok returned no follower demographics for this account.</p>}
-        </>
-      ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <Metric title="Post views" value={total(data.daily, "views")} />
-            <Metric title="Profile views" value={total(data.daily, "profileViews")} />
-            <Metric title="Likes" value={total(data.daily, "likes")} />
-            <Metric title="Comments" value={total(data.daily, "comments")} />
-            <Metric title="Shares" value={total(data.daily, "shares")} />
-          </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Trend daily={data.daily} metric="views" title="Daily post views" />
-            <Trend daily={data.daily} metric="profileViews" title="Daily profile views" />
-          </div>
-          <section className="studio-tile p-5">
-            <h2 className="text-sm font-semibold">Recent posts</h2>
-            <p className="mt-1 text-xs text-muted">Lifetime figures for the latest posts returned by TikTok.</p>
-            {data.posts.length ? (
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="text-left text-muted">
-                    <tr>{["Post", "Views", "Likes", "Comments", "Shares"].map((heading) => <th key={heading} scope="col" className="px-2 py-2">{heading}</th>)}</tr>
-                  </thead>
-                  <tbody className="divide-y divide-edge">
-                    {data.posts.map((post) => (
-                      <tr key={post.id}>
-                        <th scope="row" className="max-w-md px-2 py-3 text-left font-medium">{post.caption || `Post ${post.id}`}</th>
-                        {[post.views, post.likes, post.comments, post.shares].map((value, index) => (
-                          <td className="px-2 py-3 tabular-nums" key={index}>{display(value)}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-muted">{data.postsUnavailable ? "TikTok could not load recent posts." : "TikTok returned no recent posts."}</p>
-            )}
-          </section>
-        </>
-      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Metric title="Current followers" value={data.followers} />
+        <Metric title="New followers in range" value={total(data.daily, "newFollowers")} />
+      </div>
+      <Trend daily={data.daily} metric="newFollowers" title="Daily new followers" />
+      <h2 className="text-sm font-semibold">Current follower demographics</h2>
+      {data.breakdowns.some(({ values }) => values.length) ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {data.breakdowns.filter(({ values }) => values.length).map(({ title, values }) => (
+            <section className="studio-tile p-5" key={title}>
+              <h3 className="text-sm font-semibold">{title}</h3>
+              <dl className="mt-3 divide-y divide-edge">
+                {values.map(({ label, percentage }) => (
+                  <div key={label} className="flex justify-between gap-4 py-2 text-sm">
+                    <dt>{label}</dt>
+                    <dd>{(percentage * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      ) : <p className="studio-tile p-5 text-sm text-muted">TikTok returned no follower demographics for this account.</p>}
     </div>
+  );
+}
+
+const formatTick = (value: string) =>
+  new Date(value + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const formatDate = (value: string) =>
+  new Date(value + "T00:00:00Z").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+
+const postMetrics = ["views", "likes", "comments", "shares"] as const;
+const postMetricLabels = { views: "Views", likes: "Likes", comments: "Comments", shares: "Shares" };
+const interactionCount = ({ likes, comments, shares }: Post) =>
+  likes === null || comments === null || shares === null ? null : likes + comments + shares;
+const isTikTokPostId = (id: string) => /^\d+$/.test(id);
+
+function TikTokPerformance({ data }: { data: Analytics }) {
+  const [sort, setSort] = useState<"engagement" | "recent">("engagement");
+  const [selectedPost, setSelectedPost] = useState<Post | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const likes = total(data.daily, "likes");
+  const comments = total(data.daily, "comments");
+  const shares = total(data.daily, "shares");
+  const interactions = [likes, comments, shares].every(value => value !== null)
+    ? (likes ?? 0) + (comments ?? 0) + (shares ?? 0)
+    : null;
+
+  const posts = [...data.posts].sort((a, b) => {
+    const recent = (b.createdAt ?? 0) - (a.createdAt ?? 0);
+    return sort === "recent" ? recent : (interactionCount(b) ?? -1) - (interactionCount(a) ?? -1) || recent;
+  });
+  const postInteractions = posts.flatMap(post => interactionCount(post) ?? []);
+  const average = postInteractions.length
+    ? postInteractions.reduce((sum, count) => sum + count, 0) / postInteractions.length
+    : null;
+  const peak = data.daily.reduce<DailyMetric | undefined>((best, row) =>
+    row.views !== null && row.views > (best?.views ?? 0) ? row : best, undefined);
+  const rows = [
+    { icon: Layers, name: "Posts loaded", value: data.postsUnavailable ? display(null) : display(posts.length) },
+    { icon: Heart, name: "Avg. lifetime interactions per post", value: average?.toLocaleString(undefined, { maximumFractionDigits: 1 }) ?? display(null) },
+    { icon: CalendarDays, name: "Peak post views day", value: peak ? `${formatTick(peak.date)} · ${display(peak.views)}` : display(null) },
+  ];
+
+  return (
+    <>
+      <div className="studio-performance-notice bg-warning-wash text-warning">
+        TikTok reported daily insights from {formatDate(data.start)} to {formatDate(data.end)} (UTC).
+      </div>
+      <div className="studio-performance-kpis" aria-label="Performance metrics">
+        <PerformanceMetric icon={Heart} label="Total interactions" value={display(interactions)} />
+        <PerformanceMetric icon={Eye} label="Total post views" value={display(total(data.daily, "views"))} />
+        <PerformanceMetric icon={User} label="Total profile views" value={display(total(data.daily, "profileViews"))} />
+        <PerformanceMetric icon={Activity} label="Likes" value={display(likes)}
+          hint={`${display(comments)} comments · ${display(shares)} shares`} />
+      </div>
+      <div className="studio-performance-trends">
+        <PerformanceTrend data={data.daily} dataKey="views" label="Post views" formatTick={formatTick} formatDate={formatDate} />
+        <PerformanceTrend data={data.daily} dataKey="profileViews" label="Profile views" icon={User} formatTick={formatTick} formatDate={formatDate} />
+      </div>
+      <div className="studio-performance-content">
+        <section className="studio-tile studio-overview-content" aria-labelledby="tiktok-top-content">
+          <header className="studio-overview-card-header">
+            <h2 id="tiktok-top-content"><Play size={16} /> TikTok {"·"} Top content</h2>
+            <div className="studio-segments" aria-label="Sort posts">
+              <button type="button" aria-pressed={sort === "engagement"} onClick={() => setSort("engagement")}>Engagement</button>
+              <button type="button" aria-pressed={sort === "recent"} onClick={() => setSort("recent")}>Recent</button>
+            </div>
+          </header>
+          {posts.length > 0 ? (
+            <>
+              <PostStrip key={sort} posts={posts} hasMore={false} loading={false} loadMore={async () => false}
+                renderPost={(post, index) => (
+                  <FacebookPostCard key={post.id} index={index}
+                    post={{ id: post.id, message: post.caption, picture: post.thumbnail }}
+                    engagement={interactionCount(post)}
+                    showPlay={isTikTokPostId(post.id)}
+                    onOpen={() => {
+                      setSelectedPost(post);
+                      dialog.current?.showModal();
+                    }}
+                  />
+                )}
+              />
+              <p className="mt-3 text-xs text-muted">Lifetime figures for the latest posts returned by TikTok.</p>
+            </>
+          ) : (
+            <p className="studio-overview-empty">{data.postsUnavailable ? "TikTok could not load recent posts." : "TikTok returned no recent posts."}</p>
+          )}
+        </section>
+        <PerformanceContentInsights rows={rows} />
+      </div>
+      <dialog ref={dialog} aria-labelledby="tiktok-post-title" onClose={() => setSelectedPost(null)}
+        className="studio-edit-dialog">
+        <header className="studio-overview-card-header">
+          <h2 id="tiktok-post-title">TikTok post</h2>
+          <form method="dialog"><button className="studio-secondary" autoFocus>Close</button></form>
+        </header>
+        {selectedPost && (
+          <>
+            {isTikTokPostId(selectedPost.id) ? (
+              <iframe
+                src={`https://www.tiktok.com/player/v1/${selectedPost.id}`}
+                title="TikTok post player"
+                allow="fullscreen"
+                className="mx-auto mt-3 block h-[min(55dvh,32rem)] w-full max-w-xs rounded-xl bg-black"
+              />
+            ) : (
+              <p className="mt-3 text-sm text-muted">Playback is unavailable for this post.</p>
+            )}
+            <p className="mt-3 whitespace-pre-wrap break-words text-sm">{selectedPost.caption || "Untitled post"}</p>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              {postMetrics.map(metric => (
+                <div key={metric}>
+                  <dt className="text-muted">{postMetricLabels[metric]}</dt>
+                  <dd className="font-semibold">{display(selectedPost[metric])}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+      </dialog>
+    </>
   );
 }

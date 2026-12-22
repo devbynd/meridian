@@ -55,7 +55,7 @@ export async function GET(request: Request) {
     const [profileResult, postResult] = await Promise.allSettled([
       read<Row>("/business/get/", fields, { start_date: start, end_date: end }),
       audience ? Promise.resolve(null) : read<Row>("/business/video/list/",
-        ["item_id", "caption", "create_time", "video_views", "likes", "comments", "shares"],
+        ["item_id", "caption", "create_time", "thumbnail_url", "video_views", "likes", "comments", "shares"],
         { max_count: "20" }),
     ]);
     if (profileResult.status === "rejected") {
@@ -88,6 +88,7 @@ export async function GET(request: Request) {
       postsUnavailable: postResult.status === "rejected",
       posts: posts.filter((post) => label(post.item_id)).map((post) => ({
         id: label(post.item_id), caption: label(post.caption), createdAt: number(post.create_time),
+        thumbnail: label(post.thumbnail_url),
         views: number(post.video_views), likes: number(post.likes),
         comments: number(post.comments), shares: number(post.shares),
       })),
