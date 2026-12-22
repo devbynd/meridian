@@ -26,10 +26,14 @@ export default function FacebookPostCard({
   post,
   onOpen,
   index,
+  engagement = postEngagement(post),
+  showPlay,
 }: {
   post: Post;
   onOpen: (post: Post) => void;
   index: number;
+  engagement?: number | null;
+  showPlay?: boolean;
 }) {
   const attachment = post.attachments?.data?.[0];
   const thumbnail = attachment?.media?.image?.src || post.picture;
@@ -55,9 +59,9 @@ export default function FacebookPostCard({
         <Icon size={12} />
         {badge}
       </span>
-      {isVideo && <Play size={23} className="studio-content-play" aria-hidden="true" />}
+      {(showPlay ?? isVideo) && <Play size={23} className="studio-content-play" aria-hidden="true" />}
       <span className="studio-content-caption">
-        <strong>{studioCompact.format(postEngagement(post))}</strong>
+        <strong>{engagement === null ? "\u2014" : studioCompact.format(engagement)}</strong>
         <span className="sr-only"> interactions. </span>
         <span className="truncate">{post.message || "Open post"}</span>
       </span>

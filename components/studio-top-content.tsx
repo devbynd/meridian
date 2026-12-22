@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Play, RefreshCw } from "lucide-react";
 import PostModal from "@/components/PostModal";
 import FacebookPostCard, { postEngagement } from "@/components/FacebookPostCard";
@@ -17,14 +17,12 @@ type Feed = {
   periodPostCountComplete?: boolean;
 };
 
-type Post = NonNullable<Feed["posts"]>[number];
-
-function PostStrip({ posts, hasMore, loading, loadMore, onOpen }: {
+export function PostStrip<Post extends { id: string }>({ posts, hasMore, loading, loadMore, renderPost }: {
   posts: Post[];
   hasMore: boolean;
   loading: boolean;
   loadMore: () => Promise<boolean>;
-  onOpen: (post: Post) => void;
+  renderPost: (post: Post, index: number) => ReactNode;
 }) {
   const strip = useRef<HTMLDivElement>(null);
   const touch = useRef<number | null>(null);
@@ -99,9 +97,7 @@ function PostStrip({ posts, hasMore, loading, loadMore, onOpen }: {
           if (distance < -50) void next();
           if (distance > 50) back();
         }}>
-        {page.map((post, index) => (
-          <FacebookPostCard key={post.id} post={post} index={index} onOpen={onOpen} />
-        ))}
+        {page.map(renderPost)}
       </div>
       <span className="sr-only" role="status">
         {loading ? "Loading posts" : page.length
@@ -254,7 +250,9 @@ export function useTopContent(
           hasMore={canFetchPosts}
           loading={loadingMorePosts}
           loadMore={loadMorePosts}
-          onOpen={setSelectedPost}
+          renderPost={(post, index) => (
+            <FacebookPostCard key={post.id} post={post} index={index} onOpen={setSelectedPost} />
+          )}
         />
       ) : (
         <p className="studio-overview-empty">No posts loaded for this period.</p>
