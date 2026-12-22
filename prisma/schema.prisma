@@ -35,6 +35,21 @@ model Client {
   googleKeywords        GoogleKeyword[]
   googleKeywordSources  GoogleKeywordSource[]
   tiktokAdsAccounts     TikTokAdsAccount[]
+  tiktokOrganicAccount  TikTokOrganicAccount?
+}
+
+model TikTokOrganicAccount {
+  id                    String   @id @default(cuid())
+  clientId              String   @unique
+  openId                String
+  accessToken           String
+  refreshToken          String
+  accessExpiresAt       DateTime
+  refreshExpiresAt      DateTime
+  scope                 String
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  client                Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
 }
 
 model ClientAsset {

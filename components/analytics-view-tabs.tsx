@@ -25,7 +25,7 @@ export default function AnalyticsViewTabs({
   end,
 }: {
   active: AnalyticsView;
-  platform?: "facebook" | "instagram";
+  platform?: "facebook" | "instagram" | "tiktok";
   allTime?: boolean;
   start?: string;
   end?: string;

@@ -5,6 +5,7 @@ import { postEngagement } from "@/components/FacebookPostCard";
 import PerformanceSkeleton from "@/components/skeletons/PerformanceSkeleton";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AnalyticsViewTabs from "@/components/analytics-view-tabs";
+import TikTokOrganicAnalytics, { useTikTokConnection } from "@/components/tiktok-organic-analytics";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -277,6 +278,8 @@ function PerformancePageContent() {
 
   const clientId = searchParams.get("clientId");
   const requestedPlatform = searchParams.get("platform");
+  const showTikTok = requestedPlatform === "tiktok";
+  const tiktokConnection = useTikTokConnection(clientId)?.connection;
   const requestedStart = searchParams.get("start");
   const requestedEnd = searchParams.get("end");
   const hasRequestedRange = Boolean(requestedStart && requestedEnd &&
@@ -346,11 +349,11 @@ function PerformancePageContent() {
   };
 
   const updatePerformanceUrl = ({
-    nextPlatform = platform,
+    nextPlatform = showTikTok ? "tiktok" : platform,
     nextStart = appliedStartDate,
     nextEnd = appliedEndDate,
   }: {
-    nextPlatform?: Platform;
+    nextPlatform?: Platform | "tiktok";
     nextStart?: string;
     nextEnd?: string;
   }) => {
@@ -378,7 +381,7 @@ function PerformancePageContent() {
   }, [status, clientId]);
 
   useEffect(() => {
-    if (status !== "authenticated" || !clientId) return;
+    if (status !== "authenticated" || !clientId || showTikTok) return;
 
     let active = true;
     setLoading(true);
@@ -500,11 +503,12 @@ function PerformancePageContent() {
     datePreset,
     dataVersion,
     setFeed,
+    showTikTok,
   ]);
 
   useEffect(() => {
     if (
-      availablePlatforms.length > 0 &&
+      !showTikTok && availablePlatforms.length > 0 &&
       !availablePlatforms.includes(platform)
     ) {
       const nextPlatform = availablePlatforms.find(
@@ -516,7 +520,7 @@ function PerformancePageContent() {
         updatePerformanceUrl({ nextPlatform });
       }
     }
-  }, [availablePlatforms, platform]);
+  }, [availablePlatforms, platform, showTikTok]);
 
   const metricConfig = useMemo(() => {
     if (platform === "instagram") {
@@ -554,6 +558,7 @@ function PerformancePageContent() {
   const handleAllTime = async () => {
     setDatePreset("allTime");
     setDateError("");
+    if (showTikTok) return;
 
     if (allTimePerformanceCoverage) {
       const { availableFrom: startValue, availableTo: endValue } =
@@ -709,7 +714,7 @@ function PerformancePageContent() {
   const viewTabs = (
     <AnalyticsViewTabs
       active="performance"
-      platform={platform}
+      platform={showTikTok ? "tiktok" : platform}
       allTime={isAllTime}
       start={displayedStartDate}
       end={displayedEndDate}
@@ -747,7 +752,7 @@ function PerformancePageContent() {
         aria-label={`Date range, ${formatDisplayDate(displayedStartDate)} to ${formatDisplayDate(displayedEndDate)}`}
       >
         <CalendarDays size={16} />
-        {isAllTime ? "All time" : `${formatChartDate(displayedStartDate)} – ${formatChartDate(displayedEndDate)}`}
+        {isAllTime ? (showTikTok ? "Latest 60 days" : "All time") : `${formatChartDate(displayedStartDate)} – ${formatChartDate(displayedEndDate)}`}
       </summary>
       <div className="studio-tile studio-range-panel">
         <p className="text-sm font-semibold">Date range</p>
@@ -853,13 +858,13 @@ function PerformancePageContent() {
             type="button"
             disabled={
               syncing ||
-              (platform === "instagram" && !allTimePerformanceCoverage)
+              (!showTikTok && platform === "instagram" && !allTimePerformanceCoverage)
             }
             onClick={handleAllTime}
             aria-pressed={activePreset === "allTime"}
             className="studio-secondary min-h-8 px-2.5 py-1 text-xs"
           >
-            All time
+            {showTikTok ? "Latest 60 days" : "All time"}
           </button>
 
           <button
@@ -912,7 +917,7 @@ function PerformancePageContent() {
             <div>
               <h1 className="studio-heading">Performance</h1>
               <p className="mt-1.5 text-sm text-muted">
-                {platformLabel} ·{" "}
+                {showTikTok ? "TikTok · Organic account" : <>{platformLabel} ·{" "}
                 <time dateTime={displayedStartDate}>
                   {formatDisplayDate(displayedStartDate)}
                 </time>
@@ -920,6 +925,7 @@ function PerformancePageContent() {
                 <time dateTime={displayedEndDate}>
                   {formatDisplayDate(displayedEndDate)}
                 </time>
+                </>}
               </p>
             </div>
             <div className="studio-segments" aria-label="Social platform">
@@ -932,7 +938,7 @@ function PerformancePageContent() {
                     updatePerformanceUrl({ nextPlatform: "facebook" });
                   }}
                   type="button"
-                  aria-pressed={platform === "facebook"}
+                  aria-pressed={!showTikTok && platform === "facebook"}
                 >
                   Facebook
                 </button>
@@ -947,15 +953,23 @@ function PerformancePageContent() {
                     updatePerformanceUrl({ nextPlatform: "instagram" });
                   }}
                   type="button"
-                  aria-pressed={platform === "instagram"}
+                  aria-pressed={!showTikTok && platform === "instagram"}
                 >
                   Instagram
+                </button>
+              )}
+              {(showTikTok || tiktokConnection?.connected || tiktokConnection?.reconnect) && (
+                <button type="button" aria-pressed={showTikTok} onClick={() => updatePerformanceUrl({ nextPlatform: "tiktok" })}>
+                  TikTok
                 </button>
               )}
             </div>
           </header>
 
-          {status === "loading" || loading ? <PerformanceSkeleton contentOnly /> : (
+          {showTikTok && clientId ? (
+            <TikTokOrganicAnalytics clientId={clientId} view="performance"
+              start={isAllTime ? undefined : appliedStartDate} end={isAllTime ? undefined : appliedEndDate} />
+          ) : status === "loading" || loading ? <PerformanceSkeleton contentOnly /> : (
           <>
 
           {loadError && (
