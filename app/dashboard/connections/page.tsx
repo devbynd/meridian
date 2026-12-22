@@ -29,6 +29,7 @@ type ConnectedAsset = {
   tokenExpiresAt?: string | null;
   tokenLastRefreshed?: string | null;
   createdAt: string;
+  updatedAt?: string;
 };
 
 type CredentialStatus = "connected" | "expiring_soon" | "reconnect_required";
@@ -266,7 +267,8 @@ function ConnectionsContent({
 }) {
   const { status } = useSession();
   const router = useRouter();
-  const organicStatus = useTikTokConnection(clientId);
+  const [organicVersion, setOrganicVersion] = useState(0);
+  const organicStatus = useTikTokConnection(clientId, organicVersion);
   const organicConnection = organicStatus?.connection;
   const [connections, setConnections] = useState<MetaConnection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -834,6 +836,19 @@ function ConnectionsContent({
     setConnectionMessage("");
 
     try {
+      if (disconnectAsset.platform === "tiktok") {
+        const res = await fetch("/api/tiktok/account", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clientId, accountId: disconnectAsset.recordId, updatedAt: disconnectAsset.updatedAt }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unable to disconnect TikTok.");
+        setOrganicVersion((version) => version + 1);
+        setConnectionMessage("TikTok Analytics was disconnected.");
+        closeDisconnectModal(true);
+        return;
+      }
       const res = await fetch("/api/connections/assets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -914,6 +929,15 @@ function ConnectionsContent({
   };
 
   const connectedAssets: ConnectedAsset[] = [
+    ...(organicConnection?.account ? [{
+      id: `tiktok-${organicConnection.account.id}`,
+      recordId: organicConnection.account.id,
+      assetName: "TikTok Analytics",
+      platform: "tiktok",
+      status: "active",
+      createdAt: organicConnection.account.createdAt,
+      updatedAt: organicConnection.account.updatedAt,
+    }] : []),
     ...connections.map((connection) => ({
       id: `${connection.platform}-${connection.id}`,
       recordId: connection.id,
@@ -1446,7 +1470,12 @@ function ConnectionsContent({
                       {connectionMessage}
                     </p>
                   )}
-                  <p className="text-sm leading-6 text-ink">
+                  {disconnectAsset.platform === "tiktok" ? (
+                    <p className="text-sm leading-6 text-ink">
+                      This removes the TikTok Analytics connection and its stored credentials from this workspace.
+                      To view TikTok analytics again, reconnect the account.
+                    </p>
+                  ) : <p className="text-sm leading-6 text-ink">
                     This will stop syncing new data for{" "}
                     <span className="font-semibold">
                       {disconnectAsset.assetName}
@@ -1454,7 +1483,7 @@ function ConnectionsContent({
                     . Historical data already synced will remain, but no new
                     spend/clicks/conversions will be pulled in until
                     reconnected.
-                  </p>
+                  </p>}
 
                   {isAdPlatform(disconnectAsset.platform) && (
                     <div className="rounded-lg border border-edge bg-canvas px-4 py-3">
@@ -1466,7 +1495,7 @@ function ConnectionsContent({
                     </div>
                   )}
 
-                  <label className="flex items-start gap-2 rounded-lg border border-edge px-3 py-3 text-xs text-ink">
+                  {disconnectAsset.platform !== "tiktok" && <label className="flex items-start gap-2 rounded-lg border border-edge px-3 py-3 text-xs text-ink">
                     <input
                       type="checkbox"
                       checked={permanentRevoke}
@@ -1485,7 +1514,7 @@ function ConnectionsContent({
                         token.
                       </span>
                     </span>
-                  </label>
+                  </label>}
 
                   {permanentRevoke && (
                     <div>

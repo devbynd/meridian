@@ -7,7 +7,7 @@ import { PerformanceContentInsights, PerformanceMetric, PerformanceTrend } from 
 import { PostStrip } from "@/components/studio-top-content";
 import { StudioDailyChart } from "@/components/studio-daily-chart";
 
-type Connection = { configured: boolean; connected: boolean; reconnect: boolean };
+type Connection = { configured: boolean; connected: boolean; reconnect: boolean; account?: { id: string; createdAt: string; updatedAt: string } | null };
 type DailyMetric = {
   date: string;
   views: number | null;
@@ -28,7 +28,7 @@ type Analytics = {
   posts: Post[];
 };
 
-export function useTikTokConnection(clientId: string | null) {
+export function useTikTokConnection(clientId: string | null, version = 0) {
   const [result, setResult] = useState<{ clientId: string; connection?: Connection }>();
   useEffect(() => {
     if (!clientId) return;
@@ -42,7 +42,7 @@ export function useTikTokConnection(clientId: string | null) {
         if (!controller.signal.aborted) setResult({ clientId });
       });
     return () => controller.abort();
-  }, [clientId]);
+  }, [clientId, version]);
   return result?.clientId === clientId ? result : undefined;
 }
 
