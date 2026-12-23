@@ -2,8 +2,8 @@
 
 import { fetchAnalytics } from "@/lib/analytics-request-cache";
 
-import { useEffect, useRef, useState } from "react";
-import { Activity, BarChart3, CalendarDays, Eye, Globe, Heart, Layers, MapPin, Play, User, UserPlus, Users } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Activity, BarChart3, CalendarDays, Eye, Globe, Heart, Layers, MapPin, Play, TrendingUp, User, UserPlus, Users } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Treemap } from "recharts";
 import { ageColors } from "@/components/studio-overview-tiles";
 import FacebookPostCard from "@/components/FacebookPostCard";
@@ -61,14 +61,14 @@ function total(rows: DailyMetric[], metric: Exclude<keyof DailyMetric, "date">) 
   return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
 }
 
-const demographicIcons = { Age: BarChart3, Gender: Users, Countries: Globe, Cities: MapPin };
-const demographicOrder = ["Gender", "Age", "Countries", "Cities"];
-const cityPreviewCount = 4;
+const demographicOrder = ["Age", "Gender", "Countries", "Cities"];
+const cityPreviewCount = 6;
 const followerShare = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 const regionNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
 const ageStart = (label: string) => Number.parseInt(label, 10) || Number.MAX_SAFE_INTEGER;
 const shareWidth = (share: number) => Math.max(0, Math.min(1, share)) * 100 + "%";
 const countryName = (label: string) => /^[A-Z]{2}$/.test(label) ? regionNames.of(label) ?? label : label;
+const isOtherCountry = (label: string) => /^(all )?other(s| countries)?$/i.test(label);
 type Shares = Breakdown["values"];
 
 function TikTokAgeChart({ values }: { values: Shares }) {
@@ -107,29 +107,31 @@ function TikTokAgeChart({ values }: { values: Shares }) {
 }
 
 function TikTokGenderChart({ values }: { values: Shares }) {
-  const max = Math.max(0, ...values.map(({ percentage }) => percentage));
+  const segments = values.map((entry, index) => ({ ...entry, color: ageColors[index % ageColors.length] }));
   return (
-    <ul className="studio-tiktok-gender-chart" role="list">
-      {values.map(({ label, percentage }, index) => (
-        <li key={label}>
-          <div className="studio-tiktok-gender-plot">
-            <div style={{ height: shareWidth(max ? percentage / max : 0) }}>
-              <strong>{followerShare.format(percentage)}</strong>
-              <span aria-hidden="true" className="studio-tiktok-gender-bar" data-color={index % 3} />
-            </div>
-          </div>
-          <span className="studio-tiktok-gender-label">{label}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="studio-audience-split">
+      <div className="studio-audience-split-track" aria-hidden="true">
+        {segments.map(({ label, percentage, color }) => percentage > 0 && (
+          <span key={label} style={{ flexGrow: percentage, background: color }} />
+        ))}
+      </div>
+      <ul className="studio-audience-split-legend" role="list">
+        {segments.map(({ label, percentage, color }) => (
+          <li key={label}>
+            <span className="studio-audience-split-label"><i style={{ background: color }} aria-hidden="true" />{label}</span>
+            <strong>{followerShare.format(percentage)}</strong>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
 function TikTokCountryChart({ values }: { values: Shares }) {
   const countries = values.map(({ label, percentage }) => ({
-    name: label.toLowerCase() === "others" ? "All other countries" : countryName(label),
+    name: label,
     value: percentage,
-    isOther: label.toLowerCase() === "others",
+    isOther: label === "All other countries",
   }));
 
   return (
@@ -151,12 +153,9 @@ function TikTokCountryChart({ values }: { values: Shares }) {
           </ResponsiveContainer>
         </div>
       )}
-      <details className="studio-tiktok-breakdown-details">
-        <summary className="studio-secondary">View all countries</summary>
-        <ul className="studio-tiktok-share-list mt-2" role="list">
-          {countries.map(({ name, value }) => <li key={name}><span>{name}</span><strong>{followerShare.format(value)}</strong></li>)}
-        </ul>
-      </details>
+      <ul className="sr-only" role="list">
+        {countries.map(({ name, value }, index) => <li key={index}>{name} {followerShare.format(value)}</li>)}
+      </ul>
     </>
   );
 }
@@ -177,26 +176,52 @@ function TikTokCityBars({ values, max }: { values: Shares; max: number }) {
   );
 }
 
-function TikTokFollowerDemographics({ title, values }: Breakdown) {
-  const Icon = demographicIcons[title as keyof typeof demographicIcons] ?? Users;
-  const maxCityShare = Math.max(0, ...values.map(({ percentage }) => percentage));
+function TikTokLocationBreakdown({ title, values }: Breakdown) {
+  const [view, setView] = useState<"chart" | "numbers">("chart");
+  const viewId = useId();
+  const countries = title === "Countries";
+  const label = countries ? "Top countries" : "Top cities";
+  const Icon = countries ? Globe : MapPin;
+  const rows = countries ? values.map(({ label, percentage }) => ({
+    label: isOtherCountry(label) ? "All other countries" : countryName(label),
+    percentage,
+  })) : values;
+  const maxCityShare = Math.max(0, ...rows.map(({ percentage }) => percentage));
   return (
     <section className="studio-tile studio-audience-breakdown">
-      <h3><Icon size={16} aria-hidden="true" />{title}</h3>
-      {title === "Age" ? <TikTokAgeChart values={values} />
-        : title === "Gender" ? <TikTokGenderChart values={values} />
-        : title === "Countries" ? <TikTokCountryChart values={values} />
-        : (
-          <>
-            <TikTokCityBars values={values.slice(0, cityPreviewCount)} max={maxCityShare} />
-            {values.length > cityPreviewCount && (
-              <details className="studio-tiktok-breakdown-details">
-                <summary className="studio-secondary">View more cities</summary>
-                <TikTokCityBars values={values.slice(cityPreviewCount)} max={maxCityShare} />
-              </details>
-            )}
-          </>
+      <header className="studio-overview-card-header">
+        <h3><Icon size={16} aria-hidden="true" />{label}</h3>
+        <div className="studio-segments" role="group" aria-label={label + " view"}>
+          <button type="button" aria-pressed={view === "chart"} aria-controls={viewId} onClick={() => setView("chart")}>Chart</button>
+          <button type="button" aria-pressed={view === "numbers"} aria-controls={viewId} onClick={() => setView("numbers")}>Numbers</button>
+        </div>
+      </header>
+      <div id={viewId}>
+        {view === "numbers" ? (
+          <ol className="studio-audience-city-list" role="list">
+            {rows.map(({ label, percentage }, index) => (
+              <li key={index}>
+                <span className="studio-audience-city-rank" aria-hidden="true">{index + 1}</span>
+                <span>{label}</span>
+                <strong>{followerShare.format(percentage)}</strong>
+              </li>
+            ))}
+          </ol>
+        ) : countries ? <TikTokCountryChart values={rows} /> : (
+          <TikTokCityBars values={rows.slice(0, cityPreviewCount)} max={maxCityShare} />
         )}
+      </div>
+    </section>
+  );
+}
+
+function TikTokFollowerDemographics({ title, values }: Breakdown) {
+  if (title === "Countries" || title === "Cities") return <TikTokLocationBreakdown title={title} values={values} />;
+  const Icon = title === "Age" ? BarChart3 : Users;
+  return (
+    <section className="studio-tile studio-audience-breakdown">
+      <h3><Icon size={16} aria-hidden="true" />{title} distribution</h3>
+      {title === "Age" ? <TikTokAgeChart values={values} /> : <TikTokGenderChart values={values} />}
     </section>
   );
 }
@@ -247,6 +272,11 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
   const breakdowns = data.breakdowns
     .filter(({ values }) => values.length > 0)
     .sort((a, b) => demographicOrder.indexOf(a.title) - demographicOrder.indexOf(b.title));
+  const reportedDays = data.daily.filter(({ newFollowers }) => newFollowers !== null).length;
+  const newFollowers = total(data.daily, "newFollowers");
+  const averageGrowth = newFollowers === null ? null : newFollowers / reportedDays;
+  const topCountry = breakdowns.find(({ title }) => title === "Countries")?.values
+    .find(({ label, percentage }) => !isOtherCountry(label) && percentage > 0);
   return (
     <div className="studio-tiktok-audience grid min-w-0 gap-4">
       <p className="text-sm text-muted">
@@ -255,31 +285,37 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
       {data.warning && (
         <p role="status" className="rounded-lg bg-warning-wash p-3 text-sm text-warning">{data.warning}</p>
       )}
-      <div className="studio-tiktok-growth-grid grid gap-4">
-        <section className="studio-tile studio-performance-trend">
-          <header className="studio-overview-card-header">
-            <h2><Activity size={16} aria-hidden="true" />Daily new followers</h2>
-          </header>
-          {data.daily.some(({ newFollowers }) => newFollowers !== null) ? (
-            <StudioDailyChart
-              className="studio-performance-chart studio-tiktok-growth-chart"
-              data={data.daily}
-              dataKey="newFollowers"
-              label="Daily new followers"
-              formatTick={formatTick}
-              formatDate={formatDate}
-            />
-          ) : (
-            <p className="studio-performance-chart-empty studio-tiktok-growth-chart">
-              TikTok returned no daily follower data.
-            </p>
-          )}
-        </section>
-        <div className="studio-tiktok-follower-kpis grid grid-cols-2 gap-3" aria-label="Follower metrics">
-          <PerformanceMetric icon={Users} label="Current followers" value={display(data.followers)} />
-          <PerformanceMetric icon={UserPlus} label="New followers in range" value={display(total(data.daily, "newFollowers"))} />
-        </div>
+      <div className="studio-audience-kpis" aria-label="Audience metrics">
+        <PerformanceMetric icon={UserPlus} label="New followers" value={display(newFollowers)} hint="This period" />
+        <PerformanceMetric
+          icon={TrendingUp}
+          label="Average daily growth"
+          value={averageGrowth?.toLocaleString(undefined, { maximumFractionDigits: 2 }) ?? display(null)}
+          hint="Per day reported by TikTok"
+        />
+        <PerformanceMetric
+          icon={Globe}
+          label="Top follower country"
+          value={topCountry ? followerShare.format(topCountry.percentage) : display(null)}
+          hint={topCountry ? countryName(topCountry.label) + " · Current audience" : undefined}
+        />
       </div>
+      <section className="studio-tile studio-analytics-chart-card studio-audience-growth">
+        <header className="studio-overview-card-header">
+          <h2><TrendingUp size={17} aria-hidden="true" />Daily new followers</h2>
+        </header>
+        {reportedDays > 0 ? (
+          <StudioDailyChart
+            data={data.daily}
+            dataKey="newFollowers"
+            label="Daily new followers"
+            formatTick={formatTick}
+            formatDate={formatDate}
+          />
+        ) : (
+          <p className="studio-analytics-chart-empty">TikTok returned no daily follower data.</p>
+        )}
+      </section>
       <section className="studio-tiktok-demographics" aria-label="Current follower demographics">
         <h2 className="text-sm font-semibold">Current follower demographics</h2>
         {breakdowns.length ? (
