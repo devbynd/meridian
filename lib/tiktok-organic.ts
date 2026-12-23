@@ -20,15 +20,26 @@ export function tiktokOrganicConfig() {
   return null;
 }
 
+export class TikTokOrganicApiError extends Error {
+  constructor(readonly status: number, readonly code?: number, readonly requestId?: string) {
+    super("TikTok could not complete the request.");
+  }
+}
+
 export async function organicRequest<T>(path: string, init: RequestInit = {}) {
   const response = await fetch(`${TIKTOK_API_BASE}${path}`, {
     ...init,
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   });
-  const payload: { code: number; data?: T } = await response.json();
-  if (!response.ok || payload.code !== 0 || !payload.data) {
-    throw new Error("TikTok could not complete the request.");
+  const payload: { code?: unknown; data?: T; request_id?: unknown } | null =
+    await response.json().catch(() => null);
+  if (!response.ok || payload?.code !== 0 || !payload.data) {
+    const code = typeof payload?.code === "number" ? payload.code : undefined;
+    const requestId = typeof payload?.request_id === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(payload.request_id)
+      ? payload.request_id
+      : undefined;
+    throw new TikTokOrganicApiError(response.status, code, requestId);
   }
   return payload.data;
 }
