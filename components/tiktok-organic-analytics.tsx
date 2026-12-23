@@ -3,7 +3,7 @@
 import { fetchAnalytics } from "@/lib/analytics-request-cache";
 
 import { useEffect, useRef, useState } from "react";
-import { Activity, CalendarDays, Eye, Heart, Layers, Play, User } from "lucide-react";
+import { Activity, BarChart3, CalendarDays, Eye, Globe, Heart, Layers, MapPin, Play, User, UserPlus, Users } from "lucide-react";
 import FacebookPostCard from "@/components/FacebookPostCard";
 import { PerformanceContentInsights, PerformanceMetric, PerformanceTrend } from "@/components/studio-performance";
 import { PostStrip } from "@/components/studio-top-content";
@@ -20,13 +20,14 @@ type DailyMetric = {
   newFollowers: number | null;
 };
 type Post = { id: string; caption: string; createdAt: number | null; thumbnail?: string; views: number | null; likes: number | null; comments: number | null; shares: number | null };
+type Breakdown = { title: string; values: { label: string; percentage: number }[] };
 type Analytics = {
   start: string;
   end: string;
   daily: DailyMetric[];
   followers: number | null;
   warning?: string;
-  breakdowns: { title: string; values: { label: string; percentage: number }[] }[];
+  breakdowns: Breakdown[];
   postsUnavailable: boolean;
   posts: Post[];
 };
@@ -58,33 +59,66 @@ function total(rows: DailyMetric[], metric: Exclude<keyof DailyMetric, "date">) 
   return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
 }
 
-function Metric({ title, value }: { title: string; value: number | null }) {
-  return (
-    <section className="studio-tile studio-overview-metric">
-      <h2>{title}</h2>
-      <strong>{display(value)}</strong>
-    </section>
-  );
-}
+const demographicIcons = { Age: BarChart3, Gender: Users, Countries: Globe, Cities: MapPin };
+const genderColors = ["var(--studio-accent)", "var(--studio-accent-end)", "var(--studio-muted)"];
+const followerShare = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
+const ageStart = (label: string) => Number.parseInt(label, 10) || Number.MAX_SAFE_INTEGER;
 
-function Trend({ daily, metric, title }: {
-  daily: DailyMetric[];
-  metric: "views" | "profileViews" | "newFollowers";
-  title: string;
-}) {
+function TikTokFollowerDemographics({ title, values }: Breakdown) {
+  const Icon = demographicIcons[title as keyof typeof demographicIcons] ?? Users;
+  const rows = title === "Age"
+    ? [...values].sort((a, b) => ageStart(a.label) - ageStart(b.label))
+    : values;
+  const scrollable = rows.length > 5;
+
   return (
-    <section className="studio-tile studio-performance-trend">
-      <h2 className="mb-3 text-sm font-semibold">{title}</h2>
-      {daily.some((row) => row[metric] !== null) ? (
-        <StudioDailyChart
-          className="studio-performance-chart"
-          data={daily}
-          dataKey={metric}
-          label={title}
-          formatTick={(date) => date.slice(5)}
-          formatDate={(date) => date}
-        />
-      ) : <p className="text-sm text-muted">TikTok returned no daily data for this metric.</p>}
+    <section className="studio-tile studio-audience-breakdown">
+      <h3><Icon size={16} aria-hidden="true" />{title}</h3>
+      {title === "Gender" ? (
+        <div className="mt-4 grid gap-3">
+          <div className="studio-audience-split-track" aria-hidden="true">
+            {rows.map(({ label, percentage }, index) => (
+              <span key={label} style={{
+                width: `${Math.max(0, percentage) * 100}%`,
+                flexBasis: "auto",
+                backgroundColor: genderColors[index % genderColors.length],
+              }} />
+            ))}
+          </div>
+          <dl className="grid gap-2 text-sm">
+            {rows.map(({ label, percentage }, index) => (
+              <div className="flex items-baseline justify-between gap-2" key={label}>
+                <dt className="flex min-w-0 items-center gap-2 break-words">
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-xs" style={{ backgroundColor: genderColors[index % genderColors.length] }} />
+                  {label}
+                </dt>
+                <dd className="shrink-0 font-semibold tabular-nums">{followerShare.format(percentage)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : (
+        <div
+          className="studio-tiktok-demographic-scroll mt-3"
+          tabIndex={scrollable ? 0 : undefined}
+          role={scrollable ? "region" : undefined}
+          aria-label={scrollable ? `${title} breakdown` : undefined}
+        >
+          <ul className="grid gap-2" role="list">
+            {rows.map(({ label, percentage }) => (
+              <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1 text-xs leading-4" key={label}>
+                <span className="wrap-anywhere">{label}</span>
+                <strong className="font-semibold tabular-nums">
+                  {followerShare.format(percentage)}
+                </strong>
+                <span className="col-span-2 h-1 overflow-hidden rounded-full bg-sunken" aria-hidden="true">
+                  <span className="block h-full rounded-full bg-coral" style={{ width: `${Math.max(0, Math.min(1, percentage)) * 100}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -132,34 +166,45 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
     );
   }
   if (view === "performance") return <TikTokPerformance key={requestKey} data={data} />;
+  const breakdowns = data.breakdowns.filter(({ values }) => values.length > 0);
   return (
-    <div className="grid gap-4">
+    <div className="studio-tiktok-audience grid min-w-0 gap-4">
       <p className="text-sm text-muted">
         TikTok daily insights · {data.start} to {data.end} (UTC). Totals use days reported by TikTok.
       </p>
       {data.warning && (
         <p role="status" className="rounded-lg bg-warning-wash p-3 text-sm text-warning">{data.warning}</p>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Metric title="Current followers" value={data.followers} />
-        <Metric title="New followers in range" value={total(data.daily, "newFollowers")} />
+      <div className="studio-tiktok-growth-grid grid gap-4">
+        <section className="studio-tile studio-performance-trend">
+          <header className="studio-overview-card-header">
+            <h2><Activity size={16} aria-hidden="true" />Daily new followers</h2>
+          </header>
+          {data.daily.some(({ newFollowers }) => newFollowers !== null) ? (
+            <StudioDailyChart
+              className="studio-performance-chart studio-tiktok-growth-chart"
+              data={data.daily}
+              dataKey="newFollowers"
+              label="Daily new followers"
+              formatTick={formatTick}
+              formatDate={formatDate}
+            />
+          ) : (
+            <p className="studio-performance-chart-empty studio-tiktok-growth-chart">
+              TikTok returned no daily follower data.
+            </p>
+          )}
+        </section>
+        <div className="studio-tiktok-follower-kpis grid grid-cols-2 gap-3" aria-label="Follower metrics">
+          <PerformanceMetric icon={Users} label="Current followers" value={display(data.followers)} />
+          <PerformanceMetric icon={UserPlus} label="New followers in range" value={display(total(data.daily, "newFollowers"))} />
+        </div>
       </div>
-      <Trend daily={data.daily} metric="newFollowers" title="Daily new followers" />
       <h2 className="text-sm font-semibold">Current follower demographics</h2>
-      {data.breakdowns.some(({ values }) => values.length) ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {data.breakdowns.filter(({ values }) => values.length).map(({ title, values }) => (
-            <section className="studio-tile p-5" key={title}>
-              <h3 className="text-sm font-semibold">{title}</h3>
-              <dl className="mt-3 divide-y divide-edge">
-                {values.map(({ label, percentage }) => (
-                  <div key={label} className="flex justify-between gap-4 py-2 text-sm">
-                    <dt>{label}</dt>
-                    <dd>{(percentage * 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+      {breakdowns.length ? (
+        <div className="studio-tiktok-demographics-grid grid gap-3">
+          {breakdowns.map((breakdown) => (
+            <TikTokFollowerDemographics key={breakdown.title} {...breakdown} />
           ))}
         </div>
       ) : <p className="studio-tile p-5 text-sm text-muted">TikTok returned no follower demographics for this account.</p>}
