@@ -76,7 +76,7 @@ function TikTokAgeChart({ values }: { values: Shares }) {
     <div className="studio-tiktok-age-layout">
       {leading.percentage > 0 && (
         <div className="studio-tiktok-age-donut" aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 128, height: 128 }}>
+          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 146, height: 146 }}>
             <PieChart accessibilityLayer={false}>
               <Pie data={ages} dataKey="percentage" innerRadius="68%" outerRadius="99%" stroke="var(--studio-tile)" strokeWidth={2} isAnimationActive={false}>
                 {ages.map(({ label }, index) => <Cell key={label} fill={ageColors[index % ageColors.length]} />)}
@@ -134,15 +134,15 @@ function TikTokCountryChart({ values }: { values: Shares }) {
     <>
       {countries.some(({ value }) => value > 0) && (
         <div className="studio-tiktok-country-map" aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 400, height: 136 }}>
+          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 400, height: 156 }}>
             <Treemap data={countries} dataKey="value" isAnimationActive={false} content={({ x, y, width, height, name, value, depth, index, isOther }) => {
               if (depth === 0 || width <= 0 || height <= 0) return <g />;
               return (
                 <svg x={x} y={y} width={width} height={height} overflow="hidden" className="studio-tiktok-country-cell" data-tone={isOther ? "other" : index % 4}>
                   <title>{name} · {followerShare.format(value)}</title>
-                  <rect x={1} y={1} width={Math.max(0, width - 2)} height={Math.max(0, height - 2)} rx={3} />
-                  {width >= 58 && height >= 21 && <text x={8} y={height >= 40 ? 18 : 15} className="studio-tiktok-country-value">{followerShare.format(value)}</text>}
-                  {width >= 75 && height >= 40 && <text x={8} y={32}>{name}</text>}
+                  <rect x={1} y={1} width={Math.max(0, width - 2)} height={Math.max(0, height - 2)} rx={7} />
+                  {width >= 60 && height >= 23 && <text x={10} y={height >= 48 ? 24 : 17} className="studio-tiktok-country-value">{followerShare.format(value)}</text>}
+                  {width >= 86 && height >= 48 && <text x={10} y={41}>{name}</text>}
                 </svg>
               );
             }} />
@@ -186,11 +186,11 @@ function TikTokFollowerDemographics({ title, values }: Breakdown) {
         : title === "Countries" ? <TikTokCountryChart values={values} />
         : (
           <>
-            <TikTokCityBars values={values.slice(0, 4)} max={maxCityShare} />
-            {values.length > 4 && (
+            <TikTokCityBars values={values.slice(0, 5)} max={maxCityShare} />
+            {values.length > 5 && (
               <details className="studio-tiktok-breakdown-details">
                 <summary>View more cities</summary>
-                <TikTokCityBars values={values.slice(4)} max={maxCityShare} />
+                <TikTokCityBars values={values.slice(5)} max={maxCityShare} />
               </details>
             )}
           </>
@@ -276,14 +276,16 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
           <PerformanceMetric icon={UserPlus} label="New followers in range" value={display(total(data.daily, "newFollowers"))} />
         </div>
       </div>
-      <h2 className="text-sm font-semibold">Current follower demographics</h2>
-      {breakdowns.length ? (
-        <div className="studio-tiktok-demographics-grid grid gap-3">
-          {breakdowns.map((breakdown) => (
-            <TikTokFollowerDemographics key={breakdown.title} {...breakdown} />
-          ))}
-        </div>
-      ) : <p className="studio-tile p-5 text-sm text-muted">TikTok returned no follower demographics for this account.</p>}
+      <section className="studio-tiktok-demographics" aria-label="Current follower demographics">
+        <h2 className="text-sm font-semibold">Current follower demographics</h2>
+        {breakdowns.length ? (
+          <div className="studio-tiktok-demographics-grid">
+            {breakdowns.map((breakdown) => (
+              <TikTokFollowerDemographics key={breakdown.title} {...breakdown} />
+            ))}
+          </div>
+        ) : <p className="studio-tile p-5 text-sm text-muted">TikTok returned no follower demographics for this account.</p>}
+      </section>
     </div>
   );
 }
