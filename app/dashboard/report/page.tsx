@@ -1,4 +1,7 @@
 "use client";
+
+import { useSession } from "next-auth/react";
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
 import { ratePresentation } from "@/lib/meta/engagement-rate";
 
 export const dynamic = "force-dynamic";
@@ -98,6 +101,8 @@ function MetricCard({ label, value, subtext }: { label: string; value: string; s
 }
 
 function ReportPageContent() {
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const searchParams = useSearchParams();
 
   const clientId = searchParams.get("clientId");
@@ -127,7 +132,7 @@ function ReportPageContent() {
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    if (!clientId) return;
+    if (status !== "authenticated" || !clientId) return;
 
     const readJsonSafe = async (res: Response) => {
       const text = await res.text();
@@ -152,18 +157,18 @@ function ReportPageContent() {
     }
 
     const requests: Promise<Record<string, unknown>>[] = [
-      fetch(`/api/meta/page?clientId=${clientId}&platform=${platform}`).then(
+      fetchAnalytics(userId,`/api/meta/page?clientId=${clientId}&platform=${platform}`).then(
         readJsonSafe,
       ),
-      fetch(`/api/meta/metrics?${metricsParams.toString()}`).then(readJsonSafe),
-      fetch(
+      fetchAnalytics(userId,`/api/meta/metrics?${metricsParams.toString()}`).then(readJsonSafe),
+      fetchAnalytics(userId,
         `/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`,
       ).then(readJsonSafe),
     ];
 
     if (platform === "instagram" && start && end) {
       requests.push(
-        fetch(
+        fetchAnalytics(userId,
           `/api/meta/instagram-period-totals?clientId=${clientId}&start=${start}&end=${end}`,
         ).then(readJsonSafe),
       );
@@ -212,7 +217,7 @@ function ReportPageContent() {
         setInstagramPeriodTotals(null);
         setLoading(false);
       });
-  }, [clientId, platform, start, end]);
+  }, [status, userId, clientId, platform, start, end]);
 
   const [exportError, setExportError] = useState(false);
   useEffect(() => {

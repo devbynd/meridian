@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics, invalidateAnalytics } from "@/lib/analytics-request-cache";
+
 export const dynamic = "force-dynamic";
 
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
@@ -74,7 +76,8 @@ function statusClass(value?: string | null) {
 }
 
 function TikTokCampaignList() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId") || "";
@@ -119,9 +122,7 @@ function TikTokCampaignList() {
         end: appliedEnd,
       });
       if (datePreset === "allTime") params.set("allTime", "1");
-      const response = await fetch(`/api/tiktok-ads/campaigns?${params}`, {
-        cache: "no-store",
-      });
+      const response = await fetchAnalytics(userId, `/api/tiktok-ads/campaigns?${params}`);
       const data = await response.json();
       if (!response.ok || data.error)
         throw new Error(data.error || "Unable to load TikTok campaigns.");
@@ -150,7 +151,7 @@ function TikTokCampaignList() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, appliedStart, appliedEnd, datePreset]);
+  }, [status, userId, clientId, appliedStart, appliedEnd, datePreset]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -169,6 +170,7 @@ function TikTokCampaignList() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "TikTok Ads sync failed.");
       setSyncMessage("TikTok Ads synced for the last 30 completed days.");
+      invalidateAnalytics(clientId);
       await load();
     } catch (syncError) {
       setError(syncError instanceof Error ? syncError.message : "TikTok Ads sync failed.");

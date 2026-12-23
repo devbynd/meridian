@@ -1,5 +1,8 @@
 "use client";
 
+import { useSession } from "next-auth/react";
+import { fetchAnalytics, invalidateAnalytics } from "@/lib/analytics-request-cache";
+
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import GoogleAdsViewTabs from "@/components/google-ads-view-tabs";
 import KeywordTableSkeleton from "@/components/skeletons/KeywordTableSkeleton";
@@ -125,6 +128,8 @@ const PAGE_SIZE_OPTIONS = [25, 50, 100];
 const DEFAULT_PAGE_SIZE = 25;
 
 function KeywordListContent() {
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const clientId = useSearchParams().get("clientId");
   const fileRef = useRef<HTMLInputElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
@@ -167,17 +172,13 @@ function KeywordListContent() {
   const selectAllRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
+    if (status === "loading") return;
     if (!clientId) {
       setLoading(false);
       return;
     }
     setLoading(true);
-    const response = await fetch(
-      `/api/google-ads/keywords?clientId=${clientId}`,
-      {
-        cache: "no-store",
-      },
-    );
+    const response = await fetchAnalytics(userId, `/api/google-ads/keywords?clientId=${clientId}`);
     const data = await response.json();
     if (response.ok) {
       const nextRows: Keyword[] = data.keywords || [];
@@ -193,7 +194,7 @@ function KeywordListContent() {
       setMessage(data.error || "Unable to load keywords.");
     }
     setLoading(false);
-  }, [clientId]);
+  }, [clientId, status, userId]);
 
   useEffect(() => void load(), [load]);
 
@@ -393,6 +394,7 @@ function KeywordListContent() {
         data.message || (editing ? "Keyword updated." : "Keyword added."),
       );
     }
+    invalidateAnalytics(clientId);
     await load();
     setSaving(false);
   };
@@ -404,6 +406,7 @@ function KeywordListContent() {
       { method: "DELETE" },
     );
     if (response.ok) {
+      invalidateAnalytics(clientId);
       setRows((current) => current.filter((row) => row.id !== id));
       setSelectedIds((current) =>
         current.filter((selectedId) => selectedId !== id),
@@ -420,6 +423,7 @@ function KeywordListContent() {
       body: JSON.stringify({ clientId, dailyBudget }),
     });
     const data = await response.json();
+    if (response.ok) invalidateAnalytics(clientId);
     setMessage(
       response.ok
         ? "Daily budget saved."
@@ -506,6 +510,7 @@ function KeywordListContent() {
     }
     setSettingsOpen(false);
     setMessage(data.message || "Keyword settings saved.");
+    invalidateAnalytics(clientId);
     await load();
     setSaving(false);
   };
@@ -532,7 +537,10 @@ function KeywordListContent() {
         ? data.message || "Keyword metrics synced."
         : data.error || "Unable to sync keyword metrics.",
     );
-    if (response.ok) await load();
+    if (response.ok) {
+      invalidateAnalytics(clientId);
+      await load();
+    }
     setSyncing(false);
   };
 
@@ -552,7 +560,10 @@ function KeywordListContent() {
         ? `${data.imported} keywords imported successfully.`
         : data.error || "Import failed.",
     );
-    if (response.ok) await load();
+    if (response.ok) {
+      invalidateAnalytics(clientId);
+      await load();
+    }
     if (fileRef.current) fileRef.current.value = "";
   };
 

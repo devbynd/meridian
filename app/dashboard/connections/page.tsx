@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics, clearDashboardCache } from "@/lib/analytics-request-cache";
+
 import {
   AlertTriangle,
   CalendarDays,
@@ -265,7 +267,8 @@ function ConnectionsContent({
   clientId: string | null;
   searchParams: ReturnType<typeof useSearchParams>;
 }) {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const [organicVersion, setOrganicVersion] = useState(0);
   const organicStatus = useTikTokConnection(clientId, organicVersion);
@@ -341,11 +344,9 @@ function ConnectionsContent({
 
       try {
         const params = new URLSearchParams({ clientId });
-        const res = await fetch(`/api/meta/connections?${params.toString()}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const res = await fetchAnalytics(userId, `/api/meta/connections?${params.toString()}`);
         const data = await res.json();
+        if (controller.signal.aborted) return;
 
         if (!res.ok) {
           throw new Error(data?.error || "Failed to load connected assets.");
@@ -373,7 +374,7 @@ function ConnectionsContent({
     fetchConnections();
 
     return () => controller.abort();
-  }, [status, clientId]);
+  }, [status, userId, clientId]);
   useEffect(() => {
     if (!clientId) return;
 
@@ -549,6 +550,7 @@ function ConnectionsContent({
       setTikTokAdvertiserId(data.account.advertiserId);
       setTikTokAccountName(data.account.advertiserName || "");
       setTikTokAdvertisers([]);
+      clearDashboardCache();
       setTikTokAdsMessage("TikTok Ads connected successfully. Data sync has started.");
       router.replace(`/dashboard/connections?clientId=${encodeURIComponent(clientId || "")}`);
     } catch (error) {
@@ -590,6 +592,7 @@ function ConnectionsContent({
         return;
       }
 
+      clearDashboardCache();
       setGaMessage("GA4 property saved successfully.");
     } catch {
       setGaMessage("Failed to save GA4 property.");
@@ -630,6 +633,7 @@ function ConnectionsContent({
         return;
       }
 
+      clearDashboardCache();
       setAdsMessage("Ad Account saved successfully.");
     } catch {
       setAdsMessage("Failed to save Ad Account.");
@@ -676,6 +680,7 @@ function ConnectionsContent({
       setGoogleCustomerId(data.account.customerId || "");
       setGoogleAccountName(data.account.accountName || "");
       setGoogleManagerCustomerId(data.account.managerCustomerId || "");
+      clearDashboardCache();
       setGoogleAdsMessage("Google Ads account saved successfully.");
     } catch {
       setGoogleAdsMessage("Failed to save Google Ads account.");
@@ -740,6 +745,7 @@ function ConnectionsContent({
       setTikTokAdvertiserId(data.account.advertiserId || "");
       setTikTokAccountName(data.account.advertiserName || "");
       setTikTokAccessToken("");
+      clearDashboardCache();
       setTikTokAdsMessage("TikTok Ads account saved successfully.");
     } catch {
       setTikTokAdsMessage("Failed to save TikTok Ads account.");
@@ -845,6 +851,7 @@ function ConnectionsContent({
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Unable to disconnect TikTok.");
         setOrganicVersion((version) => version + 1);
+        clearDashboardCache();
         setConnectionMessage("TikTok Analytics was disconnected.");
         closeDisconnectModal(true);
         return;
@@ -867,6 +874,7 @@ function ConnectionsContent({
         throw new Error(data?.error || "Unable to disconnect asset.");
       }
 
+      clearDashboardCache();
       updateConnectionStatus(
         disconnectAsset,
         permanentRevoke ? "revoked" : "disconnected",
@@ -917,6 +925,7 @@ function ConnectionsContent({
         throw new Error(data?.message || data?.error || "Unable to reconnect.");
       }
 
+      clearDashboardCache();
       updateConnectionStatus(asset, "active");
       setConnectionMessage(`${asset.assetName} was reconnected.`);
     } catch (error) {

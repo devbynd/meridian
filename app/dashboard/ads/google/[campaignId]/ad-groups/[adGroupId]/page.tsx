@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 export const dynamic = "force-dynamic";
 
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
@@ -100,7 +102,8 @@ function statusStyle(value?: string | null) {
 }
 
 function PageContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const route = useParams<{ campaignId: string; adGroupId: string }>();
   const query = useSearchParams();
@@ -150,10 +153,7 @@ function PageContent() {
         start: appliedStart,
         end: appliedEnd,
       });
-      const response = await fetch(
-        `/api/google-ads/campaigns/${encodeURIComponent(route.campaignId)}/ad-groups/${encodeURIComponent(route.adGroupId)}?${params}`,
-        { cache: "no-store" },
-      );
+      const response = await fetchAnalytics(userId, `/api/google-ads/campaigns/${encodeURIComponent(route.campaignId)}/ad-groups/${encodeURIComponent(route.adGroupId)}?${params}`);
       const data = await response.json();
       if (!response.ok || data.error)
         throw new Error(data.error || "Unable to load ad group.");
@@ -175,6 +175,7 @@ function PageContent() {
     }
   }, [
     status,
+    userId,
     clientId,
     route.campaignId,
     route.adGroupId,

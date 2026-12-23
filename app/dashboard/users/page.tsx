@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { clearDashboardCache, fetchAnalytics } from "@/lib/analytics-request-cache";
+
 import { StudioAvatar } from "@/components/studio-avatar";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import { useSession } from "next-auth/react";
@@ -13,6 +15,7 @@ const DEFAULT_USER_PAGE_SIZE = 10;
 
 export default function UsersPage() {
   const { data: session, status } = useSession();
+  const sessionUserId = (session?.user as { id?: string } | undefined)?.id;
 
   const [users, setUsers] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
@@ -92,14 +95,14 @@ useEffect(() => {
     if (status === "authenticated" && isAdmin) {
       fetchData();
     }
-  }, [status, isAdmin]);
+  }, [status, isAdmin, sessionUserId]);
 
   const fetchData = async () => {
     setLoading(true);
 
     const [usersRes, clientsRes] = await Promise.all([
-      fetch("/api/admin/users"),
-      fetch("/api/clients"),
+      fetchAnalytics(sessionUserId, "/api/admin/users"),
+      fetchAnalytics(sessionUserId, "/api/clients"),
     ]);
 
     const usersData = await usersRes.json();
@@ -169,6 +172,7 @@ useEffect(() => {
     });
 
     setMessage("User created successfully");
+    clearDashboardCache();
     fetchData();
   };
 
@@ -228,6 +232,7 @@ useEffect(() => {
 
     setEditingUser(null);
     setMessage("User updated successfully");
+    clearDashboardCache();
     fetchData();
   };
 
@@ -246,6 +251,7 @@ useEffect(() => {
     }
 
     setMessage("User deleted successfully");
+    clearDashboardCache();
     fetchData();
   };
 

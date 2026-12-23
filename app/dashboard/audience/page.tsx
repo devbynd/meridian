@@ -1,4 +1,6 @@
 "use client";
+
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
 export const dynamic = "force-dynamic";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
@@ -172,14 +174,16 @@ function GenderSplit({ rows }: { rows: BreakdownRow[] }) {
 }
 
 function AudiencePageContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const clientId = searchParams.get("clientId");
   const requestedPlatform = searchParams.get("platform");
   const showTikTok = requestedPlatform === "tiktok";
-  const tiktokConnection = useTikTokConnection(clientId)?.connection;
+  const tiktokStatus = useTikTokConnection(clientId);
+  const tiktokConnection = tiktokStatus?.connection;
   const requestedStart = searchParams.get("start");
   const requestedEnd = searchParams.get("end");
   const hasRequestedRange = Boolean(requestedStart && requestedEnd &&
@@ -302,16 +306,16 @@ function AudiencePageContent() {
 
       try {
         const responses = await Promise.all([
-          fetch(`/api/meta/page?clientId=${clientId}&platform=${platform}`),
-          fetch(
+          fetchAnalytics(userId, `/api/meta/page?clientId=${clientId}&platform=${platform}`),
+          fetchAnalytics(userId,
             `/api/meta/metrics?clientId=${clientId}&platform=${platform}&start=${appliedStartDate}&end=${appliedEndDate}`,
           ),
-          fetch(
+          fetchAnalytics(userId,
             `/api/audience-breakdowns?clientId=${clientId}&platform=${platform}`,
           ),
           ...(platform === "instagram"
             ? [
-                fetch(
+                fetchAnalytics(userId,
                   `/api/meta/instagram-period-totals?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}`,
                 ),
               ]
@@ -414,7 +418,7 @@ function AudiencePageContent() {
     return () => {
       cancelled = true;
     };
-  }, [status, clientId, platform, appliedStartDate, appliedEndDate, datePreset, showTikTok]);
+  }, [status, clientId, platform, appliedStartDate, appliedEndDate, datePreset, showTikTok, userId]);
 
   useEffect(() => {
     if (
@@ -828,7 +832,8 @@ function AudiencePageContent() {
           </header>
 
           {showTikTok && clientId ? (
-            <TikTokOrganicAnalytics clientId={clientId} view="audience"
+            <TikTokOrganicAnalytics clientId={clientId} userId={userId}
+              accountVersion={tiktokStatus && (tiktokConnection?.connected ? tiktokConnection.account?.updatedAt ?? null : null)} view="audience"
               start={isAllTime ? undefined : appliedStartDate} end={isAllTime ? undefined : appliedEndDate} />
           ) : status === "loading" || loading ? <AudienceSkeleton contentOnly /> : (
           <>

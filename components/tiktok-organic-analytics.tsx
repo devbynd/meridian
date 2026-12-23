@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 import { useEffect, useRef, useState } from "react";
 import { Activity, CalendarDays, Eye, Heart, Layers, Play, User } from "lucide-react";
 import FacebookPostCard from "@/components/FacebookPostCard";
@@ -86,7 +88,9 @@ function Trend({ daily, metric, title }: {
   );
 }
 
-export default function TikTokOrganicAnalytics({ clientId, view, start, end }: {
+export default function TikTokOrganicAnalytics({ clientId, userId, accountVersion, view, start, end }: {
+  userId?: string;
+  accountVersion: string | null | undefined;
   clientId: string;
   view: "performance" | "audience";
   start?: string;
@@ -98,23 +102,25 @@ export default function TikTokOrganicAnalytics({ clientId, view, start, end }: {
     params.set("end", end);
   }
   const query = params.toString();
+  const requestKey = JSON.stringify([query, userId, accountVersion]);
   const [result, setResult] = useState<{ query: string; data?: Analytics; error?: string }>();
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/tiktok/analytics?${query}`, { signal: controller.signal })
+    if (accountVersion === undefined) return;
+    fetchAnalytics(accountVersion ? userId : undefined, `/api/tiktok/analytics?${query}`, accountVersion ?? undefined)
       .then(async (response) => {
         const payload = await response.json();
         if (!controller.signal.aborted) {
-          setResult(response.ok ? { query, data: payload } : { query, error: payload.error });
+          setResult(response.ok ? { query: requestKey, data: payload } : { query: requestKey, error: payload.error });
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setResult({ query, error: "TikTok analytics could not be loaded." });
+        if (!controller.signal.aborted) setResult({ query: requestKey, error: "TikTok analytics could not be loaded." });
       });
     return () => controller.abort();
-  }, [query]);
+  }, [query, requestKey, userId, accountVersion]);
 
-  if (result?.query !== query) return <p className="studio-tile p-5 text-sm text-muted" role="status">Loading TikTok analytics…</p>;
+  if (result?.query !== requestKey) return <p className="studio-tile p-5 text-sm text-muted" role="status">Loading TikTok analytics…</p>;
   const data = result.data;
   if (!data) {
     return (
@@ -124,7 +130,7 @@ export default function TikTokOrganicAnalytics({ clientId, view, start, end }: {
       </div>
     );
   }
-  if (view === "performance") return <TikTokPerformance key={query} data={data} />;
+  if (view === "performance") return <TikTokPerformance key={requestKey} data={data} />;
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted">

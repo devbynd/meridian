@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 import { Activity, Menu } from "lucide-react";
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import SyncLogsSkeleton from "@/components/skeletons/SyncLogsSkeleton";
@@ -39,7 +41,8 @@ function platformLabel(platform: string) {
 }
 
 export default function SyncLogsPage() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const searchParams = useSearchParams();
   const clientId = searchParams.get("clientId");
@@ -71,10 +74,7 @@ export default function SyncLogsPage() {
 
       try {
         const params = new URLSearchParams({ clientId });
-        const res = await fetch(`/api/sync-logs?${params.toString()}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const res = await fetchAnalytics(userId, `/api/sync-logs?${params.toString()}`);
         const data = await res.json();
 
         if (!res.ok) {
@@ -101,7 +101,7 @@ export default function SyncLogsPage() {
     fetchLogs();
 
     return () => controller.abort();
-  }, [status, clientId]);
+  }, [status, userId, clientId]);
 
   return (
     <div className="flex min-h-screen min-w-0 bg-canvas">
