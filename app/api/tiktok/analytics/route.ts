@@ -1,6 +1,6 @@
 import { canAccessClient } from "@/lib/auth/permissions";
 import { decryptTikTokToken } from "@/lib/tiktok-ads";
-import { getOrganicCredentials, organicRequest, tiktokOrganicConfig } from "@/lib/tiktok-organic";
+import { getOrganicCredentials, organicRequest, TikTokOrganicApiError, tiktokOrganicConfig } from "@/lib/tiktok-organic";
 
 type Row = Record<string, unknown>;
 
@@ -17,6 +17,15 @@ const label = (value: unknown) => typeof value === "string" ? value : "";
 function validDate(value: string) {
   const parsed = Date.parse(value);
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(parsed) && dateKey(parsed) === value;
+}
+
+function audienceIssue(section: string, reason: unknown) {
+  if (reason instanceof TikTokOrganicApiError) {
+    const code = reason.code ? `code ${reason.code}` : `HTTP ${reason.status}`;
+    const reference = reason.requestId ? `, request ${reason.requestId}` : "";
+    return `TikTok could not load ${section} (${code}${reference}).`;
+  }
+  return `TikTok could not load ${section}. Try again.`;
 }
 
 export async function GET(request: Request) {
@@ -49,11 +58,36 @@ export async function GET(request: Request) {
       const params = new URLSearchParams({ business_id: account.openId, fields: JSON.stringify(fields), ...extra });
       return organicRequest<T>(`${path}?${params}`, { headers: { "Access-Token": token } });
     };
-    const fields = audience
-      ? ["followers_count", "daily_new_followers", "audience_ages", "audience_genders", "audience_countries", "audience_cities"]
-      : ["video_views", "profile_views", "likes", "comments", "shares"];
+    const range = { start_date: start, end_date: end };
+    const breakdowns = [
+      ["Age", "audience_ages", "age"],
+      ["Gender", "audience_genders", "gender"],
+      ["Countries", "audience_countries", "country"],
+      ["Cities", "audience_cities", "city_name"],
+    ];
+    const sections = [
+      { name: "follower count", fields: ["followers_count"] },
+      { name: "daily follower growth", fields: ["daily_new_followers"], range },
+      { name: "follower demographics", fields: breakdowns.map(([, field]) => field) },
+    ];
+    const loadAudience = async () => {
+      const results = await Promise.allSettled(sections.map(({ fields, range }) =>
+        read<Row>("/business/get/", fields, range),
+      ));
+      const profile: Row = {};
+      const issues: string[] = [];
+      for (const [index, result] of results.entries()) {
+        if (result.status === "fulfilled") Object.assign(profile, result.value);
+        else issues.push(audienceIssue(sections[index].name, result.reason));
+      }
+      // The growth query is the only one whose daily rows use the selected range.
+      const growth = results[1];
+      profile.metrics = growth.status === "fulfilled" ? growth.value.metrics : undefined;
+      return { profile, issues };
+    };
     const [profileResult, postResult] = await Promise.allSettled([
-      read<Row>("/business/get/", fields, { start_date: start, end_date: end }),
+      audience ? loadAudience() : read<Row>("/business/get/", ["video_views", "profile_views", "likes", "comments", "shares"], range)
+        .then(profile => ({ profile, issues: [] as string[] })),
       audience ? Promise.resolve(null) : read<Row>("/business/video/list/",
         ["item_id", "caption", "create_time", "thumbnail_url", "video_views", "likes", "comments", "shares"],
         { max_count: "20" }),
@@ -61,7 +95,10 @@ export async function GET(request: Request) {
     if (profileResult.status === "rejected") {
       return Response.json({ error: "TikTok could not load account insights. Confirm analytics is enabled in TikTok and reconnect if access has expired." }, { status: 502 });
     }
-    const profile = profileResult.value;
+    const { profile, issues } = profileResult.value;
+    if (audience && issues.length === sections.length) {
+      return Response.json({ error: issues.join(" ") }, { status: 502 });
+    }
     const daily = rows(profile.metrics)
       .filter((row) => typeof row.date === "string" && validDate(row.date) && row.date >= start && row.date <= end)
       .map((row) => ({
@@ -70,12 +107,7 @@ export async function GET(request: Request) {
         newFollowers: number(row.daily_new_followers),
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
-    const breakdowns = [
-      ["Age", "audience_ages", "age"],
-      ["Gender", "audience_genders", "gender"],
-      ["Countries", "audience_countries", "country"],
-      ["Cities", "audience_cities", "city_name"],
-    ].map(([title, field, key]) => ({
+    const audienceBreakdowns = breakdowns.map(([title, field, key]) => ({
       title,
       values: rows(profile[field]).flatMap((row) => {
         const percentage = number(row.percentage);
@@ -84,7 +116,8 @@ export async function GET(request: Request) {
     }));
     const posts = postResult.status === "fulfilled" ? rows(postResult.value?.videos) : [];
     return Response.json({
-      start, end, daily, followers: number(profile.followers_count), breakdowns,
+      start, end, daily, followers: number(profile.followers_count), breakdowns: audienceBreakdowns,
+      ...(issues.length ? { warning: issues.join(" ") } : {}),
       postsUnavailable: postResult.status === "rejected",
       posts: posts.filter((post) => label(post.item_id)).map((post) => ({
         id: label(post.item_id), caption: label(post.caption), createdAt: number(post.create_time),

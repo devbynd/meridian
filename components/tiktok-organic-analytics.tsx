@@ -25,6 +25,7 @@ type Analytics = {
   end: string;
   daily: DailyMetric[];
   followers: number | null;
+  warning?: string;
   breakdowns: { title: string; values: { label: string; percentage: number }[] }[];
   postsUnavailable: boolean;
   posts: Post[];
@@ -136,6 +137,9 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
       <p className="text-sm text-muted">
         TikTok daily insights · {data.start} to {data.end} (UTC). Totals use days reported by TikTok.
       </p>
+      {data.warning && (
+        <p role="status" className="rounded-lg bg-warning-wash p-3 text-sm text-warning">{data.warning}</p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Metric title="Current followers" value={data.followers} />
         <Metric title="New followers in range" value={total(data.daily, "newFollowers")} />
