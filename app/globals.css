@@ -617,7 +617,38 @@ html[data-theme="light"] .studio-funnel-stages li:nth-child(4) { background: var
 .studio-tiktok-growth-chart { height: 158px; margin-top: 8px; }
 .studio-tiktok-follower-kpis > .studio-overview-metric { min-height: 88px; padding-block: 12px; }
 .studio-tiktok-demographics-grid > .studio-audience-breakdown { padding: 14px 16px; }
-.studio-tiktok-demographic-scroll[tabindex] { max-height: 8.5rem; overflow-y: auto; scrollbar-gutter: stable; padding-inline-end: 6px; }
+.studio-tiktok-age-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 12px; }
+.studio-tiktok-age-donut { position: relative; flex: 0 0 120px; height: 120px; }
+.studio-tiktok-age-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .68rem; color: var(--studio-muted); pointer-events: none; }
+.studio-tiktok-age-center strong { color: var(--studio-ink); font-size: 1.25rem; line-height: 1.2; }
+.studio-tiktok-share-list { display: grid; gap: 5px; font-size: .78rem; }
+.studio-tiktok-age-layout > .studio-tiktok-share-list { flex: 1 1 90px; }
+.studio-tiktok-share-list li { display: flex; justify-content: space-between; gap: 8px; }
+.studio-tiktok-share-list strong, .studio-tiktok-gender-chart strong, .studio-tiktok-city-bars strong { font-variant-numeric: tabular-nums; }
+.studio-tiktok-gender-chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 14px; gap: 8px; text-align: center; font-size: .75rem; }
+.studio-tiktok-gender-plot { display: flex; align-items: end; justify-content: center; height: 100px; padding-top: 17px; border-bottom: 1px solid var(--studio-edge); }
+.studio-tiktok-gender-plot > div { position: relative; width: min(55%, 54px); }
+.studio-tiktok-gender-plot strong { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.studio-tiktok-gender-bar { display: block; height: 100%; border-radius: 4px 4px 0 0; background: var(--studio-accent); }
+.studio-tiktok-gender-bar[data-color="1"] { background: var(--studio-accent-end); }
+.studio-tiktok-gender-bar[data-color="2"] { background: var(--studio-muted); }
+.studio-tiktok-gender-label { display: block; margin-top: 4px; overflow-wrap: anywhere; color: var(--studio-muted); }
+.studio-tiktok-country-map { height: 136px; margin-top: 10px; }
+.studio-tiktok-country-cell { --country-fill: var(--studio-accent-end); --country-ink: #241815; }
+.studio-tiktok-country-cell[data-tone="0"] { --country-fill: #c8331f; --country-ink: #fff; }
+.studio-tiktok-country-cell[data-tone="2"] { --country-fill: #ffb66c; }
+.studio-tiktok-country-cell[data-tone="3"] { --country-fill: var(--studio-accent); }
+.studio-tiktok-country-cell[data-tone="other"] { --country-fill: var(--studio-sunken); --country-ink: var(--studio-ink); }
+.studio-tiktok-country-cell rect { fill: var(--country-fill); }
+.studio-tiktok-country-cell text { fill: var(--country-ink); font-size: .68rem; }
+.studio-tiktok-country-cell .studio-tiktok-country-value { font-size: .82rem; font-weight: 700; }
+.studio-tiktok-city-bars { display: grid; gap: 8px; margin-top: 12px; font-size: .75rem; }
+.studio-tiktok-city-bars li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(32px, 1.4fr) 5ch; align-items: center; gap: 8px; }
+.studio-tiktok-city-bars strong { text-align: right; }
+.studio-tiktok-city-track { height: 7px; border-radius: 99px; background: var(--studio-sunken); }
+.studio-tiktok-city-track > span { display: block; height: 100%; border-radius: inherit; background: var(--studio-accent); }
+.studio-tiktok-breakdown-details { margin-top: 9px; color: var(--studio-muted); font-size: .75rem; }
+.studio-tiktok-breakdown-details summary { cursor: pointer; color: var(--studio-accent-ink); width: fit-content; }
 
 @container tiktok-audience (min-width: 450px) {
   .studio-tiktok-demographics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -628,9 +659,6 @@ html[data-theme="light"] .studio-funnel-stages li:nth-child(4) { background: var
   .studio-tiktok-follower-kpis { grid-template-columns: minmax(0, 1fr); }
 }
 
-@container tiktok-audience (min-width: 940px) {
-  .studio-tiktok-demographics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
 .studio-traffic-panel, .studio-analytics-panel { box-shadow: var(--studio-card-shadow); }
 .studio-traffic-trend {
   --studio-traffic-rate: #f78fb2;

@@ -4,6 +4,8 @@ import { fetchAnalytics } from "@/lib/analytics-request-cache";
 
 import { useEffect, useRef, useState } from "react";
 import { Activity, BarChart3, CalendarDays, Eye, Globe, Heart, Layers, MapPin, Play, User, UserPlus, Users } from "lucide-react";
+import { Cell, Pie, PieChart, ResponsiveContainer, Treemap } from "recharts";
+import { ageColors } from "@/components/studio-overview-tiles";
 import FacebookPostCard from "@/components/FacebookPostCard";
 import { PerformanceContentInsights, PerformanceMetric, PerformanceTrend } from "@/components/studio-performance";
 import { PostStrip } from "@/components/studio-top-content";
@@ -60,65 +62,139 @@ function total(rows: DailyMetric[], metric: Exclude<keyof DailyMetric, "date">) 
 }
 
 const demographicIcons = { Age: BarChart3, Gender: Users, Countries: Globe, Cities: MapPin };
-const genderColors = ["var(--studio-accent)", "var(--studio-accent-end)", "var(--studio-muted)"];
 const followerShare = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
+const regionNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
 const ageStart = (label: string) => Number.parseInt(label, 10) || Number.MAX_SAFE_INTEGER;
+const shareWidth = (share: number) => Math.max(0, Math.min(1, share)) * 100 + "%";
+const countryName = (label: string) => /^[A-Z]{2}$/.test(label) ? regionNames.of(label) ?? label : label;
+type Shares = Breakdown["values"];
+
+function TikTokAgeChart({ values }: { values: Shares }) {
+  const ages = [...values].sort((a, b) => ageStart(a.label) - ageStart(b.label));
+  const leading = values.reduce((top, age) => age.percentage > top.percentage ? age : top);
+  return (
+    <div className="studio-tiktok-age-layout">
+      {leading.percentage > 0 && (
+        <div className="studio-tiktok-age-donut" aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 128, height: 128 }}>
+            <PieChart accessibilityLayer={false}>
+              <Pie data={ages} dataKey="percentage" innerRadius="68%" outerRadius="99%" stroke="var(--studio-tile)" strokeWidth={2} isAnimationActive={false}>
+                {ages.map(({ label }, index) => <Cell key={label} fill={ageColors[index % ageColors.length]} />)}
+              </Pie>
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="studio-tiktok-age-center">
+            <strong>{followerShare.format(leading.percentage)}</strong>
+            <span>Age {leading.label}</span>
+          </div>
+        </div>
+      )}
+      <ul className="studio-tiktok-share-list" role="list">
+        {ages.map(({ label, percentage }, index) => (
+          <li key={label}>
+            <span className="flex items-center gap-2">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-xs" style={{ backgroundColor: ageColors[index % ageColors.length] }} />
+              {label}
+            </span>
+            <strong>{followerShare.format(percentage)}</strong>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TikTokGenderChart({ values }: { values: Shares }) {
+  const max = Math.max(0, ...values.map(({ percentage }) => percentage));
+  return (
+    <ul className="studio-tiktok-gender-chart" role="list">
+      {values.map(({ label, percentage }, index) => (
+        <li key={label}>
+          <div className="studio-tiktok-gender-plot">
+            <div style={{ height: shareWidth(max ? percentage / max : 0) }}>
+              <strong>{followerShare.format(percentage)}</strong>
+              <span aria-hidden="true" className="studio-tiktok-gender-bar" data-color={index % 3} />
+            </div>
+          </div>
+          <span className="studio-tiktok-gender-label">{label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TikTokCountryChart({ values }: { values: Shares }) {
+  const countries = values.map(({ label, percentage }) => ({
+    name: label.toLowerCase() === "others" ? "All other countries" : countryName(label),
+    value: percentage,
+    isOther: label.toLowerCase() === "others",
+  }));
+
+  return (
+    <>
+      {countries.some(({ value }) => value > 0) && (
+        <div className="studio-tiktok-country-map" aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 400, height: 136 }}>
+            <Treemap data={countries} dataKey="value" isAnimationActive={false} content={({ x, y, width, height, name, value, depth, index, isOther }) => {
+              if (depth === 0 || width <= 0 || height <= 0) return <g />;
+              return (
+                <svg x={x} y={y} width={width} height={height} overflow="hidden" className="studio-tiktok-country-cell" data-tone={isOther ? "other" : index % 4}>
+                  <title>{name} · {followerShare.format(value)}</title>
+                  <rect x={1} y={1} width={Math.max(0, width - 2)} height={Math.max(0, height - 2)} rx={3} />
+                  {width >= 58 && height >= 21 && <text x={8} y={height >= 40 ? 18 : 15} className="studio-tiktok-country-value">{followerShare.format(value)}</text>}
+                  {width >= 75 && height >= 40 && <text x={8} y={32}>{name}</text>}
+                </svg>
+              );
+            }} />
+          </ResponsiveContainer>
+        </div>
+      )}
+      <details className="studio-tiktok-breakdown-details">
+        <summary>View all countries</summary>
+        <ul className="studio-tiktok-share-list mt-2" role="list">
+          {countries.map(({ name, value }) => <li key={name}><span>{name}</span><strong>{followerShare.format(value)}</strong></li>)}
+        </ul>
+      </details>
+    </>
+  );
+}
+
+function TikTokCityBars({ values, max }: { values: Shares; max: number }) {
+  return (
+    <ul className="studio-tiktok-city-bars" role="list">
+      {values.map(({ label, percentage }) => (
+        <li key={label}>
+          <span className="wrap-anywhere">{label}</span>
+          <span className="studio-tiktok-city-track" aria-hidden="true">
+            <span style={{ width: shareWidth(max ? percentage / max : 0) }} />
+          </span>
+          <strong>{followerShare.format(percentage)}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function TikTokFollowerDemographics({ title, values }: Breakdown) {
   const Icon = demographicIcons[title as keyof typeof demographicIcons] ?? Users;
-  const rows = title === "Age"
-    ? [...values].sort((a, b) => ageStart(a.label) - ageStart(b.label))
-    : values;
-  const scrollable = rows.length > 5;
-
+  const maxCityShare = Math.max(0, ...values.map(({ percentage }) => percentage));
   return (
     <section className="studio-tile studio-audience-breakdown">
       <h3><Icon size={16} aria-hidden="true" />{title}</h3>
-      {title === "Gender" ? (
-        <div className="mt-4 grid gap-3">
-          <div className="studio-audience-split-track" aria-hidden="true">
-            {rows.map(({ label, percentage }, index) => (
-              <span key={label} style={{
-                width: `${Math.max(0, percentage) * 100}%`,
-                flexBasis: "auto",
-                backgroundColor: genderColors[index % genderColors.length],
-              }} />
-            ))}
-          </div>
-          <dl className="grid gap-2 text-sm">
-            {rows.map(({ label, percentage }, index) => (
-              <div className="flex items-baseline justify-between gap-2" key={label}>
-                <dt className="flex min-w-0 items-center gap-2 break-words">
-                  <span aria-hidden="true" className="size-2 shrink-0 rounded-xs" style={{ backgroundColor: genderColors[index % genderColors.length] }} />
-                  {label}
-                </dt>
-                <dd className="shrink-0 font-semibold tabular-nums">{followerShare.format(percentage)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ) : (
-        <div
-          className="studio-tiktok-demographic-scroll mt-3"
-          tabIndex={scrollable ? 0 : undefined}
-          role={scrollable ? "region" : undefined}
-          aria-label={scrollable ? `${title} breakdown` : undefined}
-        >
-          <ul className="grid gap-2" role="list">
-            {rows.map(({ label, percentage }) => (
-              <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1 text-xs leading-4" key={label}>
-                <span className="wrap-anywhere">{label}</span>
-                <strong className="font-semibold tabular-nums">
-                  {followerShare.format(percentage)}
-                </strong>
-                <span className="col-span-2 h-1 overflow-hidden rounded-full bg-sunken" aria-hidden="true">
-                  <span className="block h-full rounded-full bg-coral" style={{ width: `${Math.max(0, Math.min(1, percentage)) * 100}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {title === "Age" ? <TikTokAgeChart values={values} />
+        : title === "Gender" ? <TikTokGenderChart values={values} />
+        : title === "Countries" ? <TikTokCountryChart values={values} />
+        : (
+          <>
+            <TikTokCityBars values={values.slice(0, 4)} max={maxCityShare} />
+            {values.length > 4 && (
+              <details className="studio-tiktok-breakdown-details">
+                <summary>View more cities</summary>
+                <TikTokCityBars values={values.slice(4)} max={maxCityShare} />
+              </details>
+            )}
+          </>
+        )}
     </section>
   );
 }
