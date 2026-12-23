@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics, invalidateAnalytics } from "@/lib/analytics-request-cache";
+
 export const dynamic = "force-dynamic";
 
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
@@ -85,7 +87,8 @@ function statusClass(status?: string) {
 }
 
 function AdsPageContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -138,10 +141,7 @@ function AdsPageContent() {
         params.set("end", appliedEnd);
       }
 
-      const response = await fetch(
-        `/api/meta/ads-breakdown?${params.toString()}`,
-        { cache: "no-store" },
-      );
+      const response = await fetchAnalytics(userId, `/api/meta/ads-breakdown?${params.toString()}`);
       const data = await response.json();
 
       if (!response.ok || data.error) {
@@ -170,7 +170,7 @@ function AdsPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, appliedStart, appliedEnd, datePreset]);
+  }, [status, userId, clientId, appliedStart, appliedEnd, datePreset]);
 
   useEffect(() => {
     void loadCampaigns();
@@ -211,6 +211,7 @@ function AdsPageContent() {
 
       setSyncMessage(data.message || "Ads data synced successfully.");
       setLastUpdated(data.lastSyncedAt || new Date().toISOString());
+      invalidateAnalytics(clientId);
       await loadCampaigns();
     } catch (requestError) {
       setSyncMessage(

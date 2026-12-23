@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics, invalidateAnalytics } from "@/lib/analytics-request-cache";
+
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -272,7 +274,8 @@ function TrafficTrendChart({
 }
 
 function TrafficPageContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -450,9 +453,7 @@ function TrafficPageContent() {
     setError("");
 
     try {
-      const res = await fetch(
-        `/api/ga4/traffic-acquisition?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}&trafficType=${trafficType}&source=${encodeURIComponent(selectedSource)}&medium=${encodeURIComponent(selectedMedium)}`,
-      );
+      const res = await fetchAnalytics(userId, `/api/ga4/traffic-acquisition?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}&trafficType=${trafficType}&source=${encodeURIComponent(selectedSource)}&medium=${encodeURIComponent(selectedMedium)}`);
 
       const data = await readJsonSafe<TrafficAcquisitionApiResponse>(res);
 
@@ -478,6 +479,7 @@ function TrafficPageContent() {
     }
   }, [
     status,
+    userId,
     clientId,
     appliedStartDate,
     appliedEndDate,
@@ -512,6 +514,7 @@ function TrafficPageContent() {
       const data = await readJsonSafe<TrafficSyncApiResponse>(res);
 
       setLastUpdated(data.lastSyncedAt || new Date().toISOString());
+      invalidateAnalytics(clientId);
       await loadTrafficAcquisition();
     } catch (syncError) {
       setError(

@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 import { downloadReportPdf } from "@/lib/report-pdf";
 import { useSession } from "next-auth/react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -201,7 +203,8 @@ function summarize(
 }
 
 function CampaignReportContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
@@ -272,10 +275,7 @@ function CampaignReportContent() {
     setError("");
     try {
       const query = new URLSearchParams({ clientId, start, end, campaignId });
-      const response = await fetch(
-        `/api/meta/ads-breakdown?${query.toString()}`,
-        { cache: "no-store" },
-      );
+      const response = await fetchAnalytics(userId, `/api/meta/ads-breakdown?${query.toString()}`);
       const data = await response.json();
       if (!response.ok || data.error) {
         throw new Error(data.error || "Unable to load campaign report.");
@@ -306,7 +306,7 @@ function CampaignReportContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, campaignId, start, end]);
+  }, [status, userId, clientId, campaignId, start, end]);
 
   useEffect(() => {
     void loadReport();

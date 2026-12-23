@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 export const dynamic = "force-dynamic";
 
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
@@ -228,7 +230,8 @@ function statusClass(value?: string | null) {
 }
 
 function CampaignDetailContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const route = useParams<{ campaignId: string }>();
   const search = useSearchParams();
@@ -282,10 +285,7 @@ function CampaignDetailContent() {
         start: appliedStart,
         end: appliedEnd,
       });
-      const response = await fetch(
-        `/api/tiktok-ads/campaigns/${encodeURIComponent(route.campaignId)}?${params}`,
-        { cache: "no-store" },
-      );
+      const response = await fetchAnalytics(userId, `/api/tiktok-ads/campaigns/${encodeURIComponent(route.campaignId)}?${params}`);
       const data = await response.json();
       if (!response.ok || data.error)
         throw new Error(data.error || "Unable to load campaign.");
@@ -322,7 +322,7 @@ function CampaignDetailContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, route.campaignId, appliedStart, appliedEnd]);
+  }, [status, userId, clientId, route.campaignId, appliedStart, appliedEnd]);
   useEffect(() => {
     void load();
   }, [load]);

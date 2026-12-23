@@ -1,4 +1,6 @@
 "use client";
+
+import { fetchAnalytics, invalidateAnalytics } from "@/lib/analytics-request-cache";
 import { ratePresentation } from "@/lib/meta/engagement-rate";
 
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
@@ -172,7 +174,8 @@ const getPresetRange = (days: number) => {
 };
 
 function DashboardPageContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -384,13 +387,13 @@ function DashboardPageContent() {
     const metricsUrl = `/api/meta/metrics?${metricsParams.toString()}`;
 
     const requests: Promise<any>[] = [
-      fetch(pageUrl).then(readJsonSafe),
-      fetch(metricsUrl).then(readJsonSafe),
+      fetchAnalytics(userId, pageUrl).then(readJsonSafe),
+      fetchAnalytics(userId, metricsUrl).then(readJsonSafe),
     ];
 
     if (platform === "instagram" && appliedStartDate && appliedEndDate) {
       requests.push(
-        fetch(
+        fetchAnalytics(userId,
           `/api/meta/instagram-period-totals?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}`,
         ).then(readJsonOptional),
       );
@@ -505,6 +508,7 @@ function DashboardPageContent() {
     appliedEndDate,
     datePreset,
     dataVersion,
+    userId,
     setFeed,
   ]);
 
@@ -713,6 +717,7 @@ function DashboardPageContent() {
         console.error("Meta sync failed:", data.error || data);
         return;
       }
+      invalidateAnalytics(clientId);
       setDataVersion((version) => version + 1);
     } catch (error) {
       setConnectionIssue(
@@ -780,6 +785,7 @@ function DashboardPageContent() {
           console.error("Meta backfill failed:", result.error || result);
         }
       });
+      invalidateAnalytics(clientId);
       setDataVersion((version) => version + 1);
     } catch (error) {
       console.error("Meta backfill failed:", error);
@@ -837,6 +843,7 @@ function DashboardPageContent() {
           }),
         });
         await readJsonSafe(response);
+        invalidateAnalytics(clientId);
         setDataVersion((version) => version + 1);
       } catch (error) {
         const message =
@@ -896,6 +903,7 @@ function DashboardPageContent() {
         }),
       });
       await readJsonSafe(response);
+      invalidateAnalytics(clientId);
       setDataVersion((version) => version + 1);
     } catch (error) {
       console.error("Instagram history backfill failed:", error);

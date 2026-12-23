@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 export const dynamic = "force-dynamic";
 
 import { useSession } from "next-auth/react";
@@ -183,7 +185,8 @@ function normalizeBreakdown(row: any, kind: "adGroup" | "ad"): Breakdown {
 }
 
 function CampaignReportContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const route = useParams<{ campaignId: string }>();
   const search = useSearchParams();
@@ -248,10 +251,7 @@ function CampaignReportContent() {
     setError("");
     try {
       const params = new URLSearchParams({ clientId, start, end });
-      const response = await fetch(
-        `/api/tiktok-ads/campaigns/${encodeURIComponent(campaignId)}?${params}`,
-        { cache: "no-store" },
-      );
+      const response = await fetchAnalytics(userId, `/api/tiktok-ads/campaigns/${encodeURIComponent(campaignId)}?${params}`);
       const data = await response.json();
       if (!response.ok || data.error)
         throw new Error(data.error || "Unable to load campaign report.");
@@ -279,7 +279,7 @@ function CampaignReportContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, campaignId, start, end]);
+  }, [status, userId, clientId, campaignId, start, end]);
   useEffect(() => {
     void load();
   }, [load]);

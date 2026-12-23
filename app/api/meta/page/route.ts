@@ -253,8 +253,10 @@ export async function GET(request: Request) {
     }
 
     if (platform === "instagram") {
-      const page = await getInstagramBasicInfo(asset.assetId, accessToken);
-      const postsData = await getInstagramPosts(asset.assetId, accessToken);
+      const [page, postsData] = await Promise.all([
+        getInstagramBasicInfo(asset.assetId, accessToken),
+        getInstagramPosts(asset.assetId, accessToken),
+      ]);
 
       return Response.json({
         page: page?.error ? null : page,

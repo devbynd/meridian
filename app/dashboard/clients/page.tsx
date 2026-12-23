@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics, clearDashboardCache } from "@/lib/analytics-request-cache";
+
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import ClientsSkeleton from "@/components/skeletons/ClientsSkeleton";
 import { useSession } from "next-auth/react";
@@ -82,6 +84,7 @@ function clientHealth(assets: ClientSource[] = []) {
 
 function ClientsPageContent() {
   const { status, data: session } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const isAdmin = (session?.user as { role?: string } | undefined)?.role === "admin";
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -139,16 +142,17 @@ function ClientsPageContent() {
       fetchClients();
       const refreshAfterConnect = () => {
         if (facebookConnectStarted.current) {
-          void fetchClients();
+          void fetchClients(true);
         }
       };
       window.addEventListener("focus", refreshAfterConnect);
       return () => window.removeEventListener("focus", refreshAfterConnect);
     }
-  }, [status, isAdmin]);
+  }, [status, isAdmin, userId]);
 
-  const fetchClients = async () => {
-    const res = await fetch(isAdmin ? "/api/clients?includeArchived=1" : "/api/clients");
+  const fetchClients = async (refresh = false) => {
+    if (refresh) clearDashboardCache();
+    const res = await fetchAnalytics(userId, isAdmin ? "/api/clients?includeArchived=1" : "/api/clients");
     const data = await res.json();
     setClients(data.clients || []);
     setLoading(false);
@@ -221,7 +225,7 @@ function ClientsPageContent() {
     } else {
       setNewClientName("");
       setShowForm(false);
-      fetchClients();
+      fetchClients(true);
     }
 
     setAdding(false);
@@ -253,7 +257,7 @@ function ClientsPageContent() {
 
       setEditingClient(null);
 
-      fetchClients();
+      fetchClients(true);
     } catch (err) {
       console.error(err);
       setError("Failed to update client");
@@ -275,6 +279,7 @@ function ClientsPageContent() {
         body: JSON.stringify({ status: nextStatus }),
       });
       if (!res.ok) throw new Error("Unable to update client status. Please try again.");
+      clearDashboardCache();
       setClients((previous) => previous.map((item) =>
         item.id === client.id ? { ...item, status: nextStatus } : item,
       ));
@@ -306,7 +311,7 @@ function ClientsPageContent() {
       return;
     }
 
-    fetchClients();
+    fetchClients(true);
   };
 
   const handleRemoveAsset = async (assetId: string) => {
@@ -336,7 +341,7 @@ function ClientsPageContent() {
         assets: updatedAssets,
       });
 
-      fetchClients();
+      fetchClients(true);
     } catch {
       setError("Failed to remove asset");
     }

@@ -1,4 +1,6 @@
 "use client";
+
+import { fetchAnalytics, invalidateAnalytics } from "@/lib/analytics-request-cache";
 import { ratePresentation } from "@/lib/meta/engagement-rate";
 import { useTopContent } from "@/components/studio-top-content";
 import { postEngagement } from "@/components/FacebookPostCard";
@@ -126,14 +128,16 @@ const getSharedCoverage = (
 };
 
 function PerformancePageContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const clientId = searchParams.get("clientId");
   const requestedPlatform = searchParams.get("platform");
   const showTikTok = requestedPlatform === "tiktok";
-  const tiktokConnection = useTikTokConnection(clientId)?.connection;
+  const tiktokStatus = useTikTokConnection(clientId);
+  const tiktokConnection = tiktokStatus?.connection;
   const requestedStart = searchParams.get("start");
   const requestedEnd = searchParams.get("end");
   const hasRequestedRange = Boolean(requestedStart && requestedEnd &&
@@ -245,16 +249,16 @@ function PerformancePageContent() {
     setAvailabilityByMetric({});
 
     const requests: Promise<Response>[] = [
-      fetch(`/api/meta/page?clientId=${clientId}&platform=${platform}`),
+      fetchAnalytics(userId, `/api/meta/page?clientId=${clientId}&platform=${platform}`),
 
-      fetch(
+      fetchAnalytics(userId,
         `/api/meta/metrics?includeRate=1&clientId=${clientId}&platform=${platform}&start=${appliedStartDate}&end=${appliedEndDate}`,
       ),
     ];
 
     if (platform === "instagram") {
       requests.push(
-        fetch(
+        fetchAnalytics(userId,
           `/api/meta/instagram-period-totals?clientId=${clientId}&start=${appliedStartDate}&end=${appliedEndDate}`,
         ),
       );
@@ -356,6 +360,7 @@ function PerformancePageContent() {
     appliedEndDate,
     datePreset,
     dataVersion,
+    userId,
     setFeed,
     showTikTok,
   ]);
@@ -480,6 +485,7 @@ function PerformancePageContent() {
       if (!response.ok) {
         throw new Error(data?.error || "Facebook history backfill failed.");
       }
+      invalidateAnalytics(clientId);
       setDataVersion((version) => version + 1);
     } catch (error) {
       const message =
@@ -821,7 +827,8 @@ function PerformancePageContent() {
           </header>
 
           {showTikTok && clientId ? (
-            <TikTokOrganicAnalytics clientId={clientId} view="performance"
+            <TikTokOrganicAnalytics clientId={clientId} userId={userId}
+              accountVersion={tiktokStatus && (tiktokConnection?.connected ? tiktokConnection.account?.updatedAt ?? null : null)} view="performance"
               start={isAllTime ? undefined : appliedStartDate} end={isAllTime ? undefined : appliedEndDate} />
           ) : status === "loading" || loading ? <PerformanceSkeleton contentOnly /> : (
           <>

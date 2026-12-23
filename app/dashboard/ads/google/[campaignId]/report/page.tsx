@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 export const dynamic = "force-dynamic";
 
 import { downloadReportPdf } from "@/lib/report-pdf";
@@ -109,7 +111,8 @@ function parseMetricList(raw: string | null, fallback: Metric[]) {
 }
 
 function GoogleCampaignReportContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const route = useParams<{ campaignId: string }>();
   const search = useSearchParams();
@@ -171,10 +174,7 @@ function GoogleCampaignReportContent() {
     setError("");
     try {
       const params = new URLSearchParams({ clientId, start, end });
-      const response = await fetch(
-        `/api/google-ads/campaigns/${encodeURIComponent(campaignId)}?${params}`,
-        { cache: "no-store" },
-      );
+      const response = await fetchAnalytics(userId, `/api/google-ads/campaigns/${encodeURIComponent(campaignId)}?${params}`);
       const data = await response.json();
       if (!response.ok || data.error)
         throw new Error(data.error || "Unable to load campaign report.");
@@ -199,7 +199,7 @@ function GoogleCampaignReportContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, campaignId, start, end]);
+  }, [status, userId, clientId, campaignId, start, end]);
 
   useEffect(() => {
     void load();

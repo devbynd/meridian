@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 import { downloadReportPdf } from "@/lib/report-pdf";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -88,7 +90,8 @@ function formatDuration(seconds: number) {
 }
 
 function TrafficAcquisitionReportContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const searchParams = useSearchParams();
   const reportRef = useRef<HTMLDivElement>(null);
@@ -154,10 +157,7 @@ function TrafficAcquisitionReportContent() {
         source,
         medium,
       });
-      const response = await fetch(
-        `/api/ga4/traffic-acquisition?${params.toString()}`,
-        { cache: "no-store" },
-      );
+      const response = await fetchAnalytics(userId, `/api/ga4/traffic-acquisition?${params.toString()}`);
       const data = await response.json();
       if (!response.ok || data.error) {
         throw new Error(data.error || "Unable to load report data.");
@@ -176,7 +176,7 @@ function TrafficAcquisitionReportContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, start, end, trafficType, source, medium]);
+  }, [status, userId, clientId, start, end, trafficType, source, medium]);
 
   useEffect(() => {
     void loadReport();

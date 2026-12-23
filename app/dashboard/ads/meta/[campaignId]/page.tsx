@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 export const dynamic = "force-dynamic";
 
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
@@ -348,7 +350,8 @@ function buildSummary(
 }
 
 function CampaignDetailContent() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams();
@@ -440,10 +443,7 @@ function CampaignDetailContent() {
         end: appliedEndDate,
         campaignId,
       });
-      const response = await fetch(
-        `/api/meta/ads-breakdown?${query.toString()}`,
-        { cache: "no-store" },
-      );
+      const response = await fetchAnalytics(userId, `/api/meta/ads-breakdown?${query.toString()}`);
       const data = await response.json();
 
       if (!response.ok || data.error) {
@@ -482,7 +482,7 @@ function CampaignDetailContent() {
     } finally {
       setLoading(false);
     }
-  }, [status, clientId, campaignId, appliedStartDate, appliedEndDate]);
+  }, [status, userId, clientId, campaignId, appliedStartDate, appliedEndDate]);
 
   useEffect(() => {
     void loadCampaign();

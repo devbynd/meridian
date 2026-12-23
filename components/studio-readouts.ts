@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
 
 export const studioCompact = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -9,8 +11,10 @@ export const studioCompact = new Intl.NumberFormat("en-US", {
 export const studioNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 export function useStudioResource<T>(path: string | null, revision = 0) {
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const [result, setResult] = useState<{ request: string; value: T | null } | null>(null);
-  const request = path ? `${path}:${revision}` : null;
+  const request = path && status === "authenticated" ? JSON.stringify([userId, path, revision]) : null;
 
   useEffect(() => {
     if (!path || !request) return;
@@ -18,7 +22,7 @@ export function useStudioResource<T>(path: string | null, revision = 0) {
 
     async function load() {
       try {
-        const response = await fetch(path!, { signal: controller.signal, cache: "no-store" });
+        const response = await fetchAnalytics(userId, path!);
         const value = response.ok ? ((await response.json()) as T) : null;
         if (!controller.signal.aborted) setResult({ request: request!, value });
       } catch {
@@ -28,7 +32,7 @@ export function useStudioResource<T>(path: string | null, revision = 0) {
 
     void load();
     return () => controller.abort();
-  }, [path, request]);
+  }, [path, request, userId]);
 
   return {
     value: result?.request === request ? result.value : null,

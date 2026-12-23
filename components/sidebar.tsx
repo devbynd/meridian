@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchAnalytics } from "@/lib/analytics-request-cache";
+
 import {
   useEffect,
   useRef,
@@ -81,7 +83,8 @@ export default function Sidebar({
   headerTabs,
   headerActions,
 }: SidebarProps) {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id;
   const isAdmin = (session?.user as any)?.role === "admin";
   const accountName = session?.user?.name?.trim() || "User";
   const accountInitials = accountName
@@ -139,12 +142,14 @@ export default function Sidebar({
   }, [isCompactViewport, isMobileOpen]);
 
   useEffect(() => {
-    if (workspaces) return;
-    fetch("/api/clients")
+    if (workspaces || status !== "authenticated") return;
+    let active = true;
+    fetchAnalytics(userId, "/api/clients")
       .then((res) => res.json())
-      .then((data) => setClients(data.clients || []))
-      .catch(() => setClients([]));
-  }, [workspaces]);
+      .then((data) => { if (active) setClients(data.clients || []); })
+      .catch(() => { if (active) setClients([]); });
+    return () => { active = false; };
+  }, [workspaces, status, userId]);
 
   useEffect(() => {
     if (pathname === "/dashboard/ads" || pathname.startsWith("/dashboard/ads/")) {
