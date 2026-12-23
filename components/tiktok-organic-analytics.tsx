@@ -62,6 +62,8 @@ function total(rows: DailyMetric[], metric: Exclude<keyof DailyMetric, "date">) 
 }
 
 const demographicIcons = { Age: BarChart3, Gender: Users, Countries: Globe, Cities: MapPin };
+const demographicOrder = ["Gender", "Age", "Countries", "Cities"];
+const cityPreviewCount = 4;
 const followerShare = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 const regionNames = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
 const ageStart = (label: string) => Number.parseInt(label, 10) || Number.MAX_SAFE_INTEGER;
@@ -134,7 +136,7 @@ function TikTokCountryChart({ values }: { values: Shares }) {
     <>
       {countries.some(({ value }) => value > 0) && (
         <div className="studio-tiktok-country-map" aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 400, height: 156 }}>
+          <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 520, height: 200 }}>
             <Treemap data={countries} dataKey="value" isAnimationActive={false} content={({ x, y, width, height, name, value, depth, index, isOther }) => {
               if (depth === 0 || width <= 0 || height <= 0) return <g />;
               return (
@@ -150,7 +152,7 @@ function TikTokCountryChart({ values }: { values: Shares }) {
         </div>
       )}
       <details className="studio-tiktok-breakdown-details">
-        <summary>View all countries</summary>
+        <summary className="studio-secondary">View all countries</summary>
         <ul className="studio-tiktok-share-list mt-2" role="list">
           {countries.map(({ name, value }) => <li key={name}><span>{name}</span><strong>{followerShare.format(value)}</strong></li>)}
         </ul>
@@ -186,11 +188,11 @@ function TikTokFollowerDemographics({ title, values }: Breakdown) {
         : title === "Countries" ? <TikTokCountryChart values={values} />
         : (
           <>
-            <TikTokCityBars values={values.slice(0, 5)} max={maxCityShare} />
-            {values.length > 5 && (
+            <TikTokCityBars values={values.slice(0, cityPreviewCount)} max={maxCityShare} />
+            {values.length > cityPreviewCount && (
               <details className="studio-tiktok-breakdown-details">
-                <summary>View more cities</summary>
-                <TikTokCityBars values={values.slice(5)} max={maxCityShare} />
+                <summary className="studio-secondary">View more cities</summary>
+                <TikTokCityBars values={values.slice(cityPreviewCount)} max={maxCityShare} />
               </details>
             )}
           </>
@@ -242,7 +244,9 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
     );
   }
   if (view === "performance") return <TikTokPerformance key={requestKey} data={data} />;
-  const breakdowns = data.breakdowns.filter(({ values }) => values.length > 0);
+  const breakdowns = data.breakdowns
+    .filter(({ values }) => values.length > 0)
+    .sort((a, b) => demographicOrder.indexOf(a.title) - demographicOrder.indexOf(b.title));
   return (
     <div className="studio-tiktok-audience grid min-w-0 gap-4">
       <p className="text-sm text-muted">

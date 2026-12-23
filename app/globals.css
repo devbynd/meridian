@@ -616,27 +616,27 @@ html[data-theme="light"] .studio-funnel-stages li:nth-child(4) { background: var
 .studio-tiktok-growth-grid, .studio-tiktok-demographics-grid { grid-template-columns: minmax(0, 1fr); }
 .studio-tiktok-growth-chart { height: 158px; margin-top: 8px; }
 .studio-tiktok-follower-kpis > .studio-overview-metric { min-height: 88px; padding-block: 12px; }
-.studio-tiktok-demographics { width: min(100%, 1040px); margin-inline: auto; }
-.studio-tiktok-demographics-grid { display: grid; align-items: start; gap: 16px; margin-top: 12px; }
+.studio-tiktok-demographics { min-width: 0; }
+.studio-tiktok-demographics-grid { display: grid; gap: 16px; margin-top: 16px; }
 .studio-tiktok-demographics-grid > .studio-audience-breakdown { padding: clamp(16px, 2.6cqw, 22px); }
 .studio-tiktok-demographics-grid > .studio-audience-breakdown h3 svg { flex: none; }
-.studio-tiktok-age-layout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px clamp(14px, 2.2cqw, 30px); width: min(100%, 370px); min-height: 172px; margin: 14px auto 0; }
+.studio-tiktok-age-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 14px clamp(16px, 2.2cqw, 32px); margin-top: 18px; }
 .studio-tiktok-age-donut { position: relative; flex: 0 0 146px; height: 146px; }
 .studio-tiktok-age-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .75rem; color: var(--studio-muted); pointer-events: none; }
 .studio-tiktok-age-center strong { color: var(--studio-ink); font-size: 1.55rem; font-weight: 670; line-height: 1.15; letter-spacing: -.045em; }
 .studio-tiktok-share-list { display: grid; gap: 6px; font-size: .81rem; }
-.studio-tiktok-age-layout > .studio-tiktok-share-list { flex: 1 1 106px; max-width: 170px; }
+.studio-tiktok-age-layout > .studio-tiktok-share-list { flex: 1 1 106px; gap: 8px; }
 .studio-tiktok-share-list li { display: flex; justify-content: space-between; gap: 8px; }
 .studio-tiktok-share-list strong, .studio-tiktok-gender-chart strong, .studio-tiktok-city-bars strong { font-variant-numeric: tabular-nums; }
-.studio-tiktok-gender-chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: min(100%, 340px); margin: 14px auto 0; text-align: center; font-size: .81rem; }
-.studio-tiktok-gender-plot { display: flex; align-items: end; justify-content: center; height: 147px; padding-top: 24px; border-bottom: 1px solid var(--studio-edge); }
-.studio-tiktok-gender-plot > div { position: relative; width: min(56%, 56px); }
+.studio-tiktok-gender-chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 14px; text-align: center; font-size: .81rem; }
+.studio-tiktok-gender-plot { display: flex; align-items: end; justify-content: center; height: clamp(154px, 16cqw, 190px); padding-top: 24px; }
+.studio-tiktok-gender-plot > div { position: relative; width: min(56%, 64px); }
 .studio-tiktok-gender-plot strong { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .studio-tiktok-gender-bar { display: block; height: 100%; border-radius: 6px 6px 0 0; background: var(--studio-accent); }
 .studio-tiktok-gender-bar[data-color="1"] { background: var(--studio-accent-end); }
 .studio-tiktok-gender-bar[data-color="2"] { background: var(--studio-muted); }
 .studio-tiktok-gender-label { display: block; margin-top: 6px; overflow-wrap: anywhere; color: var(--studio-muted); }
-.studio-tiktok-country-map { height: 156px; margin-top: 14px; }
+.studio-tiktok-country-map { height: clamp(164px, 17cqw, 200px); margin-top: 14px; }
 .studio-tiktok-country-cell { --country-fill: var(--studio-accent-end); --country-ink: var(--studio-on-coral); }
 .studio-tiktok-country-cell[data-tone="0"] { --country-fill: var(--studio-accent); }
 .studio-tiktok-country-cell[data-tone="2"] { --country-fill: var(--studio-accent-wash); --country-ink: var(--studio-ink); }
@@ -645,13 +645,14 @@ html[data-theme="light"] .studio-funnel-stages li:nth-child(4) { background: var
 .studio-tiktok-country-cell rect { fill: var(--country-fill); }
 .studio-tiktok-country-cell text { fill: var(--country-ink); font-family: inherit; font-size: .75rem; }
 .studio-tiktok-country-cell .studio-tiktok-country-value { font-size: .94rem; font-weight: 670; font-variant-numeric: tabular-nums; }
-.studio-tiktok-city-bars { display: grid; gap: 4px; margin-top: 14px; font-size: .81rem; }
-.studio-tiktok-city-bars li { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(34px, 1fr) 6ch; align-items: center; column-gap: 10px; min-height: 28px; padding: 3px 8px; border-radius: 8px; background: var(--studio-sunken); }
+.studio-tiktok-city-bars { display: grid; gap: 8px; margin-top: 14px; font-size: .81rem; }
+.studio-tiktok-city-bars li { display: grid; grid-template-columns: minmax(0, clamp(88px, 12cqw, 145px)) minmax(32px, 1fr) 6ch; align-items: center; column-gap: 10px; min-height: 24px; }
 .studio-tiktok-city-bars strong { text-align: right; }
-.studio-tiktok-city-track { height: 7px; border-radius: 99px; background: var(--studio-edge); }
+.studio-tiktok-city-track { height: 12px; border-radius: 4px; background: var(--studio-sunken); }
 .studio-tiktok-city-track > span { display: block; height: 100%; border-radius: inherit; background: var(--studio-accent); }
-.studio-tiktok-breakdown-details { margin-top: 10px; color: var(--studio-muted); font-size: .78rem; }
-.studio-tiktok-breakdown-details summary { cursor: pointer; color: var(--studio-accent-ink); font-weight: 550; width: fit-content; }
+.studio-tiktok-breakdown-details { margin-top: 14px; color: var(--studio-muted); font-size: .78rem; }
+.studio-tiktok-breakdown-details summary { cursor: pointer; width: fit-content; }
+.studio-tiktok-breakdown-details > ul { max-height: 160px; overflow-y: auto; }
 
 @container tiktok-audience (min-width: 640px) {
   .studio-tiktok-demographics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
