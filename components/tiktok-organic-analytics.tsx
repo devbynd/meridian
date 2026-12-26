@@ -27,7 +27,6 @@ type Analytics = {
   start: string;
   end: string;
   daily: DailyMetric[];
-  followers: number | null;
   warning?: string;
   breakdowns: Breakdown[];
   postsUnavailable: boolean;
@@ -302,10 +301,11 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
       </div>
       <section className="studio-tile studio-analytics-chart-card studio-audience-growth">
         <header className="studio-overview-card-header">
-          <h2><TrendingUp size={17} aria-hidden="true" />Daily new followers</h2>
+          <h2><BarChart3 size={17} aria-hidden="true" />Daily new followers</h2>
         </header>
         {reportedDays > 0 ? (
           <StudioDailyChart
+            variant="bar"
             data={data.daily}
             dataKey="newFollowers"
             label="Daily new followers"

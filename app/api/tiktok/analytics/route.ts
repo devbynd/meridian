@@ -66,7 +66,6 @@ export async function GET(request: Request) {
       ["Cities", "audience_cities", "city_name"],
     ];
     const sections = [
-      { name: "follower count", fields: ["followers_count"] },
       { name: "daily follower growth", fields: ["daily_new_followers"], range },
       { name: "follower demographics", fields: breakdowns.map(([, field]) => field) },
     ];
@@ -81,7 +80,7 @@ export async function GET(request: Request) {
         else issues.push(audienceIssue(sections[index].name, result.reason));
       }
       // The growth query is the only one whose daily rows use the selected range.
-      const growth = results[1];
+      const [growth] = results;
       profile.metrics = growth.status === "fulfilled" ? growth.value.metrics : undefined;
       return { profile, issues };
     };
@@ -116,7 +115,7 @@ export async function GET(request: Request) {
     }));
     const posts = postResult.status === "fulfilled" ? rows(postResult.value?.videos) : [];
     return Response.json({
-      start, end, daily, followers: number(profile.followers_count), breakdowns: audienceBreakdowns,
+      start, end, daily, breakdowns: audienceBreakdowns,
       ...(issues.length ? { warning: issues.join(" ") } : {}),
       postsUnavailable: postResult.status === "rejected",
       posts: posts.filter((post) => label(post.item_id)).map((post) => ({
