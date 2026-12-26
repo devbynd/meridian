@@ -5,8 +5,11 @@ import { fetchAnalytics } from "@/lib/analytics-request-cache";
 import { useEffect, useId, useRef, useState } from "react";
 import { Activity, BarChart3, CalendarDays, Eye, Globe, Heart, Layers, MapPin, Play, TrendingUp, User, UserPlus, Users } from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Treemap } from "recharts";
+import Skeleton from "react-loading-skeleton";
 import { ageColors } from "@/components/studio-overview-tiles";
 import FacebookPostCard from "@/components/FacebookPostCard";
+import AudienceSkeleton from "@/components/skeletons/AudienceSkeleton";
+import PerformanceSkeleton from "@/components/skeletons/PerformanceSkeleton";
 import { PerformanceContentInsights, PerformanceMetric, PerformanceTrend } from "@/components/studio-performance";
 import { PostStrip } from "@/components/studio-top-content";
 import { StudioDailyChart } from "@/components/studio-daily-chart";
@@ -55,7 +58,7 @@ function display(value: number | null) {
   return value === null ? "—" : value.toLocaleString();
 }
 
-function total(rows: DailyMetric[], metric: Exclude<keyof DailyMetric, "date">) {
+export function totalTikTokMetric(rows: DailyMetric[], metric: Exclude<keyof DailyMetric, "date">) {
   const values = rows.flatMap((row) => row[metric] === null ? [] : [row[metric]]);
   return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
 }
@@ -69,6 +72,12 @@ const shareWidth = (share: number) => Math.max(0, Math.min(1, share)) * 100 + "%
 const countryName = (label: string) => /^[A-Z]{2}$/.test(label) ? regionNames.of(label) ?? label : label;
 const isOtherCountry = (label: string) => /^(all )?other(s| countries)?$/i.test(label);
 type Shares = Breakdown["values"];
+
+export function topTikTokCountry(breakdowns: Breakdown[]) {
+  const country = breakdowns.find(({ title }) => title === "Countries")?.values
+    .find(({ label, percentage }) => !isOtherCountry(label) && percentage > 0);
+  return country ? { name: countryName(country.label), share: followerShare.format(country.percentage) } : null;
+}
 
 function TikTokAgeChart({ values }: { values: Shares }) {
   const ages = [...values].sort((a, b) => ageStart(a.label) - ageStart(b.label));
@@ -225,14 +234,63 @@ function TikTokFollowerDemographics({ title, values }: Breakdown) {
   );
 }
 
-export default function TikTokOrganicAnalytics({ clientId, userId, accountVersion, view, start, end }: {
+function TikTokAnalyticsSkeleton({ view }: { view: "performance" | "audience" }) {
+  if (view === "performance") {
+    return (
+      <div className="grid min-w-0 gap-4">
+        <div className="studio-performance-notice bg-warning-wash" aria-hidden="true">
+          <Skeleton width="min(100%, 28rem)" />
+        </div>
+        <PerformanceSkeleton contentOnly />
+      </div>
+    );
+  }
+
+  return (
+    <div className="studio-tiktok-audience grid min-w-0 gap-4">
+      <div aria-hidden="true"><Skeleton width="min(100%, 28rem)" /></div>
+      <AudienceSkeleton contentOnly />
+      <div className="studio-tiktok-demographics" aria-hidden="true">
+        <Skeleton width="min(100%, 13rem)" height={16} />
+        <div className="studio-tiktok-demographics-grid">
+          <div className="studio-tile studio-audience-breakdown">
+            <Skeleton width={115} height={16} />
+            <div className="studio-tiktok-age-layout">
+              <Skeleton circle width={146} height={146} />
+              <div className="min-w-24 flex-1"><Skeleton count={5} height={12} /></div>
+            </div>
+          </div>
+          <div className="studio-tile studio-audience-breakdown">
+            <Skeleton width={125} height={16} />
+            <div className="studio-audience-split">
+              <Skeleton height={12} />
+              <Skeleton count={3} inline height={62} containerClassName="grid grid-cols-3 gap-2" />
+            </div>
+          </div>
+          <div className="studio-tile studio-audience-breakdown">
+            <Skeleton width={108} height={16} />
+            <div className="studio-tiktok-country-map"><Skeleton height="100%" /></div>
+          </div>
+          <div className="studio-tile studio-audience-breakdown">
+            <Skeleton width={84} height={16} />
+            <div className="mt-4"><Skeleton count={6} height={12} className="mb-3" /></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type TikTokAnalyticsRequest = {
   userId?: string;
   accountVersion: string | null | undefined;
   clientId: string;
   view: "performance" | "audience";
   start?: string;
   end?: string;
-}) {
+};
+
+export function useTikTokAnalytics({ clientId, userId, accountVersion, view, start, end }: TikTokAnalyticsRequest) {
   const params = new URLSearchParams({ clientId, view });
   if (start && end) {
     params.set("start", start);
@@ -257,7 +315,13 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
     return () => controller.abort();
   }, [query, requestKey, userId, accountVersion]);
 
-  if (result?.query !== requestKey) return <p className="studio-tile p-5 text-sm text-muted" role="status">Loading TikTok analytics…</p>;
+  return result?.query === requestKey ? result : undefined;
+}
+
+export default function TikTokOrganicAnalytics(request: TikTokAnalyticsRequest) {
+  const { clientId, view } = request;
+  const result = useTikTokAnalytics(request);
+  if (!result) return <TikTokAnalyticsSkeleton view={view} />;
   const data = result.data;
   if (!data) {
     return (
@@ -267,15 +331,14 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
       </div>
     );
   }
-  if (view === "performance") return <TikTokPerformance key={requestKey} data={data} />;
+  if (view === "performance") return <TikTokPerformance key={result.query} data={data} />;
   const breakdowns = data.breakdowns
     .filter(({ values }) => values.length > 0)
     .sort((a, b) => demographicOrder.indexOf(a.title) - demographicOrder.indexOf(b.title));
   const reportedDays = data.daily.filter(({ newFollowers }) => newFollowers !== null).length;
-  const newFollowers = total(data.daily, "newFollowers");
+  const newFollowers = totalTikTokMetric(data.daily, "newFollowers");
   const averageGrowth = newFollowers === null ? null : newFollowers / reportedDays;
-  const topCountry = breakdowns.find(({ title }) => title === "Countries")?.values
-    .find(({ label, percentage }) => !isOtherCountry(label) && percentage > 0);
+  const topCountry = topTikTokCountry(breakdowns);
   return (
     <div className="studio-tiktok-audience grid min-w-0 gap-4">
       <p className="text-sm text-muted">
@@ -295,8 +358,8 @@ export default function TikTokOrganicAnalytics({ clientId, userId, accountVersio
         <PerformanceMetric
           icon={Globe}
           label="Top follower country"
-          value={topCountry ? followerShare.format(topCountry.percentage) : display(null)}
-          hint={topCountry ? countryName(topCountry.label) + " · Current audience" : undefined}
+          value={topCountry?.share ?? display(null)}
+          hint={topCountry ? topCountry.name + " · Current audience" : undefined}
         />
       </div>
       <section className="studio-tile studio-analytics-chart-card studio-audience-growth">
@@ -337,33 +400,24 @@ const formatDate = (value: string) =>
 
 const postMetrics = ["views", "likes", "comments", "shares"] as const;
 const postMetricLabels = { views: "Views", likes: "Likes", comments: "Comments", shares: "Shares" };
-const interactionCount = ({ likes, comments, shares }: Post) =>
+export const tiktokInteractionCount = ({ likes, comments, shares }: Pick<Post, "likes" | "comments" | "shares">) =>
   likes === null || comments === null || shares === null ? null : likes + comments + shares;
 const isTikTokPostId = (id: string) => /^\d+$/.test(id);
 
 function TikTokPerformance({ data }: { data: Analytics }) {
-  const [sort, setSort] = useState<"engagement" | "recent">("engagement");
-  const [selectedPost, setSelectedPost] = useState<Post | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const likes = total(data.daily, "likes");
-  const comments = total(data.daily, "comments");
-  const shares = total(data.daily, "shares");
-  const interactions = [likes, comments, shares].every(value => value !== null)
-    ? (likes ?? 0) + (comments ?? 0) + (shares ?? 0)
-    : null;
+  const likes = totalTikTokMetric(data.daily, "likes");
+  const comments = totalTikTokMetric(data.daily, "comments");
+  const shares = totalTikTokMetric(data.daily, "shares");
+  const interactions = tiktokInteractionCount({ likes, comments, shares });
 
-  const posts = [...data.posts].sort((a, b) => {
-    const recent = (b.createdAt ?? 0) - (a.createdAt ?? 0);
-    return sort === "recent" ? recent : (interactionCount(b) ?? -1) - (interactionCount(a) ?? -1) || recent;
-  });
-  const postInteractions = posts.flatMap(post => interactionCount(post) ?? []);
+  const postInteractions = data.posts.flatMap(post => tiktokInteractionCount(post) ?? []);
   const average = postInteractions.length
     ? postInteractions.reduce((sum, count) => sum + count, 0) / postInteractions.length
     : null;
   const peak = data.daily.reduce<DailyMetric | undefined>((best, row) =>
     row.views !== null && row.views > (best?.views ?? 0) ? row : best, undefined);
   const rows = [
-    { icon: Layers, name: "Posts loaded", value: data.postsUnavailable ? display(null) : display(posts.length) },
+    { icon: Layers, name: "Posts loaded", value: data.postsUnavailable ? display(null) : display(data.posts.length) },
     { icon: Heart, name: "Avg. lifetime interactions per post", value: average?.toLocaleString(undefined, { maximumFractionDigits: 1 }) ?? display(null) },
     { icon: CalendarDays, name: "Peak post views day", value: peak ? `${formatTick(peak.date)} · ${display(peak.views)}` : display(null) },
   ];
@@ -375,8 +429,8 @@ function TikTokPerformance({ data }: { data: Analytics }) {
       </div>
       <div className="studio-performance-kpis" aria-label="Performance metrics">
         <PerformanceMetric icon={Heart} label="Total interactions" value={display(interactions)} />
-        <PerformanceMetric icon={Eye} label="Total post views" value={display(total(data.daily, "views"))} />
-        <PerformanceMetric icon={User} label="Total profile views" value={display(total(data.daily, "profileViews"))} />
+        <PerformanceMetric icon={Eye} label="Total post views" value={display(totalTikTokMetric(data.daily, "views"))} />
+        <PerformanceMetric icon={User} label="Total profile views" value={display(totalTikTokMetric(data.daily, "profileViews"))} />
         <PerformanceMetric icon={Activity} label="Likes" value={display(likes)}
           hint={`${display(comments)} comments · ${display(shares)} shares`} />
       </div>
@@ -385,37 +439,52 @@ function TikTokPerformance({ data }: { data: Analytics }) {
         <PerformanceTrend data={data.daily} dataKey="profileViews" label="Profile views" icon={User} formatTick={formatTick} formatDate={formatDate} />
       </div>
       <div className="studio-performance-content">
-        <section className="studio-tile studio-overview-content" aria-labelledby="tiktok-top-content">
-          <header className="studio-overview-card-header">
-            <h2 id="tiktok-top-content"><Play size={16} /> TikTok {"·"} Top content</h2>
-            <div className="studio-segments" aria-label="Sort posts">
-              <button type="button" aria-pressed={sort === "engagement"} onClick={() => setSort("engagement")}>Engagement</button>
-              <button type="button" aria-pressed={sort === "recent"} onClick={() => setSort("recent")}>Recent</button>
-            </div>
-          </header>
-          {posts.length > 0 ? (
-            <>
-              <PostStrip key={sort} posts={posts} hasMore={false} loading={false} loadMore={async () => false}
-                renderPost={(post, index) => (
-                  <FacebookPostCard key={post.id} index={index}
-                    post={{ id: post.id, message: post.caption, picture: post.thumbnail }}
-                    engagement={interactionCount(post)}
-                    showPlay={isTikTokPostId(post.id)}
-                    onOpen={() => {
-                      setSelectedPost(post);
-                      dialog.current?.showModal();
-                    }}
-                  />
-                )}
-              />
-              <p className="mt-3 text-xs text-muted">Lifetime figures for the latest posts returned by TikTok.</p>
-            </>
-          ) : (
-            <p className="studio-overview-empty">{data.postsUnavailable ? "TikTok could not load recent posts." : "TikTok returned no recent posts."}</p>
-          )}
-        </section>
+        <TikTokTopContent data={data} />
         <PerformanceContentInsights rows={rows} />
       </div>
+    </>
+  );
+}
+
+export function TikTokTopContent({ data }: { data: Pick<Analytics, "posts" | "postsUnavailable"> }) {
+  const [sort, setSort] = useState<"engagement" | "recent">("engagement");
+  const [selectedPost, setSelectedPost] = useState<Post | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const posts = [...data.posts].sort((a, b) => {
+    const recent = (b.createdAt ?? 0) - (a.createdAt ?? 0);
+    return sort === "recent" ? recent : (tiktokInteractionCount(b) ?? -1) - (tiktokInteractionCount(a) ?? -1) || recent;
+  });
+  return (
+    <>
+      <section className="studio-tile studio-overview-content" aria-labelledby="tiktok-top-content">
+        <header className="studio-overview-card-header">
+          <h2 id="tiktok-top-content"><Play size={16} /> TikTok {"·"} Top content</h2>
+          <div className="studio-segments" aria-label="Sort posts">
+            <button type="button" aria-pressed={sort === "engagement"} onClick={() => setSort("engagement")}>Engagement</button>
+            <button type="button" aria-pressed={sort === "recent"} onClick={() => setSort("recent")}>Recent</button>
+          </div>
+        </header>
+        {posts.length > 0 ? (
+          <>
+            <PostStrip key={sort} posts={posts} hasMore={false} loading={false} loadMore={async () => false}
+              renderPost={(post, index) => (
+                <FacebookPostCard key={post.id} index={index}
+                  post={{ id: post.id, message: post.caption, picture: post.thumbnail }}
+                    engagement={tiktokInteractionCount(post)}
+                  showPlay={isTikTokPostId(post.id)}
+                  onOpen={() => {
+                    setSelectedPost(post);
+                    dialog.current?.showModal();
+                  }}
+                />
+              )}
+            />
+            <p className="mt-3 text-xs text-muted">Lifetime figures for the latest posts returned by TikTok.</p>
+          </>
+        ) : (
+          <p className="studio-overview-empty">{data.postsUnavailable ? "TikTok could not load recent posts." : "TikTok returned no recent posts."}</p>
+        )}
+      </section>
       <dialog ref={dialog} aria-labelledby="tiktok-post-title" onClose={() => setSelectedPost(null)}
         className="studio-edit-dialog">
         <header className="studio-overview-card-header">

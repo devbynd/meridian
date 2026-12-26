@@ -19,13 +19,15 @@ import {
 import Sidebar, { useSidebarCollapse } from "@/components/sidebar";
 import { useTopContent } from "@/components/studio-top-content";
 import { StudioSparkline } from "@/components/studio-sparkline";
+import { StudioDailyChart } from "@/components/studio-daily-chart";
 import { OverviewAcquisition, OverviewAudience } from "@/components/studio-overview-tiles";
 import { studioCompact, studioNumber, studioParams, useStudioResource, type StudioTraffic } from "@/components/studio-readouts";
+import { TikTokTopContent, tiktokInteractionCount, topTikTokCountry, totalTikTokMetric, useTikTokAnalytics, useTikTokConnection } from "@/components/tiktok-organic-analytics";
 import { useRef } from "react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import Link from "next/link";
-import { Activity, ArrowUpRight, CalendarDays, Download, Eye, Globe, Heart, Menu, RefreshCw, Sparkles, Users, Zap, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, Download, Eye, Globe, Heart, Menu, RefreshCw, Sparkles, User, UserPlus, Users, Zap, type LucideIcon } from "lucide-react";
 
 type Platform = "facebook" | "instagram";
 
@@ -60,6 +62,99 @@ function OverviewMetric({ icon: Icon, label, value, values, note, hint, color, h
       {note && <span className="studio-trend-positive">{note}</span>}
       <StudioSparkline values={values} color={color} />
     </section>
+  );
+}
+
+const tiktokOverviewDate = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium" });
+const tiktokOverviewTick = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const overviewMetricValue = (value: number | null) => value === null ? "—" : studioNumber.format(value);
+
+function TikTokClientOverview({ clientId, userId, accountVersion, start, end }: {
+  clientId: string;
+  userId?: string;
+  accountVersion: string | null;
+  start?: string;
+  end?: string;
+}) {
+  const request = { clientId, userId, accountVersion, start, end };
+  const performance = useTikTokAnalytics({ ...request, view: "performance" });
+  const audience = useTikTokAnalytics({ ...request, view: "audience" });
+  const range = performance?.data ?? audience?.data;
+  const trafficQuery = range ? studioParams(clientId, range.start, range.end) : null;
+  const { value: traffic } = useStudioResource<StudioTraffic>(trafficQuery ? `/api/ga4/traffic-acquisition?${trafficQuery}` : null);
+  if (!performance || !audience) return <DashboardSkeleton contentOnly />;
+  if (!range) {
+    return (
+      <div className="studio-tile p-5">
+        <p role="alert" className="text-sm text-muted">{performance.error || audience.error || "TikTok analytics could not be loaded."}</p>
+        <Link className="studio-secondary mt-3" href={`/dashboard/connections?${studioParams(clientId)}`}>Open Connections</Link>
+      </div>
+    );
+  }
+
+  const { start: rangeStart, end: rangeEnd } = range;
+  const performanceRows = performance.data?.daily ?? [];
+  const followerRows = audience.data?.daily ?? [];
+  const views = totalTikTokMetric(performanceRows, "views");
+  const newFollowers = totalTikTokMetric(followerRows, "newFollowers");
+  const country = topTikTokCountry(audience.data?.breakdowns ?? []);
+  const interactions = tiktokInteractionCount({
+    likes: totalTikTokMetric(performanceRows, "likes"),
+    comments: totalTikTokMetric(performanceRows, "comments"),
+    shares: totalTikTokMetric(performanceRows, "shares"),
+  });
+  const analyticsQuery = studioParams(clientId, rangeStart, rangeEnd);
+  analyticsQuery.set("platform", "tiktok");
+  return (
+    <div className="studio-overview-grid studio-social-overview-grid">
+      <section className="studio-tile studio-overview-hero" aria-labelledby="tiktok-overview-views">
+        <header className="studio-overview-card-header">
+          <h2 id="tiktok-overview-views"><Eye size={16} />TikTok post views</h2>
+        </header>
+        <div className="studio-overview-hero-numbers">
+          <strong>{views === null ? "—" : studioCompact.format(views)}</strong>
+          <span>{tiktokOverviewDate.formatRange(new Date(rangeStart), new Date(rangeEnd))} (UTC)</span>
+        </div>
+        {views !== null ? (
+          <StudioDailyChart className="studio-hero-chart" data={performanceRows} dataKey="views" label="Post views"
+            formatTick={(date) => tiktokOverviewTick.format(new Date(date))}
+            formatDate={(date) => tiktokOverviewDate.format(new Date(date))} />
+        ) : (
+          <p className="studio-overview-empty">TikTok post views are unavailable for this period.</p>
+        )}
+      </section>
+
+      <div className="studio-overview-kpis" aria-label="Key metrics">
+        <OverviewMetric icon={Heart} label="Post interactions" value={overviewMetricValue(interactions)}
+          values={performanceRows.map(tiktokInteractionCount)} hint="Likes, comments, and shares" />
+        <OverviewMetric icon={User} label="Profile views" value={overviewMetricValue(totalTikTokMetric(performanceRows, "profileViews"))}
+          values={performanceRows.map(({ profileViews }) => profileViews)} />
+        <OverviewMetric icon={UserPlus} label="New followers" value={overviewMetricValue(newFollowers)}
+          values={[]} hint="This period" />
+        <OverviewMetric icon={Globe} label="Website sessions - GA4"
+          href={`/dashboard/traffic-acquisition?${trafficQuery}`}
+          value={overviewMetricValue(traffic?.summary?.sessions ?? null)}
+          values={traffic?.dailyTrend?.map(({ sessions }) => sessions) ?? []} color="var(--studio-spark-info)" />
+      </div>
+
+      <div className="studio-acquisition-row studio-facebook-row">
+        <OverviewAcquisition clientId={clientId} start={rangeStart} end={rangeEnd}
+          reachLabel="TikTok post views" reach={views} traffic={traffic} />
+      </div>
+
+      <div className="studio-social-details">
+        <TikTokTopContent key={performance.query} data={performance.data ?? { posts: [], postsUnavailable: true }} />
+        <section className="studio-tile studio-overview-brief" aria-labelledby="tiktok-overview-brief">
+          <header className="studio-overview-card-header">
+            <h2 id="tiktok-overview-brief"><Sparkles size={16} />TikTok · Period brief</h2>
+          </header>
+          <p>{newFollowers === null ? "Follower growth unavailable" : <><strong>{studioNumber.format(newFollowers)}</strong> new followers this period</>}</p>
+          {country && <ul><li><Globe size={14} />Top follower country · {country.name} ({country.share})</li></ul>}
+          <Link className="studio-primary studio-accent-action mt-auto w-full justify-center"
+            href={`/dashboard/performance?${analyticsQuery}`}>Open TikTok Analytics</Link>
+        </section>
+      </div>
+    </div>
   );
 }
 
@@ -229,6 +324,9 @@ function DashboardPageContent() {
     "last7" | "last30" | "thisMonth" | "allTime" | "custom"
   >(hasRequestedRange ? "custom" : "allTime");
   const [platform, setPlatform] = useState<Platform>(initialPlatform);
+  const tiktokConnection = useTikTokConnection(status === "authenticated" ? clientId : null)?.connection;
+  const [tiktokClient, setTikTokClient] = useState<string | null>(requestedPlatform === "tiktok" ? clientId : null);
+  const showTikTok = Boolean(clientId && tiktokClient === clientId && tiktokConnection?.connected);
   const { pageData, periodPostCount, loadedCount, setFeed, content, postModal } =
     useTopContent(clientId, platform, appliedStartDate, appliedEndDate);
   const [instagramPeriodTotals, setInstagramPeriodTotals] = useState<any>(null);
@@ -357,7 +455,7 @@ function DashboardPageContent() {
   }, [availablePlatforms, platform]);
 
   useEffect(() => {
-    if (status !== "authenticated" || !clientId) return;
+    if (status !== "authenticated" || !clientId || showTikTok) return;
 
     setLoading(true);
     setEarliestAvailableDate(null);
@@ -510,6 +608,7 @@ function DashboardPageContent() {
     dataVersion,
     userId,
     setFeed,
+    showTikTok,
   ]);
 
   const isInstagram = platform === "instagram";
@@ -538,7 +637,7 @@ function DashboardPageContent() {
     datePreset === "allTime" ? latestAvailableDate : null;
   const displayedStartDate = allTimeAvailableStart || appliedStartDate;
   const displayedEndDate = allTimeAvailableEnd || appliedEndDate;
-  const readoutQuery = clientId && status === "authenticated" ? studioParams(clientId, displayedStartDate, displayedEndDate) : null;
+  const readoutQuery = clientId && status === "authenticated" && !showTikTok ? studioParams(clientId, displayedStartDate, displayedEndDate) : null;
   const chartStart = dayValue(displayedStartDate);
   const chartEnd = dayValue(displayedEndDate);
   const comparisonLength = chartEnd - chartStart + dayLength;
@@ -795,9 +894,10 @@ function DashboardPageContent() {
   };
 
   const handleAllTime = async () => {
-    if (syncing) return;
+    if (syncing && !showTikTok) return;
     setDateError("");
     setDatePreset("allTime");
+    if (showTikTok) return;
 
     if (platform === "facebook") {
       if (earliestAvailableDate && latestAvailableDate) {
@@ -1033,7 +1133,7 @@ function DashboardPageContent() {
     pdf.save(`BYND-${pageData?.name || "Report"}-${platform}.pdf`);
   };
   const periodLabel = `${formatChartDate(displayedStartDate)} \u2013 ${formatChartDate(displayedEndDate)}`;
-  const presetLabel = datePreset === "last7" ? "Last 7 days" : datePreset === "last30" ? "Last 30 days" : datePreset === "thisMonth" ? "This month" : datePreset === "allTime" ? "All time" : periodLabel;
+  const presetLabel = datePreset === "last7" ? "Last 7 days" : datePreset === "last30" ? "Last 30 days" : datePreset === "thisMonth" ? "This month" : datePreset === "allTime" ? (showTikTok ? "Latest 60 days" : "All time") : periodLabel;
   const analyticsQuery = new URLSearchParams({ clientId: clientId ?? "", platform });
   if (datePreset !== "allTime") {
     analyticsQuery.set("start", displayedStartDate);
@@ -1178,11 +1278,11 @@ function DashboardPageContent() {
             </button>
 
             <button
-              disabled={syncing}
+              disabled={syncing && !showTikTok}
               onClick={handleAllTime}
               className={`${presetButtonClass("allTime")} disabled:cursor-not-allowed disabled:opacity-50`}
             >
-              All time
+              {showTikTok ? "Latest 60 days" : "All time"}
             </button>
 
             <button
@@ -1205,7 +1305,7 @@ function DashboardPageContent() {
               Apply
             </button>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-edge pt-3">
+          {!showTikTok && <div className="mt-3 flex flex-wrap gap-2 border-t border-edge pt-3">
             <button
               type="button"
               className="studio-secondary"
@@ -1223,14 +1323,14 @@ function DashboardPageContent() {
             >
               Backfill history
             </button>
-          </div>
+          </div>}
         </div>
       </details>
 
-      <button type="button" onClick={() => setShowReportModal(true)} className="studio-primary">
+      {!showTikTok && <button type="button" onClick={() => setShowReportModal(true)} className="studio-primary">
         <Download size={15} />
         Export social report
-      </button>
+      </button>}
     </>
   );
   return (
@@ -1256,7 +1356,7 @@ function DashboardPageContent() {
             <div className="flex flex-wrap gap-2">{toolbarActions}</div>
           </div>
 
-          {connectionIssue && (
+          {!showTikTok && connectionIssue && (
             <div className="mb-6 flex flex-col gap-3 rounded-xl border border-edge bg-warning-wash px-4 py-3 text-sm text-warning sm:flex-row sm:items-center sm:justify-between">
               <p>{connectionIssue}</p>
               {connectionIssueAction === "reconnect_meta" && (
@@ -1277,7 +1377,7 @@ function DashboardPageContent() {
             </p>
           )}
 
-          {allTimeAvailableStart && allTimeAvailableEnd && (
+          {!showTikTok && allTimeAvailableStart && allTimeAvailableEnd && (
             <p className="mb-4 text-xs leading-relaxed text-muted">
               Oldest available {platformLabel} data starts on{" "}
               {formatDisplayDate(allTimeAvailableStart)}. All time uses stored data through{" "}
@@ -1288,14 +1388,18 @@ function DashboardPageContent() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-ink">Social performance</h2>
-              <p className="mt-1 text-xs text-muted">{isInstagram ? "Showing Instagram metrics, content, and audience." : "Showing Facebook metrics and content."}</p>
+              <p className="mt-1 text-xs text-muted">{showTikTok ? "Showing TikTok organic metrics, content, and audience." : isInstagram ? "Showing Instagram metrics, content, and audience." : "Showing Facebook metrics and content."}</p>
             </div>
                             <div className="studio-segments" aria-label="Social platform">
                   {(availablePlatforms.length === 0 || availablePlatforms.includes("facebook")) && (
                     <button
                       type="button"
-                      aria-pressed={!isInstagram}
-                      onClick={() => { if (platform !== "facebook") { setLoading(true); setPlatform("facebook"); } }}
+                      aria-pressed={!showTikTok && !isInstagram}
+                      onClick={() => {
+                        if (showTikTok || platform !== "facebook") setLoading(true);
+                        setTikTokClient(null);
+                        setPlatform("facebook");
+                      }}
                     >
                       Facebook
                     </button>
@@ -1304,15 +1408,27 @@ function DashboardPageContent() {
                     availablePlatforms.includes("instagram")) && (
                     <button
                       type="button"
-                      aria-pressed={isInstagram}
-                      onClick={() => { if (platform !== "instagram") { setLoading(true); setPlatform("instagram"); } }}
+                      aria-pressed={!showTikTok && isInstagram}
+                      onClick={() => {
+                        if (showTikTok || platform !== "instagram") setLoading(true);
+                        setTikTokClient(null);
+                        setPlatform("instagram");
+                      }}
                     >
                       Instagram
                     </button>
                   )}
+                  {tiktokConnection?.connected && (
+                    <button type="button" aria-pressed={showTikTok} onClick={() => setTikTokClient(clientId)}>TikTok</button>
+                  )}
                 </div>
           </div>
-          {status === "loading" || loading ? <DashboardSkeleton contentOnly showAudience={isInstagram} /> : (
+          {showTikTok && clientId ? (
+            <TikTokClientOverview key={clientId} clientId={clientId} userId={userId}
+              accountVersion={tiktokConnection?.account?.updatedAt ?? null}
+              start={datePreset === "allTime" ? undefined : appliedStartDate}
+              end={datePreset === "allTime" ? undefined : appliedEndDate} />
+          ) : status === "loading" || loading ? <DashboardSkeleton contentOnly showAudience={isInstagram} /> : (
           <div ref={reportRef} className="studio-overview-grid studio-social-overview-grid">
             <section
               className="studio-tile studio-overview-hero"
@@ -1463,11 +1579,11 @@ function DashboardPageContent() {
           </div>
           )}
 
-          {postModal}
+          {!showTikTok && postModal}
         </div>
       </main>
 
-      {showReportModal && (
+      {!showTikTok && showReportModal && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-veil p-4"
           role="dialog"
